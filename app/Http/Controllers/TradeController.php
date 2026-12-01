@@ -89,7 +89,7 @@ final class TradeController
     {
         abort_unless($this->allowed($r, 'sales'), 403);
 
-        return ['data' => PosCustomer::findOrFail($id)->only('id', 'name', 'email', 'phone')];
+        return ['data' => PosCustomer::findOrFail($id)->only('id', 'name', 'email', 'phone', 'address')];
     }
 
     public function updateCustomer(Request $r, string $id)
@@ -102,6 +102,14 @@ final class TradeController
         app(\App\Services\Customers::class)->delete($r->user(), (int) $id);
 
         return response()->json(['message' => 'Customer deleted.']);
+    }
+
+    public function deleteQuote(Request $r, string $id)
+    {
+        abort_unless($this->allowed($r, 'sales'), 403);
+        app(TradeSales::class)->deleteQuote($r->user(), (int) $id, $r->input('reason'));
+
+        return response()->json(['message' => 'Quotation deleted successfully.']);
     }
 
     public function history(Request $r, string $id)
@@ -119,6 +127,7 @@ final class TradeController
     public function print(Request $r, string $kind, string $id)
     {
         $doc = $kind === 'order' ? PurchaseOrder::findOrFail($id) : TradeDocument::findOrFail($id);
+        abort_if($doc instanceof TradeDocument && $doc->isDeleted(), 404);
         $purchase = $kind === 'order' || in_array($doc->kind, ['receipt', 'bill', 'supplier_payment', 'opening_payable']);
         abort_unless($this->allowed($r, $purchase ? 'purchasing' : 'sales'), 403);
         AccountingAccess::branch($r->user(), Warehouse::findOrFail($doc->warehouse_id)->branch_id);
@@ -150,6 +159,7 @@ final class TradeController
     public function download(Request $r, string $kind, string $id)
     {
         $doc = $kind === 'order' ? PurchaseOrder::findOrFail($id) : TradeDocument::findOrFail($id);
+        abort_if($doc instanceof TradeDocument && $doc->isDeleted(), 404);
         $purchase = $kind === 'order' || in_array($doc->kind, ['receipt', 'bill', 'supplier_payment', 'opening_payable']);
         abort_unless($this->allowed($r, $purchase ? 'purchasing' : 'sales'), 403);
         AccountingAccess::branch($r->user(), Warehouse::findOrFail($doc->warehouse_id)->branch_id);
@@ -173,6 +183,7 @@ final class TradeController
         abort_unless($r->hasValidSignature() || auth()->check(), 403, 'This secure link is invalid or has expired.');
 
         $doc = TradeDocument::withoutGlobalScopes()->findOrFail($id);
+        abort_if($doc->isDeleted(), 404);
         app(\App\Services\TenantContext::class)->id = $doc->tenant_id;
         $company = Company::withoutGlobalScopes()->where('tenant_id', $doc->tenant_id)->firstOrFail();
         $outstanding = in_array($doc->kind, ['invoice', 'opening_receivable'], true)
@@ -212,6 +223,7 @@ final class TradeController
         }
 
         $doc = TradeDocument::withoutGlobalScopes()->findOrFail($id);
+        abort_if($doc->isDeleted(), 404);
         $company = Company::withoutGlobalScopes()->where('tenant_id', $doc->tenant_id)->first() ?? Company::firstOrFail();
         $kind = str_replace('_', ' ', $doc->kind);
 
@@ -259,6 +271,7 @@ final class TradeController
     public function shareInfo(Request $r, string $id)
     {
         $doc = TradeDocument::findOrFail($id);
+        abort_if($doc->isDeleted(), 404);
         $purchase = in_array($doc->kind, ['receipt', 'bill', 'supplier_payment', 'opening_payable']);
         abort_unless($this->allowed($r, $purchase ? 'purchasing' : 'sales'), 403);
 

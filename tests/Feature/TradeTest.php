@@ -957,4 +957,30 @@ class TradeTest extends TestCase
             ->assertOk()
             ->assertSee('28 Kwame Nkrumah Ave, Harare');
     }
+
+    public function test_open_quotation_can_be_deleted_but_invoiced_quotation_is_protected(): void
+    {
+        $this->receive($this->order(), '5');
+        $openQuote = $this->quote();
+        $invoicedQuote = $this->quote();
+        app(TradeSales::class)->invoice($this->u, $invoicedQuote->id, $this->request(['accepted' => true]));
+
+        $this->actingAs($this->u);
+
+        // Open quotation can be deleted
+        $this->deleteJson('/trade/quotes/'.$openQuote->id)
+            ->assertOk()
+            ->assertJsonPath('message', 'Quotation deleted successfully.');
+
+        // Deleted quotation disappears from /trade/data and cannot be printed or invoiced
+        $docs = collect($this->getJson('/trade/data')->assertOk()->json('data.documents'));
+        $this->assertFalse($docs->contains(fn ($doc) => $doc['id'] === $openQuote->id));
+        $this->get('/trade/print/document/'.$openQuote->id)->assertNotFound();
+        $this->postJson('/trade/invoices/'.$openQuote->id, $this->request(['accepted' => true]))
+            ->assertUnprocessable();
+
+        // Invoiced quotation cannot be deleted
+        $this->deleteJson('/trade/quotes/'.$invoicedQuote->id)
+            ->assertUnprocessable();
+    }
 }

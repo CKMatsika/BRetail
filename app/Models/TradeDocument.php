@@ -16,7 +16,19 @@ class TradeDocument extends ImmutableInventoryRecord
                 ->whereColumn('versions.parent_id', 'trade_documents.id')
                 ->whereColumn('versions.kind', 'trade_documents.kind')
                 ->whereIn('versions.kind', ['quote', 'invoice']);
+        })->whereNotExists(function ($q) {
+            $q->selectRaw('1')->from('trade_document_deletions as deletions')
+                ->whereColumn('deletions.tenant_id', 'trade_documents.tenant_id')
+                ->whereColumn('deletions.document_id', 'trade_documents.id');
         });
+    }
+
+    public function isDeleted(): bool
+    {
+        return TradeDocumentDeletion::withoutGlobalScopes()
+            ->where('tenant_id', $this->tenant_id)
+            ->where('document_id', $this->id)
+            ->exists();
     }
 
     public function versions(): array

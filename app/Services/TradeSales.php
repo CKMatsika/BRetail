@@ -42,6 +42,9 @@ final class TradeSales
             if ($revises) {
                 $previous = TradeDocument::where('kind', 'quote')->findOrFail($revises);
                 InventoryAccess::warehouse($u, $previous->warehouse_id);
+                if ($previous->isDeleted()) {
+                    TradeLedger::fail('This quotation has been deleted and cannot be revised.');
+                }
                 if ($previous->book !== AccountingAccess::book() || TradeDocument::where('parent_id', $previous->id)->whereIn('kind', ['quote', 'invoice'])->exists()) {
                     TradeLedger::fail('This quotation was already revised or invoiced. Open its latest version.');
                 }
@@ -82,6 +85,9 @@ final class TradeSales
             if ($old = $t->existing($d['request_id'], $payload)) {
                 return $old;
             }
+            if ($q->isDeleted()) {
+                TradeLedger::fail('This quotation has been deleted and cannot be invoiced.');
+            }
             if ($q->book !== AccountingAccess::book() || $d['date'] < $q->date || $d['date'] > $q->due_on || AccountingLedger::today() > $q->due_on) {
                 TradeLedger::fail('Quotation expired or belongs to a different operating book.');
             }if (TradeDocument::whereIn('kind', ['invoice', 'quote'])->where('parent_id', $q->id)->exists()) {
@@ -98,6 +104,41 @@ final class TradeSales
             $t->post($u, $doc, [$l->line('receivable', $q->total), $l->line('sales', '0', $q->net), $l->line('tax_payable', '0', $q->tax), $l->line('cogs', $cost), $l->line('inventory', '0', $cost)]);
 
             return $doc;
+        }, 3);
+    }
+
+    public function deleteQuote(User $u, int $id, ?string $reason = null): void
+    {
+        DB::transaction(function () use ($u, $id, $reason) {
+            $t = app(TradeLedger::class);
+            $t->lock($u, 'sales.quote');
+            $q = TradeDocument::where('kind', 'quote')->findOrFail($id);
+            InventoryAccess::warehouse($u, $q->warehouse_id);
+
+            if ($q->book !== AccountingAccess::book()) {
+                TradeLedger::fail('Quotation belongs to a different operating book.');
+            }
+            if ($q->isDeleted()) {
+                return;
+            }
+            if (TradeDocument::whereIn('kind', ['invoice', 'quote'])->where('parent_id', $q->id)->exists()) {
+                TradeLedger::fail('Revised or invoiced quotations cannot be deleted.');
+            }
+            if (\App\Models\PaynowTransaction::where('document_id', $q->id)->where('status', 'paid')->exists()) {
+                TradeLedger::fail('Quotations with a completed Paynow payment cannot be deleted.');
+            }
+
+            \App\Models\TradeDocumentDeletion::create([
+                'document_id' => $q->id,
+                'actor_id' => $u->id,
+                'reason' => $reason ? trim($reason) : null,
+                'created_at' => now(),
+            ]);
+
+            Audit::record('sales.quote_deleted', (string) $q->id, [
+                'number' => $q->display_number,
+                'reason' => $reason,
+            ]);
         }, 3);
     }
 

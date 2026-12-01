@@ -303,6 +303,292 @@
     overflow-wrap: anywhere;
     margin: 12px 0;
 }
+
+/* ============================================================
+   Xero-Inspired Document Ledger Table & Action Menu
+   ============================================================ */
+.xero-table-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    margin: 16px 0;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    overflow: hidden;
+}
+.xero-summary-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 12px 18px;
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+    font-size: 12px;
+    color: #475569;
+}
+.xero-summary-bar strong {
+    color: #0f172a;
+    font-weight: 600;
+}
+.xero-summary-totals {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-variant-numeric: tabular-nums;
+}
+.xero-table-scroll {
+    overflow-x: auto;
+    scrollbar-width: thin;
+}
+.trade table.xero-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+.trade table.xero-table thead th {
+    background: #ffffff;
+    color: #64748b;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 12px 16px;
+    border-bottom: 1px solid #e2e8f0;
+    white-space: nowrap;
+}
+.trade table.xero-table thead th.xero-num,
+.trade table.xero-table tbody td.xero-num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.trade table.xero-table thead th.xero-actions-col,
+.trade table.xero-table tbody td.xero-actions-col {
+    text-align: right;
+    white-space: nowrap;
+    width: 1%;
+    min-width: 0;
+}
+.trade table.xero-table tbody tr {
+    transition: background-color 0.12s ease;
+}
+.trade table.xero-table tbody tr:hover {
+    background: #f8fafc;
+}
+.trade table.xero-table tbody td {
+    padding: 14px 16px;
+    border-bottom: 1px solid #f1f5f9;
+    vertical-align: middle;
+    color: #1e293b;
+}
+.trade table.xero-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+.xero-doc-link {
+    display: inline !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    color: #0f766e !important;
+    font-weight: 650 !important;
+    font-size: 13px !important;
+    text-decoration: none !important;
+}
+.xero-doc-link:hover {
+    color: #0d9488 !important;
+    text-decoration: underline !important;
+}
+.xero-sub {
+    display: block;
+    font-size: 11.5px;
+    color: #64748b;
+    margin-top: 2px;
+    line-height: 1.35;
+}
+.xero-date {
+    white-space: nowrap;
+    color: #334155;
+    font-size: 13px;
+}
+.xero-amount {
+    font-weight: 650;
+    color: #0f172a;
+    font-size: 13.5px;
+}
+.xero-due-sub {
+    display: block;
+    font-size: 11px;
+    color: #b45309;
+    font-weight: 550;
+    margin-top: 2px;
+}
+.xero-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: 9999px;
+    font-size: 11.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    letter-spacing: 0.01em;
+}
+.xero-badge::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.75;
+}
+.xero-badge--open {
+    background: #e0f2fe;
+    color: #0369a1;
+}
+.xero-badge--paid {
+    background: #dcfce7;
+    color: #15803d;
+}
+.xero-badge--pending {
+    background: #fef3c7;
+    color: #b45309;
+}
+.xero-badge--closed {
+    background: #f1f5f9;
+    color: #475569;
+}
+.xero-row-actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+}
+.trade .xero-btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 12px;
+    margin: 0;
+    border-radius: 6px;
+    border: 1px solid #0f766e;
+    background: #0f766e;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.2;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.trade .xero-btn-primary:hover {
+    background: #115e59;
+    border-color: #115e59;
+}
+.trade .xero-btn-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    margin: 0;
+    border-radius: 6px;
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+    color: #475569;
+    cursor: pointer;
+}
+.trade .xero-btn-icon:hover {
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+    color: #0f172a;
+}
+.xero-menu-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 9998;
+}
+.xero-menu {
+    position: fixed;
+    z-index: 9999;
+    min-width: 210px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.06);
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.trade .xero-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    padding: 8px 10px;
+    margin: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: #1e293b;
+    font-size: 12.5px;
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+    text-decoration: none;
+    box-sizing: border-box;
+}
+.trade .xero-menu-item:hover {
+    background: #f1f5f9;
+    color: #0f172a;
+    border-color: transparent;
+}
+.trade .xero-menu-item--paynow {
+    color: #047857;
+    font-weight: 600;
+}
+.trade .xero-menu-item--paynow:hover {
+    background: #ecfdf5;
+    color: #065f46;
+}
+.trade .xero-menu-item--danger {
+    color: #dc2626;
+}
+.trade .xero-menu-item--danger:hover {
+    background: #fef2f2;
+    color: #b91c1c;
+}
+.xero-menu-divider {
+    height: 1px;
+    background: #e2e8f0;
+    margin: 4px 6px;
+}
+.xero-delete-alert {
+    border-color: #fecaca;
+    background: #fef2f2;
+}
+.xero-delete-alert h3 {
+    color: #991b1b;
+    margin-bottom: 6px;
+}
+.xero-delete-alert p {
+    color: #7f1d1d;
+    font-size: 13px;
+    margin-bottom: 14px;
+}
+.trade .xero-btn-danger {
+    background: #dc2626;
+    color: #ffffff;
+    border-color: #dc2626;
+    font-weight: 600;
+}
+.trade .xero-btn-danger:hover {
+    background: #b91c1c;
+    border-color: #b91c1c;
+}
+
 @media (max-width: 700px) {
     .trade-header {
         flex-direction: column;

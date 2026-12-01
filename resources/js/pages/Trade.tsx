@@ -1,8 +1,73 @@
 import { AgingReport, AgingSnapshot } from "../components/ReportViews";
 import React, { useState } from "react";
 import axios from "axios";
+import {
+    CheckCircle2,
+    CreditCard,
+    Download,
+    Eye,
+    FileText,
+    History,
+    MoreHorizontal,
+    Pencil,
+    Printer,
+    RotateCcw,
+    Send,
+    Trash2,
+    XCircle,
+    Zap,
+} from "lucide-react";
 import TradeShareModal from "../components/TradeShareModal";
 import "./Trade.css";
+
+const formatMoney = (value?: string | number | null): string => {
+    const n = Number(value ?? 0);
+    if (!Number.isFinite(n)) return String(value ?? "0.00");
+    return n.toLocaleString("en-US", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    });
+};
+
+const formatShortDate = (iso?: string | null): string => {
+    if (!iso) return "—";
+    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+    if (!match) return iso;
+    const months = [
+        "Jan",
+        "Feb",
+        "Mar",
+        "Apr",
+        "May",
+        "Jun",
+        "Jul",
+        "Aug",
+        "Sep",
+        "Oct",
+        "Nov",
+        "Dec",
+    ];
+    const m = Number(match[2]) - 1;
+    return `${match[3]} ${months[m] ?? match[2]} ${match[1]}`;
+};
+
+type MenuAction = {
+    label: string;
+    icon?: React.ReactNode;
+    onClick?: () => void;
+    href?: string;
+    target?: string;
+    download?: boolean;
+    variant?: "default" | "paynow" | "danger";
+    dividerBefore?: boolean;
+    disabled?: boolean;
+};
+
+type RowActionsConfig = {
+    primary?: { label: string; onClick: () => void };
+    quickShare?: () => void;
+    menu: MenuAction[];
+};
 type Item = {
     prices_include_vat?: boolean;
     tax_rate?: string;
@@ -442,6 +507,34 @@ export default function Trade({
     const [preview, setPreview] = useState<PreviewData | null>(null);
     const [shareDoc, setShareDoc] = useState<Doc | null>(null);
     const [paynowLoading, setPaynowLoading] = useState<number | null>(null);
+    const [deletingQuote, setDeletingQuote] = useState<Doc | null>(null);
+    const [deletingQuoteBusy, setDeletingQuoteBusy] = useState(false);
+    const [openMenu, setOpenMenu] = useState<{
+        docId: number;
+        top: number;
+        right: number;
+        items: MenuAction[];
+    } | null>(null);
+
+    const openActionMenu = (
+        e: React.MouseEvent<HTMLButtonElement>,
+        docId: number,
+        items: MenuAction[],
+    ) => {
+        if (openMenu?.docId === docId) {
+            setOpenMenu(null);
+            return;
+        }
+        const rect = e.currentTarget.getBoundingClientRect();
+        const estimatedHeight = items.length * 36 + 24;
+        const flipUp = window.innerHeight - rect.bottom < estimatedHeight && rect.top > estimatedHeight;
+        setOpenMenu({
+            docId,
+            top: flipUp ? Math.max(8, rect.top - estimatedHeight) : rect.bottom + 6,
+            right: Math.max(8, window.innerWidth - rect.right),
+            items,
+        });
+    };
 
     const handlePaynow = async (docId: number) => {
         try {
@@ -992,126 +1085,244 @@ export default function Trade({
                 account_id: i.account_id ?? null,
                 quantity: i.quantity,
             }));
-    const list = (docs: Doc[], buttons: (doc: Doc) => React.ReactNode) => (
-        <div className="trade-card trade-table">
-            <table>
-                <thead>
-                    <tr>
-                        <th>Document</th>
-                        <th>{area === "sales" ? "Customer" : "Supplier"}</th>
-                        <th>Date</th>
-                        <th>Status / total</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {docs.filter(matches).map((doc) => (
-                        <tr key={doc.id}>
-                            <td>
-                                <strong>{doc.number}</strong>
-                                {doc.reference && (
-                                    <small>{doc.reference}</small>
-                                )}
-                                {related(doc) && (
-                                    <button
-                                        className="trade-related"
-                                        onClick={() => {
-                                            const parent = related(doc)!;
-                                            setSearch(parent.number);
-                                            setDocumentStatus("all");
-                                            navigate(docTab(parent));
-                                        }}
-                                    >
-                                        From {related(doc)!.number}
-                                    </button>
-                                )}
-                            </td>
-                            <td>{doc.party_name ?? doc.supplier_name}</td>
-                            <td>{doc.date}</td>
-                            <td>
-                                <span className="trade-status">
-                                    {doc.status?.replaceAll("_", " ") ??
-                                        (doc.outstanding != null
-                                            ? Number(doc.outstanding) > 0
-                                                ? "Outstanding"
-                                                : "Paid"
-                                            : doc.kind === "quote"
-                                              ? doc.quote_closed
-                                                  ? "Revised / invoiced"
-                                                  : "Open quotation"
-                                              : "Posted")}
+    const docStatusBadge = (doc: Doc): { label: string; tone: "open" | "paid" | "pending" | "closed" } => {
+        if (doc.status) {
+            const label = doc.status.replaceAll("_", " ");
+            if (["approved", "received", "completed"].includes(doc.status)) {
+                return { label, tone: "paid" };
+            }
+            if (["cancelled", "closed"].includes(doc.status)) {
+                return { label, tone: "closed" };
+            }
+            return { label, tone: "pending" };
+        }
+        if (doc.outstanding != null) {
+            return Number(doc.outstanding) > 0
+                ? { label: "Awaiting payment", tone: "pending" }
+                : { label: "Paid", tone: "paid" };
+        }
+        if (doc.kind === "quote") {
+            return doc.quote_closed
+                ? { label: "Revised / invoiced", tone: "closed" }
+                : { label: "Open quotation", tone: "open" };
+        }
+        return { label: "Posted", tone: "paid" };
+    };
+
+    const list = (
+        docs: Doc[],
+        getActions?: (doc: Doc) => RowActionsConfig | null,
+    ) => {
+        const filtered = docs.filter(matches);
+        const totalSum = filtered.reduce((acc, item) => acc + Number(item.total ?? 0), 0);
+        const openSum = filtered.reduce(
+            (acc, item) => acc + (item.outstanding != null ? Number(item.outstanding) : 0),
+            0,
+        );
+        const hasAnyOutstanding = filtered.some((item) => item.outstanding != null && Number(item.outstanding) > 0);
+        const hasDueColumn = filtered.some((item) => Boolean(item.due_on));
+
+        return (
+            <div className="xero-table-card">
+                {filtered.length > 0 && (
+                    <div className="xero-summary-bar">
+                        <span>
+                            Showing <strong>{filtered.length}</strong>{" "}
+                            {filtered.length === 1 ? "document" : "documents"}
+                        </span>
+                        <div className="xero-summary-totals">
+                            {filtered.some((item) => item.total != null) && (
+                                <span>
+                                    Total:{" "}
+                                    <strong>
+                                        {d.currency} {formatMoney(totalSum)}
+                                    </strong>
                                 </span>
-                                {doc.total != null && (
-                                    <small>
-                                        {d.currency} {doc.total}
-                                    </small>
+                            )}
+                            {hasAnyOutstanding && (
+                                <span style={{ color: "#b45309" }}>
+                                    Outstanding:{" "}
+                                    <strong style={{ color: "#b45309" }}>
+                                        {d.currency} {formatMoney(openSum)}
+                                    </strong>
+                                </span>
+                            )}
+                        </div>
+                    </div>
+                )}
+                <div className="xero-table-scroll">
+                    <table className="xero-table">
+                        <thead>
+                            <tr>
+                                <th>Number</th>
+                                <th>{area === "sales" ? "Customer" : "Supplier"}</th>
+                                <th>Date</th>
+                                {hasDueColumn && (
+                                    <th>{tab === "quotes" ? "Expiry" : "Due date"}</th>
                                 )}
-                                {doc.currency_snapshot && (
-                                    <small>
-                                        {doc.currency_snapshot.currency}{" "}
-                                        {doc.currency_snapshot.original_amount}{" "}
-                                        · Rate{" "}
-                                        {doc.currency_snapshot.exchange_rate}
-                                        {doc.original_outstanding != null &&
-                                            " · Open " +
-                                                doc.original_outstanding}
-                                    </small>
-                                )}
-                                {doc.outstanding != null && (
-                                    <small>Open: {doc.outstanding}</small>
-                                )}
-                            </td>
-                            <td>
-                                <a
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    href={
-                                        "/trade/print/" +
-                                        (doc.kind ? "document" : "order") +
-                                        "/" +
-                                        doc.id
-                                    }
-                                >
-                                    Print
-                                </a>
-                                <a
-                                    href={
-                                        "/trade/download/" +
-                                        (doc.kind ? "document" : "order") +
-                                        "/" +
-                                        doc.id
-                                    }
-                                    download
-                                >
-                                    Download PDF
-                                </a>
-                                {doc.has_history && (
-                                    <button
-                                        onClick={() => void showHistory(doc)}
-                                    >
-                                        History
-                                    </button>
-                                )}
-                                {buttons(doc)}
-                            </td>
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
-            {!docs.filter(matches).length && (
-                <div className="trade-empty">
-                    <strong>
-                        No {labels[tab]?.toLowerCase() ?? "documents"} found
-                    </strong>
-                    <p>
-                        {party || search || documentStatus !== "all"
-                            ? "Try changing the customer, supplier or search filters."
-                            : descriptions[tab]}
-                    </p>
+                                <th>Status</th>
+                                <th className="xero-num">Amount</th>
+                                <th className="xero-actions-col">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {filtered.map((doc) => {
+                                const badge = docStatusBadge(doc);
+                                const cfg = getActions ? getActions(doc) : null;
+                                const printHref =
+                                    "/trade/print/" +
+                                    (doc.kind ? "document" : "order") +
+                                    "/" +
+                                    doc.id;
+                                const downloadHref =
+                                    "/trade/download/" +
+                                    (doc.kind ? "document" : "order") +
+                                    "/" +
+                                    doc.id;
+                                const menuItems: MenuAction[] = [
+                                    {
+                                        label: "Print / View",
+                                        icon: <Printer size={14} />,
+                                        href: printHref,
+                                        target: "_blank",
+                                    },
+                                    {
+                                        label: "Download PDF",
+                                        icon: <Download size={14} />,
+                                        href: downloadHref,
+                                        download: true,
+                                    },
+                                    ...(doc.has_history
+                                        ? [
+                                              {
+                                                  label: "Version history",
+                                                  icon: <History size={14} />,
+                                                  onClick: () => void showHistory(doc),
+                                              },
+                                          ]
+                                        : []),
+                                    ...(cfg?.menu ?? []),
+                                ];
+
+                                return (
+                                    <tr key={doc.id}>
+                                        <td>
+                                            <a
+                                                className="xero-doc-link"
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                href={printHref}
+                                            >
+                                                {doc.number}
+                                            </a>
+                                            {doc.reference && (
+                                                <span className="xero-sub">{doc.reference}</span>
+                                            )}
+                                            {related(doc) && (
+                                                <button
+                                                    type="button"
+                                                    className="trade-related"
+                                                    onClick={() => {
+                                                        const parent = related(doc)!;
+                                                        setSearch(parent.number);
+                                                        setDocumentStatus("all");
+                                                        navigate(docTab(parent));
+                                                    }}
+                                                >
+                                                    From {related(doc)!.number}
+                                                </button>
+                                            )}
+                                        </td>
+                                        <td>
+                                            <strong>{doc.party_name ?? doc.supplier_name}</strong>
+                                        </td>
+                                        <td className="xero-date">{formatShortDate(doc.date)}</td>
+                                        {hasDueColumn && (
+                                            <td className="xero-date">
+                                                {formatShortDate(doc.due_on)}
+                                            </td>
+                                        )}
+                                        <td>
+                                            <span className={`xero-badge xero-badge--${badge.tone}`}>
+                                                {badge.label}
+                                            </span>
+                                        </td>
+                                        <td className="xero-num">
+                                            {doc.total != null ? (
+                                                <span className="xero-amount">
+                                                    {d.currency} {formatMoney(doc.total)}
+                                                </span>
+                                            ) : (
+                                                <span className="xero-sub">—</span>
+                                            )}
+                                            {doc.outstanding != null && Number(doc.outstanding) > 0 && (
+                                                <span className="xero-due-sub">
+                                                    Due {formatMoney(doc.outstanding)}
+                                                </span>
+                                            )}
+                                            {doc.currency_snapshot && (
+                                                <span className="xero-sub">
+                                                    {doc.currency_snapshot.currency}{" "}
+                                                    {formatMoney(doc.currency_snapshot.original_amount)} · Rate{" "}
+                                                    {doc.currency_snapshot.exchange_rate}
+                                                </span>
+                                            )}
+                                        </td>
+                                        <td className="xero-actions-col">
+                                            <div className="xero-row-actions">
+                                                {cfg?.primary && (
+                                                    <button
+                                                        type="button"
+                                                        className="xero-btn-primary"
+                                                        onClick={cfg.primary.onClick}
+                                                    >
+                                                        {cfg.primary.label}
+                                                    </button>
+                                                )}
+                                                {cfg?.quickShare && (
+                                                    <button
+                                                        type="button"
+                                                        className="xero-btn-icon"
+                                                        title="Send via Email / WhatsApp"
+                                                        aria-label="Send via Email or WhatsApp"
+                                                        onClick={cfg.quickShare}
+                                                    >
+                                                        <Send size={14} />
+                                                    </button>
+                                                )}
+                                                <button
+                                                    type="button"
+                                                    className="xero-btn-icon"
+                                                    title="More actions"
+                                                    aria-label={`More actions for ${doc.number}`}
+                                                    aria-expanded={openMenu?.docId === doc.id}
+                                                    onClick={(e) => openActionMenu(e, doc.id, menuItems)}
+                                                >
+                                                    <MoreHorizontal size={15} />
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                );
+                            })}
+                        </tbody>
+                    </table>
+                    {!filtered.length && (
+                        <div className="trade-empty">
+                            <strong>
+                                No {labels[tab]?.toLowerCase() ?? "documents"} found
+                            </strong>
+                            <p>
+                                {party || search || documentStatus !== "all"
+                                    ? "Try changing the customer, supplier or search filters."
+                                    : descriptions[tab]}
+                            </p>
+                        </div>
+                    )}
                 </div>
-            )}
-        </div>
-    );
+            </div>
+        );
+    };
     return (
         <div className="trade">
             <header className="trade-header">
@@ -1517,46 +1728,37 @@ export default function Trade({
                                 {lines("cost")}
                             </Form>
                         )}
-                        {list(d.orders, (o) => (
-                            <>
-                                {o.status === "draft" &&
-                                    can("purchasing.approve") && (
-                                        <button
-                                            onClick={() =>
-                                                void action("approve/" + o.id)
-                                            }
-                                        >
-                                            Approve
-                                        </button>
-                                    )}
-                                {[
-                                    "draft",
-                                    "approved",
-                                    "partially_received",
-                                ].includes(o.status ?? "") &&
-                                    can("purchasing.create") && (
-                                        <button
-                                            onClick={() =>
-                                                void action("cancel/" + o.id)
-                                            }
-                                        >
-                                            Cancel
-                                        </button>
-                                    )}
-                                {["approved", "partially_received"].includes(
-                                    o.status ?? "",
-                                ) &&
-                                    can("purchasing.receive") && (
-                                        <button
-                                            onClick={() =>
-                                                choose(o, "receipts")
-                                            }
-                                        >
-                                            Receive goods
-                                        </button>
-                                    )}
-                            </>
-                        ))}
+                        {list(d.orders, (o) => {
+                            const menu: MenuAction[] = [];
+                            let primary: RowActionsConfig["primary"];
+                            if (o.status === "draft" && can("purchasing.approve")) {
+                                primary = {
+                                    label: "Approve",
+                                    onClick: () => void action("approve/" + o.id),
+                                };
+                            } else if (
+                                ["approved", "partially_received"].includes(o.status ?? "") &&
+                                can("purchasing.receive")
+                            ) {
+                                primary = {
+                                    label: "Receive goods",
+                                    onClick: () => choose(o, "receipts"),
+                                };
+                            }
+                            if (
+                                ["draft", "approved", "partially_received"].includes(o.status ?? "") &&
+                                can("purchasing.create")
+                            ) {
+                                menu.push({
+                                    label: "Cancel order",
+                                    icon: <XCircle size={14} />,
+                                    variant: "danger",
+                                    dividerBefore: true,
+                                    onClick: () => void action("cancel/" + o.id),
+                                });
+                            }
+                            return { primary, menu };
+                        })}
                     </>
                 )}
                 {tab === "receipts" && (
@@ -1591,12 +1793,15 @@ export default function Trade({
                         )}
                         {list(
                             d.documents.filter((x) => x.kind === "receipt"),
-                            (r) =>
-                                can("purchasing.bill") && (
-                                    <button onClick={() => choose(r, "bills")}>
-                                        Match supplier invoice
-                                    </button>
-                                ),
+                            (r) => ({
+                                primary: can("purchasing.bill")
+                                    ? {
+                                          label: "Match bill",
+                                          onClick: () => choose(r, "bills"),
+                                      }
+                                    : undefined,
+                                menu: [],
+                            }),
                         )}
                     </>
                 )}
@@ -1712,13 +1917,16 @@ export default function Trade({
                             d.documents.filter((x) =>
                                 ["bill", "opening_payable"].includes(x.kind),
                             ),
-                            (b) =>
-                                can("purchasing.pay") &&
-                                Number(b.outstanding) > 0 && (
-                                    <button onClick={() => setSelected(b)}>
-                                        Pay supplier invoice
-                                    </button>
-                                ),
+                            (b) => ({
+                                primary:
+                                    can("purchasing.pay") && Number(b.outstanding) > 0
+                                        ? {
+                                              label: "Pay bill",
+                                              onClick: () => setSelected(b),
+                                          }
+                                        : undefined,
+                                menu: [],
+                            }),
                         )}
                     </>
                 )}
@@ -2217,54 +2425,117 @@ export default function Trade({
                                 )}
                             </Form>
                         )}
+                        {tab === "quotes" && deletingQuote && (
+                            <section
+                                className="trade-card xero-delete-alert"
+                                role="alertdialog"
+                                aria-label="Confirm quotation deletion"
+                            >
+                                <h3>Delete quotation {deletingQuote.number}?</h3>
+                                <p>
+                                    This removes {deletingQuote.number} ({deletingQuote.party_name} ·{" "}
+                                    {d.currency} {formatMoney(deletingQuote.total)}) from active quotations.
+                                    Revised or invoiced quotations cannot be deleted.
+                                </p>
+                                <button
+                                    type="button"
+                                    className="xero-btn-danger"
+                                    disabled={deletingQuoteBusy}
+                                    onClick={async () => {
+                                        setDeletingQuoteBusy(true);
+                                        try {
+                                            await axios.delete(`/trade/quotes/${deletingQuote.id}`);
+                                            await reload();
+                                            setDeletingQuote(null);
+                                            setNotice("Quotation deleted successfully.");
+                                        } catch (e) {
+                                            setNotice(error(e));
+                                        } finally {
+                                            setDeletingQuoteBusy(false);
+                                        }
+                                    }}
+                                >
+                                    {deletingQuoteBusy ? "Deleting…" : "Confirm delete quotation"}
+                                </button>
+                                <button
+                                    type="button"
+                                    disabled={deletingQuoteBusy}
+                                    onClick={() => setDeletingQuote(null)}
+                                >
+                                    Cancel
+                                </button>
+                            </section>
+                        )}
                         {tab === "quotes" &&
                             list(
                                 d.documents.filter((x) => x.kind === "quote"),
-                                (q) => (
-                                    <>
-                                        <button
-                                            type="button"
-                                            onClick={() => setShareDoc(q)}
-                                            style={{ color: "#2563eb", fontWeight: 600 }}
-                                        >
-                                            Email / WhatsApp
-                                        </button>
-                                        {!q.quote_closed && (
-                                            <button
-                                                type="button"
-                                                onClick={() => handlePaynow(q.id)}
-                                                disabled={paynowLoading === q.id}
-                                                style={{ color: "#008751", fontWeight: 600, display: "inline-flex", alignItems: "center", gap: "3px" }}
-                                                title="Accept & Pay with Paynow"
-                                            >
-                                                {paynowLoading === q.id ? "Opening..." : "⚡ Paynow"}
-                                            </button>
-                                        )}
-                                        {can("sales.quote") &&
-                                            !q.quote_closed && (
-                                                <button
-                                                    onClick={() => editQuote(q)}
-                                                >
-                                                    Edit quotation
-                                                </button>
-                                            )}
-                                        {q.quote_closed ? (
-                                            <span>Revised / invoiced</span>
-                                        ) : (
-                                            can("sales.invoice") && (
-                                                <button
-                                                    onClick={() => {
-                                                        setSelected(q);
-                                                        setPreview(null);
-                                                        setTab("invoices");
-                                                    }}
-                                                >
-                                                    Accept and invoice
-                                                </button>
-                                            )
-                                        )}
-                                    </>
-                                ),
+                                (q) => {
+                                    const menu: MenuAction[] = [
+                                        {
+                                            label: "Email / WhatsApp",
+                                            icon: <Send size={14} />,
+                                            dividerBefore: true,
+                                            onClick: () => setShareDoc(q),
+                                        },
+                                    ];
+                                    if (!q.quote_closed) {
+                                        menu.push({
+                                            label:
+                                                paynowLoading === q.id
+                                                    ? "Opening Paynow…"
+                                                    : "Pay Online (Paynow)",
+                                            icon: <Zap size={14} />,
+                                            variant: "paynow",
+                                            disabled: paynowLoading === q.id,
+                                            onClick: () => void handlePaynow(q.id),
+                                        });
+                                        if (can("sales.quote")) {
+                                            menu.push({
+                                                label: "Edit quotation",
+                                                icon: <Pencil size={14} />,
+                                                onClick: () => editQuote(q),
+                                            });
+                                        }
+                                        if (can("sales.invoice")) {
+                                            menu.push({
+                                                label: "Accept & invoice",
+                                                icon: <CheckCircle2 size={14} />,
+                                                onClick: () => {
+                                                    setSelected(q);
+                                                    setPreview(null);
+                                                    setTab("invoices");
+                                                },
+                                            });
+                                        }
+                                        if (can("sales.quote")) {
+                                            menu.push({
+                                                label: "Delete quotation",
+                                                icon: <Trash2 size={14} />,
+                                                variant: "danger",
+                                                dividerBefore: true,
+                                                onClick: () => {
+                                                    setDeletingQuote(q);
+                                                    setNotice("");
+                                                },
+                                            });
+                                        }
+                                    }
+                                    return {
+                                        primary:
+                                            !q.quote_closed && can("sales.invoice")
+                                                ? {
+                                                      label: "Invoice",
+                                                      onClick: () => {
+                                                          setSelected(q);
+                                                          setPreview(null);
+                                                          setTab("invoices");
+                                                      },
+                                                  }
+                                                : undefined,
+                                        quickShare: () => setShareDoc(q),
+                                        menu,
+                                    };
+                                },
                             )}
                     </>
                 )}
@@ -2330,90 +2601,83 @@ export default function Trade({
                                     x.kind,
                                 ),
                             ),
-                            (i) => (
-                                <>
-                                    {i.kind === "invoice" && (
-                                        <>
-                                            <button
-                                                type="button"
-                                                onClick={() => setShareDoc(i)}
-                                                style={{ color: "#2563eb", fontWeight: 600 }}
-                                            >
-                                                Email / WhatsApp
-                                            </button>
-                                            {Number(i.outstanding) > 0 && (
-                                                <button
-                                                    type="button"
-                                                    onClick={() => handlePaynow(i.id)}
-                                                    disabled={paynowLoading === i.id}
-                                                    style={{ color: "#008751", fontWeight: 600, display: "inline-flex", alignItems: "center", gap: "3px" }}
-                                                    title="Collect payment online with Paynow"
-                                                >
-                                                    {paynowLoading === i.id ? "Opening..." : "⚡ Paynow"}
-                                                </button>
-                                            )}
-                                            <button
-                                                onClick={() => {
-                                                    setPreview(i);
-                                                    setSelected(null);
-                                                }}
-                                            >
-                                                Preview invoice
-                                            </button>
-                                            {can("sales.invoice") && (
-                                                <>
-                                                    {i.invoice_editable ? (
-                                                        <button
-                                                            onClick={() =>
-                                                                editQuote(i)
-                                                            }
-                                                        >
-                                                            Edit invoice
-                                                        </button>
-                                                    ) : (
-                                                        <small>
-                                                            Payments or credit
-                                                            returns recorded.
-                                                            Use a credit note
-                                                            for amount changes.
-                                                        </small>
-                                                    )}
-                                                    <button
-                                                        onClick={() => {
-                                                            setSelected(i);
-                                                            setPreview(null);
-                                                            setTab(
-                                                                "invoice_details",
-                                                            );
-                                                        }}
-                                                    >
-                                                        Edit reference / notes
-                                                    </button>
-                                                </>
-                                            )}
-                                        </>
-                                    )}
-                                    {can("sales.receive") &&
-                                        Number(i.outstanding) > 0 && (
-                                            <button
-                                                onClick={() => setSelected(i)}
-                                            >
-                                                Receive payment
-                                            </button>
-                                        )}
-                                    {can("sales.return") &&
-                                        i.kind === "invoice" &&
-                                        Number(i.outstanding) > 0 && (
-                                            <button
-                                                onClick={() =>
-                                                    choose(i, "returns")
-                                                }
-                                            >
-                                                Return unpaid items
-                                            </button>
-                                        )}
-                                </>
-                            ),
+                            (i) => {
+                                const menu: MenuAction[] = [];
+                                if (i.kind === "invoice") {
+                                    menu.push(
+                                        {
+                                            label: "Email / WhatsApp",
+                                            icon: <Send size={14} />,
+                                            dividerBefore: true,
+                                            onClick: () => setShareDoc(i),
+                                        },
+                                        {
+                                            label: "Preview invoice",
+                                            icon: <Eye size={14} />,
+                                            onClick: () => {
+                                                setPreview(i);
+                                                setSelected(null);
+                                            },
+                                        },
+                                    );
+                                    if (Number(i.outstanding) > 0) {
+                                        menu.push({
+                                            label:
+                                                paynowLoading === i.id
+                                                    ? "Opening Paynow…"
+                                                    : "Pay Online (Paynow)",
+                                            icon: <Zap size={14} />,
+                                            variant: "paynow",
+                                            disabled: paynowLoading === i.id,
+                                            onClick: () => void handlePaynow(i.id),
+                                        });
+                                    }
+                                    if (can("sales.invoice")) {
+                                        if (i.invoice_editable) {
+                                            menu.push({
+                                                label: "Edit invoice",
+                                                icon: <Pencil size={14} />,
+                                                onClick: () => editQuote(i),
+                                            });
+                                        }
+                                        menu.push({
+                                            label: "Edit reference / notes",
+                                            icon: <FileText size={14} />,
+                                            onClick: () => {
+                                                setSelected(i);
+                                                setPreview(null);
+                                                setTab("invoice_details");
+                                            },
+                                        });
+                                    }
+                                    if (can("sales.return") && Number(i.outstanding) > 0) {
+                                        menu.push({
+                                            label: "Return unpaid items",
+                                            icon: <RotateCcw size={14} />,
+                                            dividerBefore: true,
+                                            onClick: () => choose(i, "returns"),
+                                        });
+                                    }
+                                }
+                                if (can("sales.receive") && Number(i.outstanding) > 0) {
+                                    menu.push({
+                                        label: "Receive payment",
+                                        icon: <CreditCard size={14} />,
+                                        onClick: () => setSelected(i),
+                                    });
+                                }
+                                return {
+                                    primary:
+                                        can("sales.receive") && Number(i.outstanding) > 0
+                                            ? {
+                                                  label: "Receive payment",
+                                                  onClick: () => setSelected(i),
+                                              }
+                                            : undefined,
+                                    quickShare: i.kind === "invoice" ? () => setShareDoc(i) : undefined,
+                                    menu,
+                                };
+                            },
                         )}
                     </>
                 )}
@@ -2928,6 +3192,68 @@ export default function Trade({
                         </>
                     )}
                 </section>
+            )}
+
+            {openMenu && (
+                <>
+                    <div
+                        className="xero-menu-backdrop"
+                        onClick={() => setOpenMenu(null)}
+                    />
+                    <div
+                        className="xero-menu"
+                        role="menu"
+                        style={{ top: openMenu.top, right: openMenu.right }}
+                    >
+                        {openMenu.items.map((item, idx) => (
+                            <React.Fragment key={idx}>
+                                {item.dividerBefore && (
+                                    <div className="xero-menu-divider" />
+                                )}
+                                {item.href ? (
+                                    <a
+                                        role="menuitem"
+                                        className={`xero-menu-item${
+                                            item.variant === "paynow"
+                                                ? " xero-menu-item--paynow"
+                                                : item.variant === "danger"
+                                                  ? " xero-menu-item--danger"
+                                                  : ""
+                                        }`}
+                                        href={item.href}
+                                        target={item.target}
+                                        rel={item.target ? "noreferrer" : undefined}
+                                        download={item.download}
+                                        onClick={() => setOpenMenu(null)}
+                                    >
+                                        {item.icon}
+                                        <span>{item.label}</span>
+                                    </a>
+                                ) : (
+                                    <button
+                                        type="button"
+                                        role="menuitem"
+                                        disabled={item.disabled}
+                                        className={`xero-menu-item${
+                                            item.variant === "paynow"
+                                                ? " xero-menu-item--paynow"
+                                                : item.variant === "danger"
+                                                  ? " xero-menu-item--danger"
+                                                  : ""
+                                        }`}
+                                        onClick={() => {
+                                            setOpenMenu(null);
+                                            item.onClick?.();
+                                        }}
+                                    >
+                                        {item.icon}
+                                        <span>{item.label}</span>
+                                    </button>
+                                )}
+                            </React.Fragment>
+                        ))}
+                    </div>
+                </>
             )}
 
             {shareDoc && (

@@ -8,6 +8,7 @@ Route::middleware(['module:accounting', 'module:inventory'])->prefix('trade')->c
     Route::get('/customers/{id}', 'customer');
     Route::patch('/customers/{id}', 'updateCustomer');
     Route::delete('/customers/{id}', 'deleteCustomer');
+    Route::delete('/quotes/{id}', 'deleteQuote')->whereNumber('id');
     Route::get('/history/{id}', 'history');
     Route::get('/documents/{id}/share-info', 'shareInfo')->whereNumber('id');
     Route::post('/documents/{id}/send-email', 'sendEmail')->whereNumber('id');
