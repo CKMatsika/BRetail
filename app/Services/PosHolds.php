@@ -58,7 +58,11 @@ final class PosHolds
     public function customer(User $user, array $input): PosCustomer
     {
         InventoryAccess::permit($user, 'pos.customer');
-        $d = Validator::make($input, ['name' => 'required|string|max:160', 'email' => 'nullable|email|max:255', 'phone' => 'nullable|string|max:40', 'loyalty_opt_in' => 'sometimes|boolean'])->validate();
+        $d = Validator::make($input, ['name' => 'required|string|max:160', 'email' => 'nullable|email|max:255', 'phone' => 'nullable|string|max:40', 'address' => 'nullable|string|max:2000', 'loyalty_opt_in' => 'sometimes|boolean'])->validate();
+        if (array_key_exists('address', $d)) {
+            $trimmedAddress = trim((string) ($d['address'] ?? ''));
+            $d['address'] = $trimmedAddress !== '' ? $trimmedAddress : null;
+        }
 
         return DB::transaction(function () use ($d, $user) {
             app(PosAccess::class)->lock($user, 'pos.customer');

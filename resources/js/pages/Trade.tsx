@@ -60,6 +60,7 @@ type Customer = {
     name: string;
     email?: string | null;
     phone?: string | null;
+    address?: string | null;
 };
 export type TradeData = {
     company_logo_url?: string | null;
@@ -1739,6 +1740,11 @@ export default function Trade({
                                         label: "Customer phone",
                                         optional: true,
                                     },
+                                    {
+                                        key: "address",
+                                        label: "Customer address",
+                                        optional: true,
+                                    },
                                 ]}
                                 save={(v) => post("customers", v)}
                             />
@@ -1756,6 +1762,10 @@ export default function Trade({
                                 <p>
                                     Phone:{" "}
                                     {viewingCustomer.phone || "Not provided"}
+                                </p>
+                                <p style={{ whiteSpace: "pre-line" }}>
+                                    Address:{" "}
+                                    {viewingCustomer.address || "Not provided"}
                                 </p>
                                 <button
                                     onClick={() => setViewingCustomer(null)}
@@ -1786,6 +1796,12 @@ export default function Trade({
                                         label: "Customer phone",
                                         optional: true,
                                         value: editingCustomer.phone ?? "",
+                                    },
+                                    {
+                                        key: "address",
+                                        label: "Customer address",
+                                        optional: true,
+                                        value: editingCustomer.address ?? "",
                                     },
                                 ]}
                                 save={async (v) => {
@@ -1872,7 +1888,7 @@ export default function Trade({
                                             (s) =>
                                                 (!party ||
                                                     String(s.id) === party) &&
-                                                s.name
+                                                `${s.name} ${s.email ?? ""} ${s.phone ?? ""} ${s.address ?? ""}`
                                                     .toLowerCase()
                                                     .includes(
                                                         search.toLowerCase(),
@@ -1888,6 +1904,11 @@ export default function Trade({
                                                     <small>
                                                         {s.phone || "No phone"}
                                                     </small>
+                                                    {s.address && (
+                                                        <small>
+                                                            {s.address}
+                                                        </small>
+                                                    )}
                                                 </td>
                                                 <td>
                                                     <button

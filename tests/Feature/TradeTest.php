@@ -913,4 +913,48 @@ class TradeTest extends TestCase
         $ledger = app(TradeLedger::class);
         $this->assertSame('0.0000', $ledger->outstanding($invoice));
     }
+
+    public function test_customer_address_can_be_saved_updated_and_printed_on_documents(): void
+    {
+        $this->actingAs($this->u);
+
+        $created = $this->postJson('/trade/customers', [
+            'name' => 'Harare Hardware Ltd',
+            'email' => 'accounts@hararehardware.co.zw',
+            'phone' => '+263771000111',
+            'address' => '14 Samora Machel Ave, Harare',
+        ])->assertOk()->json('data');
+
+        $this->assertSame('14 Samora Machel Ave, Harare', $created['address']);
+
+        $this->patchJson('/trade/customers/'.$created['id'], [
+            'name' => 'Harare Hardware Ltd',
+            'email' => 'accounts@hararehardware.co.zw',
+            'phone' => '+263771000111',
+            'address' => '28 Kwame Nkrumah Ave, Harare',
+        ])->assertOk()->assertJsonPath('data.address', '28 Kwame Nkrumah Ave, Harare');
+
+        $this->getJson('/trade/data')
+            ->assertOk()
+            ->assertJsonFragment([
+                'id' => $created['id'],
+                'address' => '28 Kwame Nkrumah Ave, Harare',
+            ]);
+
+        $quote = $this->postJson('/trade/quotes', $this->request([
+            'warehouse_id' => $this->w->id,
+            'customer_id' => $created['id'],
+            'due_on' => AccountingLedger::today(),
+            'items' => [[
+                'variant_id' => $this->v->id,
+                'quantity' => '1',
+                'unit_price' => '10',
+                'discount_percent' => '0',
+            ]],
+        ]))->assertOk()->json('data');
+
+        $this->get('/trade/print/document/'.$quote['id'])
+            ->assertOk()
+            ->assertSee('28 Kwame Nkrumah Ave, Harare');
+    }
 }

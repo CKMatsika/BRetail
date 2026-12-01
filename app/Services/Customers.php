@@ -17,8 +17,17 @@ final class Customers
 {
     public function save(User $user, array $input, ?int $id = null): PosCustomer
     {
-        $data = Validator::make($input, ['name' => 'required|string|max:160', 'email' => 'nullable|email|max:255', 'phone' => 'nullable|string|max:40'])->validate();
+        $data = Validator::make($input, [
+            'name' => 'required|string|max:160',
+            'email' => 'nullable|email|max:255',
+            'phone' => 'nullable|string|max:40',
+            'address' => 'nullable|string|max:2000',
+        ])->validate();
         $data['name'] = trim($data['name']);
+        if (array_key_exists('address', $data)) {
+            $trimmedAddress = trim((string) ($data['address'] ?? ''));
+            $data['address'] = $trimmedAddress !== '' ? $trimmedAddress : null;
+        }
 
         return DB::transaction(function () use ($user, $data, $id) {
             app(TradeLedger::class)->lock($user, 'sales.quote');

@@ -155,6 +155,7 @@ export type PosProps = {
             name: string;
             email: string | null;
             phone: string | null;
+            address: string | null;
             loyalty_number: string | null;
             loyalty_enrolled: boolean;
         }[];
@@ -496,6 +497,7 @@ function CustomerForm({
     const [name, setName] = useState(""),
         [email, setEmail] = useState(""),
         [phone, setPhone] = useState(""),
+        [address, setAddress] = useState(""),
         [loyaltyOptIn, setLoyaltyOptIn] = useState(false),
         [error, setError] = useState(""),
         [busy, setBusy] = useState(false);
@@ -510,6 +512,7 @@ function CustomerForm({
                             name,
                             email: email || null,
                             phone: phone || null,
+                            address: address || null,
                             loyalty_opt_in: loyaltyOptIn,
                         });
                         router.reload({
@@ -529,6 +532,7 @@ function CustomerForm({
                     ["Name", name, setName],
                     ["Email", email, setEmail],
                     ["Phone", phone, setPhone],
+                    ["Address", address, setAddress],
                 ].map(([label, value, setter]) => (
                     <label className="field" key={String(label)}>
                         {String(label)}
@@ -1874,7 +1878,7 @@ export default function Pos({
                     <input
                         className="search"
                         aria-label="Find customer"
-                        placeholder="Search name, phone or email"
+                        placeholder="Search name, phone, email or address"
                         value={customerQuery}
                         onChange={(e) => setCustomerQuery(e.target.value)}
                     />
@@ -1885,13 +1889,14 @@ export default function Pos({
                                     <th>Name</th>
                                     <th>Phone</th>
                                     <th>Email</th>
+                                    <th>Address</th>
                                     {p.loyalty_available && <th>Rewards</th>}
                                 </tr>
                             </thead>
                             <tbody>
                                 {p.customers
                                     .filter((c) =>
-                                        (c.name + " " + c.phone + " " + c.email)
+                                        `${c.name} ${c.phone ?? ""} ${c.email ?? ""} ${c.address ?? ""}`
                                             .toLowerCase()
                                             .includes(
                                                 customerQuery.toLowerCase(),
@@ -1902,6 +1907,7 @@ export default function Pos({
                                             <td>{c.name}</td>
                                             <td>{c.phone ?? "—"}</td>
                                             <td>{c.email ?? "—"}</td>
+                                            <td>{c.address ?? "—"}</td>
                                             {p.loyalty_available && <td>{c.loyalty_enrolled ? c.loyalty_number : "Not enrolled"}</td>}
                                         </tr>
                                     ))}

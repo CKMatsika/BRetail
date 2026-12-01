@@ -18,6 +18,7 @@ final class TradeDocuments
         $supplier = $doc->supplier_id ? \App\Models\Supplier::withoutGlobalScopes()->find($doc->supplier_id) : null;
         $contactEmail = $customer?->email ?: $supplier?->email;
         $contactPhone = $customer?->phone ?: $supplier?->phone;
+        $contactAddress = $customer?->address ?: $supplier?->address;
 
         return [...$doc->toArray(), 'number' => $root->number, 'document_id' => $root->id,
             'version' => count($versions), 'superseded' => $superseded,
@@ -27,6 +28,7 @@ final class TradeDocuments
             'invoice_editable' => $doc->kind === 'invoice' && ! $superseded && ! TradeAllocation::where('target_id', $doc->id)->exists(),
             'customer_email' => $contactEmail,
             'customer_phone' => $contactPhone,
+            'customer_address' => $contactAddress,
         ];
     }
 }
