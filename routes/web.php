@@ -29,6 +29,8 @@ Route::get('/portal/paynow/mock-checkout', [\App\Http\Controllers\PaynowControll
 Route::post('/portal/paynow/mock-complete', [\App\Http\Controllers\PaynowController::class, 'mockComplete'])->name('portal.paynow.mock-complete');
 Route::get('/portal/documents/mobile-capture', [\App\Http\Controllers\DocumentManagementController::class, 'mobileCaptureForm'])->name('portal.documents.mobile-capture');
 Route::post('/portal/documents/mobile-capture', [\App\Http\Controllers\DocumentManagementController::class, 'mobileCaptureStore'])->name('portal.documents.mobile-capture.store');
+Route::get('/portal/sign/{token}', [\App\Http\Controllers\SignatureController::class, 'publicShow'])->name('portal.sign.show');
+Route::post('/portal/sign/{token}', [\App\Http\Controllers\SignatureController::class, 'publicSubmit'])->name('portal.sign.submit');
 
 Route::middleware(['auth', 'platform'])->prefix('platform')->group(function () {
     Route::get('/organizations', [\App\Http\Controllers\PlatformOrganizationController::class, 'index']);
@@ -67,7 +69,7 @@ Route::middleware(['auth', 'tenant', 'module:manufacturing', 'module:inventory']
 Route::middleware(['auth', 'tenant'])->controller(WorkspaceController::class)->group(function () {
     Route::post('/company/logo', [CompanyLogoController::class, 'store'])->middleware('module:administration');
     Route::get('/company/logo', [CompanyLogoController::class, 'show']);
-    foreach (['dashboard' => 'dashboard', 'branches' => 'branches', 'team' => 'access', 'company' => 'administration', 'modules' => 'administration', 'audit' => 'administration', 'tenders' => 'tenders', 'compliance' => 'compliance', 'documents' => 'documents'] as $section => $module) {
+    foreach (['dashboard' => 'dashboard', 'branches' => 'branches', 'team' => 'access', 'company' => 'administration', 'modules' => 'administration', 'audit' => 'administration', 'tenders' => 'tenders', 'compliance' => 'compliance', 'documents' => 'documents', 'projects' => 'projects', 'crm' => 'crm', 'signatures' => 'signatures', 'recurring' => 'recurring'] as $section => $module) {
         Route::get('/'.$section, 'page')->defaults('section', $section)->middleware('module:'.$module);
     }
     Route::post('/branches', 'storeBranch')->middleware('module:branches');
@@ -96,6 +98,38 @@ Route::middleware(['auth', 'tenant', 'module:documents'])->controller(\App\Http\
     Route::post('/documents/{id}/process', 'process')->whereNumber('id');
     Route::post('/documents/{id}/reject', 'reject')->whereNumber('id');
     Route::delete('/documents/{id}', 'destroy')->whereNumber('id');
+});
+
+Route::middleware(['auth', 'tenant', 'module:projects'])->controller(\App\Http\Controllers\ProjectController::class)->group(function () {
+    Route::get('/projects/data', 'data');
+    Route::post('/projects', 'store');
+    Route::patch('/projects/{id}', 'update')->whereNumber('id');
+    Route::post('/projects/{id}/tasks', 'addTask')->whereNumber('id');
+    Route::patch('/projects/tasks/{taskId}', 'updateTask')->whereNumber('taskId');
+    Route::post('/projects/{id}/costs', 'addCost')->whereNumber('id');
+    Route::delete('/projects/costs/{costId}', 'deleteCost')->whereNumber('costId');
+});
+
+Route::middleware(['auth', 'tenant', 'module:crm'])->controller(\App\Http\Controllers\CrmController::class)->group(function () {
+    Route::get('/crm/data', 'data');
+    Route::post('/crm/leads', 'store');
+    Route::patch('/crm/leads/{id}', 'update')->whereNumber('id');
+    Route::post('/crm/leads/{id}/activities', 'addActivity')->whereNumber('id');
+    Route::post('/crm/leads/{id}/convert-customer', 'convertCustomer')->whereNumber('id');
+    Route::delete('/crm/leads/{id}', 'destroy')->whereNumber('id');
+});
+
+Route::middleware(['auth', 'tenant', 'module:signatures'])->controller(\App\Http\Controllers\SignatureController::class)->group(function () {
+    Route::get('/signatures/data', 'data');
+    Route::post('/signatures', 'store');
+});
+
+Route::middleware(['auth', 'tenant', 'module:recurring'])->controller(\App\Http\Controllers\RecurringBillingController::class)->group(function () {
+    Route::get('/recurring/data', 'data');
+    Route::post('/recurring', 'store');
+    Route::patch('/recurring/{id}/status', 'updateStatus')->whereNumber('id');
+    Route::post('/recurring/{id}/run-now', 'runNow')->whereNumber('id');
+    Route::delete('/recurring/{id}', 'destroy')->whereNumber('id');
 });
 
 Route::middleware(['auth', 'tenant', 'module:tenders'])->controller(\App\Http\Controllers\TenderController::class)->group(function () {

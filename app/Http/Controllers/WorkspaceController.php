@@ -46,7 +46,7 @@ class WorkspaceController
     public function page(Request $r, string $section = 'dashboard')
     {
         $permission = match ($section) {
-            'team' => 'users.view','devices' => 'devices.manage','company' => 'company.view','modules' => 'modules.view','audit' => 'audit.view','tenders' => 'tenders.view','compliance' => 'compliance.view','documents' => 'documents.view',default => "$section.view"
+            'team' => 'users.view','devices' => 'devices.manage','company' => 'company.view','modules' => 'modules.view','audit' => 'audit.view','tenders' => 'tenders.view','compliance' => 'compliance.view','documents' => 'documents.view','projects' => 'projects.view','crm' => 'crm.view','signatures' => 'signatures.view','recurring' => 'recurring.view',default => "$section.view"
         };
         $this->permit($r, $permission);
         $company = Company::firstOrFail();
@@ -60,6 +60,18 @@ class WorkspaceController
         }
         if ($section === 'documents' && $r->user()->canDo('documents.view')) {
             $data['documents_data'] = app(\App\Services\Documents\DocumentManagementService::class)->list($r->user());
+        }
+        if ($section === 'projects' && $r->user()->canDo('projects.view')) {
+            $data['projects_data'] = app(\App\Services\Suite\ProjectService::class)->list($r->user());
+        }
+        if ($section === 'crm' && $r->user()->canDo('crm.view')) {
+            $data['crm_data'] = app(\App\Services\Suite\CrmService::class)->list($r->user());
+        }
+        if ($section === 'signatures' && $r->user()->canDo('signatures.view')) {
+            $data['signatures_data'] = app(\App\Services\Suite\SignatureService::class)->list($r->user());
+        }
+        if ($section === 'recurring' && $r->user()->canDo('recurring.view')) {
+            $data['recurring_data'] = app(\App\Services\Suite\RecurringBillingService::class)->list($r->user());
         }
         if ($section === 'team') {
             $data['users'] = User::where('tenant_id', $r->user()->tenant_id)->with('role', 'branches')->get()->map(fn ($u) => [...$u->only('id', 'name', 'email', 'active'), 'role' => $u->role?->name, 'role_id' => $u->role_id, 'branch_ids' => $u->branches->pluck('id')]);

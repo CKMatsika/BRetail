@@ -675,6 +675,25 @@ table.footer-table td:last-child {
     </div>
 @endif
 
+@if(!empty($document['signature']))
+    <section class="banking" style="border-color:#a7f3d0;background:#f0fdf4;" aria-label="Electronic Signature">
+        <div class="label" style="color:#065f46;">Electronically Signed & Accepted</div>
+        <div style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;">
+            <div>
+                <div style="font-weight:700;font-size:13px;color:#0f172a;">{{ $document['signature']['signer_name'] }}@if(!empty($document['signature']['signer_title'])) · {{ $document['signature']['signer_title'] }}@endif</div>
+                <div style="font-size:11px;color:#475569;margin-top:2px;">Signed on {{ $dateLabel($document['signature']['signed_at'] ?? null) }} via BRetail Sign</div>
+            </div>
+            <div>
+                @if(($document['signature']['signature_type'] ?? '') === 'drawn' && !empty($document['signature']['signature_data']))
+                    <img src="{{ $document['signature']['signature_data'] }}" alt="Electronic signature" style="max-height:54px;">
+                @else
+                    <span style="font-family:Georgia,serif;font-style:italic;font-size:22px;color:#193e35;">{{ $document['signature']['signature_data'] ?? $document['signature']['signer_name'] }}</span>
+                @endif
+            </div>
+        </div>
+    </section>
+@endif
+
 @if($showBanking)
     <section class="banking" aria-label="Banking details">
         <div class="label">Banking details</div>

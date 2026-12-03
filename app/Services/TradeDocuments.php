@@ -65,6 +65,12 @@ final class TradeDocuments
             'paid_document_number' => $paidDocumentNumber,
             'paid_quote_number' => $paidQuoteNumber,
             'is_advance_payment' => $isAdvancePayment,
+            'signature' => \App\Models\DocumentSignature::withoutGlobalScopes()
+                ->where('tenant_id', $doc->tenant_id)
+                ->where('document_id', $doc->id)
+                ->where('status', 'signed')
+                ->latest('signed_at')
+                ->first(['signer_name', 'signer_title', 'signature_type', 'signature_data', 'signed_at'])?->toArray(),
         ];
     }
 }

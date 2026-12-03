@@ -21,4 +21,8 @@ return [
     'tenders' => ['name' => 'Tender management', 'phase' => 9, 'available' => true, 'depends' => ['administration']],
     'compliance' => ['name' => 'Compliance documents', 'phase' => 9, 'available' => true, 'depends' => ['administration']],
     'documents' => ['name' => 'Document management', 'phase' => 11, 'available' => true, 'depends' => ['administration']],
+    'projects' => ['name' => 'Projects & job costing', 'phase' => 12, 'available' => true, 'depends' => ['administration']],
+    'crm' => ['name' => 'CRM & sales pipeline', 'phase' => 12, 'available' => true, 'depends' => ['sales']],
+    'signatures' => ['name' => 'Digital signatures (Sign)', 'phase' => 12, 'available' => true, 'depends' => ['administration']],
+    'recurring' => ['name' => 'Recurring billing', 'phase' => 12, 'available' => true, 'depends' => ['sales', 'accounting']],
 ];

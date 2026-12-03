@@ -13,6 +13,10 @@ import Loyalty, { LoyaltyData } from "./Loyalty";
 import ComplianceCenter, { ComplianceData } from "../components/ComplianceCenter";
 import TenderRegistry, { TenderData } from "../components/TenderRegistry";
 import DocumentHub, { DocumentHubData } from "../components/DocumentHub";
+import ProjectsHub, { ProjectsData } from "../components/ProjectsHub";
+import CrmHub, { CrmData } from "../components/CrmHub";
+import SignaturesHub, { SignaturesData } from "../components/SignaturesHub";
+import RecurringBillingHub, { RecurringData } from "../components/RecurringBillingHub";
 import { useDialog } from "../useDialog";
 import { Link, router, useForm, usePage } from "@inertiajs/react";
 import {
@@ -44,6 +48,10 @@ import {
     Award,
     Factory,
     FileSpreadsheet,
+    FolderKanban,
+    Target,
+    PenTool,
+    Repeat,
 } from "lucide-react";
 type Branch = {
     id: number;
@@ -84,6 +92,10 @@ type Props = InventoryProps &
         manufacturing?: React.ComponentProps<typeof Manufacturing>["data"];
         tenders_data?: TenderData;
         documents_data?: DocumentHubData;
+        projects_data?: ProjectsData;
+        crm_data?: CrmData;
+        signatures_data?: SignaturesData;
+        recurring_data?: RecurringData;
         user: { id: number; name: string };
         role: string;
         permissions: string[];
@@ -151,6 +163,10 @@ const nav = [
     },
     { key: "compliance", label: "Compliance documents", icon: ShieldCheck, permission: "compliance.view" },
     { key: "documents", label: "Document management", icon: FileSpreadsheet, permission: "documents.view" },
+    { key: "projects", label: "Projects & jobs", icon: FolderKanban, permission: "projects.view" },
+    { key: "crm", label: "CRM & pipeline", icon: Target, permission: "crm.view" },
+    { key: "signatures", label: "Digital signatures", icon: PenTool, permission: "signatures.view" },
+    { key: "recurring", label: "Recurring billing", icon: Repeat, permission: "recurring.view" },
     { key: "manufacturing", label: "Manufacturing", icon: Factory, permission: "manufacturing.view" },
     {
         key: "sales",
@@ -239,6 +255,10 @@ const navigationOrder = [
     "tenders",
     "compliance",
     "documents",
+    "projects",
+    "crm",
+    "signatures",
+    "recurring",
     "inventory",
     "manufacturing",
     "loyalty",
@@ -1394,6 +1414,30 @@ export default function Workspace(p: Props) {
                             initialData={p.documents_data}
                             canUpload={can("documents.upload")}
                             canProcess={can("documents.process")}
+                        />
+                    )}
+                    {p.section === "projects" && (
+                        <ProjectsHub
+                            initialData={p.projects_data}
+                            canManage={can("projects.manage")}
+                        />
+                    )}
+                    {p.section === "crm" && (
+                        <CrmHub
+                            initialData={p.crm_data}
+                            canManage={can("crm.manage")}
+                        />
+                    )}
+                    {p.section === "signatures" && (
+                        <SignaturesHub
+                            initialData={p.signatures_data}
+                            canManage={can("signatures.manage")}
+                        />
+                    )}
+                    {p.section === "recurring" && (
+                        <RecurringBillingHub
+                            initialData={p.recurring_data}
+                            canManage={can("recurring.manage")}
                         />
                     )}
                     {p.section === "audit" && (
