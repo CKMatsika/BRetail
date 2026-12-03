@@ -151,7 +151,7 @@ final class FixedAssetService
             ->whereIn('kind', ['bill', 'purchase_invoice'])
             ->latest('id')
             ->limit(60)
-            ->get(['id', 'number', 'party_name', 'date', 'total', 'currency']);
+            ->get(['id', 'number', 'party_name', 'date', 'total']);
 
         return [
             'assets' => $assets,

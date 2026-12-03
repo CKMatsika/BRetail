@@ -80,8 +80,6 @@ class ProjectsAndFleetEnhancementTest extends TestCase
             'reference' => 'PO-ACME-01',
             'party_name' => 'Acme Mining',
             'date' => AccountingLedger::today(),
-            'status' => 'issued',
-            'currency' => 'USD',
             'net' => '10000.0000',
             'tax' => '0.0000',
             'total' => '10000.0000',

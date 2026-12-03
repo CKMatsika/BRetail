@@ -80,9 +80,9 @@ final class ProjectService
             'lookups' => [
                 'customers' => PosCustomer::orderBy('name')->get(['id', 'name']),
                 'tenders' => in_array('tenders', $enabled, true) ? Tender::latest('id')->limit(50)->get(['id', 'reference_number', 'title']) : [],
-                'quotes' => TradeDocument::current()->where('kind', 'quote')->latest('id')->limit(60)->get(['id', 'number', 'party_name', 'total', 'currency', 'date']),
-                'invoices' => TradeDocument::current()->whereIn('kind', ['invoice', 'credit_note'])->latest('id')->limit(80)->get(['id', 'number', 'kind', 'party_name', 'total', 'currency', 'date', 'status']),
-                'bills' => TradeDocument::current()->whereIn('kind', ['bill', 'purchase_invoice'])->latest('id')->limit(80)->get(['id', 'number', 'kind', 'party_name', 'total', 'currency', 'date', 'status']),
+                'quotes' => TradeDocument::current()->where('kind', 'quote')->latest('id')->limit(60)->get(['id', 'number', 'party_name', 'total', 'date']),
+                'invoices' => TradeDocument::current()->whereIn('kind', ['invoice', 'credit_note'])->latest('id')->limit(80)->get(['id', 'number', 'kind', 'party_name', 'total', 'date']),
+                'bills' => TradeDocument::current()->whereIn('kind', ['bill', 'purchase_invoice'])->latest('id')->limit(80)->get(['id', 'number', 'kind', 'party_name', 'total', 'date']),
                 'expense_accounts' => $expenseAccounts,
                 'payment_accounts' => $paymentAccounts,
             ],
@@ -126,7 +126,7 @@ final class ProjectService
                     'party_name' => $doc->party_name,
                     'date' => $doc->date,
                     'total' => round($total, 2),
-                    'status' => $doc->status,
+                    'status' => 'issued',
                 ];
             } elseif ($link->role === 'credit_note' || $doc->kind === 'credit_note') {
                 $creditNotes += abs($total);
@@ -138,7 +138,7 @@ final class ProjectService
                     'party_name' => $doc->party_name,
                     'date' => $doc->date,
                     'total' => -round(abs($total), 2),
-                    'status' => $doc->status,
+                    'status' => 'issued',
                 ];
             } elseif ($link->role === 'bill' || in_array($doc->kind, ['bill', 'purchase_invoice'], true)) {
                 $linkedBillsTotal += $total;

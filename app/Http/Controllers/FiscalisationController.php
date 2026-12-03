@@ -52,21 +52,21 @@ class FiscalisationController extends Controller
                 ->pluck('trade_document_id')
                 ->all();
 
-            $unfiscalisedInvoices = TradeDocument::whereIn('type', ['invoice', 'credit_note'])
+            $unfiscalisedInvoices = TradeDocument::current()
+                ->whereIn('kind', ['invoice', 'credit_note'])
                 ->whereNotIn('id', $fiscalisedDocIds)
-                ->with('customer:id,name')
                 ->orderByDesc('id')
                 ->limit(25)
-                ->get(['id', 'number', 'type', 'customer_id', 'currency', 'total', 'date', 'status'])
+                ->get(['id', 'number', 'kind', 'party_name', 'total', 'date', 'currency_snapshot'])
                 ->map(fn ($d) => [
                     'id' => $d->id,
                     'number' => $d->number,
-                    'type' => $d->type,
-                    'customer_name' => $d->customer?->name ?? 'Walk-in',
-                    'currency' => $d->currency ?? 'USD',
+                    'type' => $d->kind,
+                    'customer_name' => $d->party_name ?? 'Walk-in',
+                    'currency' => is_array($d->currency_snapshot) ? ($d->currency_snapshot['currency'] ?? 'USD') : 'USD',
                     'total' => (float) $d->total,
                     'date' => $d->date,
-                    'status' => $d->status,
+                    'status' => 'issued',
                 ]);
         } catch (\Throwable) {
             $unfiscalisedInvoices = [];
