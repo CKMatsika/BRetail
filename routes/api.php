@@ -63,3 +63,7 @@ Route::prefix('v1/fiscal')
         Route::post('/mappings/currencies', 'upsertCurrencyMapping');
         Route::get('/currencies/supported', 'supportedCurrencies');
     });
+
+// Public Fleet Telematics Ingestion Webhook (Traccar / Teltonika / Concox / Hardware GPS Trackers)
+Route::post('/v1/fleet/telemetry', [\App\Http\Controllers\FixedAssetController::class, 'telemetryWebhook'])
+    ->middleware('throttle:300,1');

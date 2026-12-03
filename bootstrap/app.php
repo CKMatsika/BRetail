@@ -19,6 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [HandleInertiaRequests::class]);
         $middleware->validateCsrfTokens(except: [
             'portal/paynow/webhook',
+            'portal/fleet/track/*',
         ]);
         $middleware->alias(['tenant' => SetTenant::class, 'module' => ModuleEnabled::class, 'platform' => RequirePlatformStaff::class]);
     })

@@ -31,6 +31,8 @@ Route::get('/portal/documents/mobile-capture', [\App\Http\Controllers\DocumentMa
 Route::post('/portal/documents/mobile-capture', [\App\Http\Controllers\DocumentManagementController::class, 'mobileCaptureStore'])->name('portal.documents.mobile-capture.store');
 Route::get('/portal/sign/{token}', [\App\Http\Controllers\SignatureController::class, 'publicShow'])->name('portal.sign.show');
 Route::post('/portal/sign/{token}', [\App\Http\Controllers\SignatureController::class, 'publicSubmit'])->name('portal.sign.submit');
+Route::get('/portal/fleet/track/{token}', [\App\Http\Controllers\FixedAssetController::class, 'publicTrackerPage'])->name('portal.fleet.track');
+Route::post('/portal/fleet/track/{token}', [\App\Http\Controllers\FixedAssetController::class, 'publicTrackerPing'])->name('portal.fleet.ping');
 
 Route::middleware(['auth', 'platform'])->prefix('platform')->group(function () {
     Route::get('/organizations', [\App\Http\Controllers\PlatformOrganizationController::class, 'index']);
@@ -108,6 +110,9 @@ Route::middleware(['auth', 'tenant', 'module:projects'])->controller(\App\Http\C
     Route::patch('/projects/tasks/{taskId}', 'updateTask')->whereNumber('taskId');
     Route::post('/projects/{id}/costs', 'addCost')->whereNumber('id');
     Route::delete('/projects/costs/{costId}', 'deleteCost')->whereNumber('costId');
+    Route::post('/projects/{id}/documents', 'linkDocument')->whereNumber('id');
+    Route::delete('/projects/documents/{linkId}', 'unlinkDocument')->whereNumber('linkId');
+    Route::get('/projects/{id}/pnl-pdf', 'pnlPdf')->whereNumber('id');
 });
 
 Route::middleware(['auth', 'tenant', 'module:crm'])->controller(\App\Http\Controllers\CrmController::class)->group(function () {
@@ -142,7 +147,12 @@ Route::middleware(['auth', 'tenant', 'module:servicedesk'])->controller(\App\Htt
 Route::middleware(['auth', 'tenant', 'module:assets'])->controller(\App\Http\Controllers\FixedAssetController::class)->group(function () {
     Route::get('/assets/data', 'data');
     Route::post('/assets', 'store');
+    Route::patch('/assets/{id}', 'update')->whereNumber('id');
     Route::post('/assets/{id}/maintenance', 'addMaintenance')->whereNumber('id');
+    Route::post('/assets/{id}/fuel', 'addFuel')->whereNumber('id');
+    Route::post('/assets/{id}/tyres', 'addTyre')->whereNumber('id');
+    Route::patch('/assets/tyres/{tyreId}', 'updateTyre')->whereNumber('tyreId');
+    Route::get('/assets/{id}/report-pdf', 'maintenanceReportPdf')->whereNumber('id');
     Route::post('/assets/{id}/depreciate', 'depreciate')->whereNumber('id');
 });
 

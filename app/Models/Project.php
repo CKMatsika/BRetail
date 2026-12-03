@@ -33,4 +33,9 @@ class Project extends TenantRecord
     {
         return $this->hasMany(ProjectCost::class);
     }
+
+    public function linkedDocuments(): HasMany
+    {
+        return $this->hasMany(ProjectDocument::class);
+    }
 }

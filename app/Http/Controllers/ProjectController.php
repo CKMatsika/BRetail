@@ -76,4 +76,34 @@ class ProjectController
             'data' => $service->list($request->user()),
         ]);
     }
+
+    public function linkDocument(Request $request, string $id, ProjectService $service)
+    {
+        $link = $service->linkDocument($request->user(), (int) $id, $request->all());
+
+        return response()->json([
+            'message' => 'Document linked to project.',
+            'link' => $link,
+            'data' => $service->list($request->user()),
+        ]);
+    }
+
+    public function unlinkDocument(Request $request, string $linkId, ProjectService $service)
+    {
+        $service->unlinkDocument($request->user(), (int) $linkId);
+
+        return response()->json([
+            'message' => 'Document unlinked.',
+            'data' => $service->list($request->user()),
+        ]);
+    }
+
+    public function pnlPdf(Request $request, string $id, ProjectService $service)
+    {
+        $report = $service->buildPnl($request->user(), (int) $id);
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('projects.pnl', $report)->setPaper('a4', 'portrait');
+        $filename = 'Project-PnL-'.$report['project']->code.'.pdf';
+
+        return $request->boolean('download') ? $pdf->download($filename) : $pdf->stream($filename);
+    }
 }

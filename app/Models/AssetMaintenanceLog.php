@@ -9,6 +9,8 @@ class AssetMaintenanceLog extends TenantRecord
     protected $casts = [
         'service_date' => 'date:Y-m-d',
         'next_service_date' => 'date:Y-m-d',
+        'next_service_odometer' => 'integer',
+        'parts_used' => 'array',
         'cost' => 'decimal:2',
     ];
 
