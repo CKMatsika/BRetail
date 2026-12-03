@@ -163,6 +163,7 @@ return new class extends Migration
                     'tenant_id' => $tenantId,
                     'key' => 'fiscalisation',
                     'enabled' => false,
+                    'settings' => json_encode([]),
                     'created_at' => $now,
                     'updated_at' => $now,
                 ]);
