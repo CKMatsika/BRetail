@@ -68,6 +68,69 @@ class FdmsClient
         ]);
     }
 
+    public function getServerCertificate(FiscalDevice $device, ?string $thumbprint = null): array
+    {
+        if ($device->environment === 'simulator') {
+            return [
+                'operationID' => 'SIM-SRV-'.strtoupper(Str::random(10)),
+                'certificate' => [$device->certificate_pem ?: ''],
+                'certificateValidTill' => now()->addYears(2)->toIso8601String(),
+            ];
+        }
+
+        $query = $thumbprint ? '?thumbprint='.urlencode($thumbprint) : '';
+        $response = Http::withHeaders($this->headers($device))
+            ->timeout(30)
+            ->get($this->baseUrl($device->environment)."/Public/v1/GetServerCertificate{$query}");
+
+        if (! $response->successful()) {
+            throw new RuntimeException('ZIMRA FDMS error ('.$response->status().'): '.$response->body());
+        }
+
+        return $response->json() ?? [];
+    }
+
+    public function issueCertificate(FiscalDevice $device, string $csrPem): array
+    {
+        if ($device->environment === 'simulator') {
+            $privateKeyPem = Crypt::decryptString($device->private_key_encrypted);
+            $certPem = $this->crypto->generateSimulatorCertificate($csrPem, $privateKeyPem, 365);
+
+            return [
+                'operationID' => 'SIM-REN-'.strtoupper(Str::random(10)),
+                'certificate' => $certPem,
+            ];
+        }
+
+        return $this->mtlsPost($device, "/Device/v1/{$device->device_id}/IssueCertificate", [
+            'certificateRequest' => $csrPem,
+        ]);
+    }
+
+    public function submitFile(FiscalDevice $device, array $filePayload): array
+    {
+        if ($device->environment === 'simulator') {
+            return [
+                'operationID' => 'SIM-FILE-'.strtoupper(Str::random(10)),
+            ];
+        }
+
+        return $this->mtlsPost($device, "/Device/v1/{$device->device_id}/SubmitFile", $filePayload);
+    }
+
+    public function getFileStatus(FiscalDevice $device, string $operationId): array
+    {
+        if ($device->environment === 'simulator') {
+            return [
+                'operationID' => $operationId,
+                'fileProcessingStatus' => 'FileProcessingIsSuccessful',
+                'fileProcessingErrorIDs' => [],
+            ];
+        }
+
+        return $this->mtlsGet($device, "/Device/v1/{$device->device_id}/GetFileStatus?operationID=".urlencode($operationId));
+    }
+
     public function getConfig(FiscalDevice $device): array
     {
         if ($device->environment === 'simulator') {

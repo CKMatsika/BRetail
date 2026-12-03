@@ -54,6 +54,11 @@
   <div class="hr"></div>
   <div class="center bold">VERIFY AT https://receipt.zimra.org/</div>
   <div class="center bold" style="font-size: 9pt; margin: 4px 0;">{{ $receipt->verification_code }}</div>
+  @if(!empty($qrImage))
+    <div class="center" style="margin: 6px 0;">
+      <img src="{{ $qrImage }}" alt="ZIMRA QR Code" style="width: 38mm; height: 38mm;" />
+    </div>
+  @endif
   <div class="center" style="font-size: 6.5pt; word-break: break-all;">{{ $receipt->qr_url }}</div>
   <div class="hr"></div>
   <div class="center">Thank you for your business</div>

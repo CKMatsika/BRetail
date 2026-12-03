@@ -158,6 +158,8 @@ Route::middleware(['auth', 'tenant', 'module:fiscalisation'])->controller(\App\H
     Route::post('/fiscalisation/devices', 'registerDevice');
     Route::patch('/fiscalisation/devices/{id}', 'updateDevice')->whereNumber('id');
     Route::post('/fiscalisation/devices/{id}/sync', 'syncConfig')->whereNumber('id');
+    Route::post('/fiscalisation/devices/{id}/renew-certificate', 'renewCertificate')->whereNumber('id');
+    Route::get('/fiscalisation/devices/{id}/server-certificate', 'serverCertificate')->whereNumber('id');
     Route::post('/fiscalisation/devices/{id}/open-day', 'openDay')->whereNumber('id');
     Route::post('/fiscalisation/devices/{id}/close-day', 'closeDay')->whereNumber('id');
     Route::post('/fiscalisation/devices/{id}/receipts', 'submitReceipt')->whereNumber('id');
@@ -165,6 +167,7 @@ Route::middleware(['auth', 'tenant', 'module:fiscalisation'])->controller(\App\H
     Route::get('/fiscalisation/receipts/{id}/pdf', 'receiptPdf')->whereNumber('id');
     Route::get('/fiscalisation/days/{id}/z-report', 'zReportPdf')->whereNumber('id');
     Route::get('/fiscalisation/days/{id}/offline-file', 'offlineFile')->whereNumber('id');
+    Route::post('/fiscalisation/days/{id}/submit-offline', 'submitOfflineFile')->whereNumber('id');
     Route::post('/fiscalisation/devices/{id}/tax-mappings', 'storeTaxMapping')->whereNumber('id');
     Route::delete('/fiscalisation/tax-mappings/{id}', 'deleteTaxMapping')->whereNumber('id');
     Route::post('/fiscalisation/devices/{id}/currency-mappings', 'storeCurrencyMapping')->whereNumber('id');

@@ -323,6 +323,24 @@ class FdmsCryptoService
     }
 
     /**
+     * Render a real, ISO/IEC 18004 scannable 2D QR code as a base64 SVG data URI
+     * for offline rendering in DomPDF and browser previews.
+     */
+    public function generateQrDataUri(string $qrUrl): string
+    {
+        $options = new \chillerlan\QRCode\QROptions([
+            'outputInterface' => \chillerlan\QRCode\Output\QRMarkupSVG::class,
+            'eccLevel' => \chillerlan\QRCode\Common\EccLevel::M,
+            'scale' => 5,
+            'outputBase64' => true,
+            'addQuietzone' => true,
+            'quietzoneSize' => 2,
+        ]);
+
+        return (new \chillerlan\QRCode\QRCode($options))->render($qrUrl);
+    }
+
+    /**
      * Locate a valid openssl.cnf on Windows/Linux if PHP's default is unset.
      */
     private function resolveOpenSslConfig(): ?string

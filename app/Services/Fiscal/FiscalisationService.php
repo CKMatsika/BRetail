@@ -117,6 +117,44 @@ class FiscalisationService
     }
 
     /**
+     * Renew device mTLS certificate via ZIMRA FDMS IssueCertificate (Section 4.5).
+     */
+    public function renewCertificate(FiscalDevice $device): FiscalDevice
+    {
+        if ($device->status !== 'active') {
+            throw new RuntimeException('Device must be active to renew its certificate.');
+        }
+
+        $keyBundle = $this->crypto->generateKeyAndCsr(
+            $device->device_id,
+            $device->serial_no,
+            $device->key_algorithm ?: 'ECC'
+        );
+
+        // IssueCertificate authenticates with the EXISTING client certificate
+        $res = $this->client->issueCertificate($device, $keyBundle['csr_pem']);
+        if (empty($res['certificate'])) {
+            throw new RuntimeException('FDMS did not return a renewed certificate.');
+        }
+
+        $device->update([
+            'private_key_encrypted' => $keyBundle['private_key_encrypted'],
+            'csr_pem' => $keyBundle['csr_pem'],
+            'certificate_pem' => $res['certificate'],
+        ]);
+
+        return $this->syncConfig($device->fresh());
+    }
+
+    /**
+     * Fetch ZIMRA FDMS server certificate for server signature verification.
+     */
+    public function fetchServerCertificate(FiscalDevice $device, ?string $thumbprint = null): array
+    {
+        return $this->client->getServerCertificate($device, $thumbprint);
+    }
+
+    /**
      * Open a new fiscal day on FDMS.
      */
     public function openDay(FiscalDevice $device): FiscalDay
@@ -173,6 +211,21 @@ class FiscalisationService
         $receiptType = $payload['receipt_type'] ?? 'FiscalInvoice';
         if (! in_array($receiptType, ['FiscalInvoice', 'CreditNote', 'DebitNote'], true)) {
             throw new InvalidArgumentException('Invalid receipt_type. Allowed: FiscalInvoice, CreditNote, DebitNote.');
+        }
+
+        // ZIMRA FDMS v7.2 mandatory CreditNote / DebitNote validation
+        if (in_array($receiptType, ['CreditNote', 'DebitNote'], true)) {
+            $cdn = $payload['credit_debit_note'] ?? null;
+            $hasRef = is_array($cdn) && (
+                ! empty($cdn['receiptID'])
+                || (! empty($cdn['receiptGlobalNo']) && ! empty($cdn['fiscalDayNo']))
+            );
+            if (! $hasRef) {
+                throw new InvalidArgumentException("{$receiptType} requires credit_debit_note referencing the original fiscalised invoice (receiptID or receiptGlobalNo + fiscalDayNo).");
+            }
+            if (trim((string) ($payload['receipt_notes'] ?? '')) === '') {
+                throw new InvalidArgumentException("{$receiptType} requires receipt_notes specifying the reason for the adjustment.");
+            }
         }
 
         $currency = $this->resolveCurrency($device, (string) ($payload['currency'] ?? 'USD'));
@@ -258,10 +311,17 @@ class FiscalisationService
         $payments = $payload['payments'] ?? [
             ['moneyTypeCode' => $payload['payment_method'] ?? 'Cash', 'paymentAmount' => $receiptTotal],
         ];
-        $normalizedPayments = array_map(fn ($p) => [
-            'moneyTypeCode' => $this->normalizeMoneyType((string) ($p['moneyTypeCode'] ?? $p['method'] ?? 'Cash')),
-            'paymentAmount' => round((float) ($p['paymentAmount'] ?? $p['amount'] ?? $receiptTotal), 2),
-        ], $payments);
+        $normalizedPayments = array_map(function ($p) use ($receiptType, $receiptTotal) {
+            $amt = round((float) ($p['paymentAmount'] ?? $p['amount'] ?? $receiptTotal), 2);
+            if ($receiptType === 'CreditNote' && $amt > 0) {
+                $amt = -abs($amt);
+            }
+
+            return [
+                'moneyTypeCode' => $this->normalizeMoneyType((string) ($p['moneyTypeCode'] ?? $p['method'] ?? 'Cash')),
+                'paymentAmount' => $amt,
+            ];
+        }, $payments);
 
         return DB::transaction(function () use (
             $device, $payload, $receiptType, $currency, $taxInclusive,
@@ -321,24 +381,27 @@ class FiscalisationService
                 $deviceSig['signature']
             );
 
-            $status = 'fiscalised';
+            $isOffline = $lockedDevice->operating_mode === 'Offline' || ! empty($payload['offline']);
+            $status = $isOffline ? 'offline_queued' : 'fiscalised';
             $errorMsg = null;
             $rawRes = null;
             $fdmsReceiptId = null;
             $fdmsOpId = null;
             $serverSig = null;
-            $validationColor = 'Green';
+            $validationColor = $isOffline ? 'Grey' : 'Green';
 
-            try {
-                $rawRes = $this->client->submitReceipt($lockedDevice, $fdmsReceipt);
-                $fdmsReceiptId = $rawRes['receiptID'] ?? null;
-                $fdmsOpId = $rawRes['operationID'] ?? null;
-                $serverSig = $rawRes['receiptServerSignature'] ?? null;
-                $validationColor = $rawRes['validationColor'] ?? 'Green';
-            } catch (\Throwable $e) {
-                $status = 'failed';
-                $errorMsg = $e->getMessage();
-                $validationColor = 'Red';
+            if (! $isOffline) {
+                try {
+                    $rawRes = $this->client->submitReceipt($lockedDevice, $fdmsReceipt);
+                    $fdmsReceiptId = $rawRes['receiptID'] ?? null;
+                    $fdmsOpId = $rawRes['operationID'] ?? null;
+                    $serverSig = $rawRes['receiptServerSignature'] ?? null;
+                    $validationColor = $rawRes['validationColor'] ?? 'Green';
+                } catch (\Throwable $e) {
+                    $status = 'failed';
+                    $errorMsg = $e->getMessage();
+                    $validationColor = 'Red';
+                }
             }
 
             $receipt = FiscalReceipt::create([
@@ -378,7 +441,7 @@ class FiscalisationService
                 'raw_response' => $rawRes,
             ]);
 
-            if ($status === 'fiscalised') {
+            if (in_array($status, ['fiscalised', 'offline_queued'], true)) {
                 $lockedDevice->update([
                     'last_receipt_counter' => $receiptCounter,
                     'last_receipt_global_no' => $receiptGlobalNo,
@@ -387,7 +450,9 @@ class FiscalisationService
                 if ($fiscalDay) {
                     $fiscalDay->increment('receipt_count');
                 }
-                $this->dispatchWebhook($lockedDevice, $receipt);
+                if ($status === 'fiscalised') {
+                    $this->dispatchWebhook($lockedDevice, $receipt);
+                }
             }
 
             return $receipt;
@@ -402,7 +467,7 @@ class FiscalisationService
         $receipts = FiscalReceipt::withoutGlobalScopes()
             ->where('fiscal_device_id', $device->id)
             ->where('fiscal_day_no', $fiscalDayNo)
-            ->where('status', 'fiscalised')
+            ->whereIn('status', ['fiscalised', 'offline_queued'])
             ->get();
 
         $buckets = [];
@@ -500,18 +565,37 @@ class FiscalisationService
             ];
 
             $res = $this->client->closeDay($lockedDevice, $closePayload);
+            $dayStatus = $res['fiscalDayStatus'] ?? 'FiscalDayCloseInitiated';
+            $closingErrorCode = $res['fiscalDayClosingErrorCode'] ?? null;
+            $serverSig = $res['fiscalDayServerSignature'] ?? null;
+
+            // On live ZIMRA FDMS, CloseDay is asynchronous: poll GetStatus until finalized
+            if ($dayStatus === 'FiscalDayCloseInitiated') {
+                for ($attempt = 0; $attempt < 5; $attempt++) {
+                    if ($lockedDevice->environment !== 'simulator') {
+                        usleep(600_000);
+                    }
+                    $statusRes = $this->client->getStatus($lockedDevice);
+                    $dayStatus = $statusRes['fiscalDayStatus'] ?? $dayStatus;
+                    $closingErrorCode = $statusRes['fiscalDayClosingErrorCode'] ?? $closingErrorCode;
+                    if (in_array($dayStatus, ['FiscalDayClosed', 'FiscalDayCloseFailed'], true)) {
+                        break;
+                    }
+                }
+            }
 
             $fiscalDay->update([
-                'status' => $res['fiscalDayStatus'] ?? 'FiscalDayClosed',
-                'closed_at' => now(),
+                'status' => $dayStatus,
+                'closed_at' => $dayStatus === 'FiscalDayClosed' ? now() : null,
                 'reconciliation_mode' => 'Auto',
                 'counters' => $counters,
                 'device_signature' => $daySig,
-                'server_signature' => $res['fiscalDayServerSignature'] ?? null,
+                'server_signature' => $serverSig,
+                'closing_error_code' => $closingErrorCode,
             ]);
 
             $lockedDevice->update([
-                'fiscal_day_status' => 'FiscalDayClosed',
+                'fiscal_day_status' => $dayStatus,
             ]);
 
             return $fiscalDay->fresh();
@@ -567,6 +651,37 @@ class FiscalisationService
                 'receiptCounter' => $receipts->count(),
                 'fiscalDayClosed' => $fiscalDay->closed_at?->format('Y-m-d\TH:i:s'),
             ],
+        ];
+    }
+
+    /**
+     * Upload an offline batch file via ZIMRA FDMS SubmitFile & poll GetFileStatus.
+     */
+    public function submitOfflineFile(FiscalDevice $device, int $fiscalDayNo): array
+    {
+        $payload = $this->exportOfflineFile($device, $fiscalDayNo);
+        $submitRes = $this->client->submitFile($device, $payload);
+        $opId = (string) ($submitRes['operationID'] ?? '');
+
+        $fileStatus = $opId ? $this->client->getFileStatus($device, $opId) : ['fileProcessingStatus' => 'Unknown'];
+        $succeeded = ($fileStatus['fileProcessingStatus'] ?? '') === 'FileProcessingIsSuccessful';
+
+        if ($succeeded) {
+            FiscalReceipt::withoutGlobalScopes()
+                ->where('fiscal_device_id', $device->id)
+                ->where('fiscal_day_no', $fiscalDayNo)
+                ->where('status', 'offline_queued')
+                ->update([
+                    'status' => 'fiscalised',
+                    'validation_color' => 'Green',
+                    'fdms_operation_id' => $opId,
+                ]);
+        }
+
+        return [
+            'operationID' => $opId,
+            'fileStatus' => $fileStatus,
+            'succeeded' => $succeeded,
         ];
     }
 

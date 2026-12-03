@@ -204,10 +204,14 @@
       </td>
       <td style="width: 26%; text-align: right;">
         <div style="display:inline-block; border:1px solid #cbd5e1; padding:6px; background:#ffffff; text-align:center;">
-          <div style="font-size:7pt; font-weight:700; color:#0f172a; margin-bottom:2px;">SCAN TO VERIFY</div>
-          <div class="mono" style="font-size:6.5pt; width:110px; word-break:break-all; line-height:1.15; color:#0f172a; background:#f1f5f9; padding:6px;">
-            {{ $receipt->qr_data }}
-          </div>
+          <div style="font-size:7pt; font-weight:700; color:#0f172a; margin-bottom:3px;">SCAN TO VERIFY</div>
+          @if(!empty($qrImage))
+            <img src="{{ $qrImage }}" alt="ZIMRA QR Code" style="width:112px; height:112px; display:block; margin:0 auto;" />
+          @else
+            <div class="mono" style="font-size:6.5pt; width:110px; word-break:break-all; line-height:1.15; color:#0f172a; background:#f1f5f9; padding:6px;">
+              {{ $receipt->qr_data }}
+            </div>
+          @endif
           <div style="font-size:6.5pt; color:#64748b; margin-top:3px;">ZIMRA FDMS v7.2</div>
         </div>
       </td>

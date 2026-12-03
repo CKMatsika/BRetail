@@ -77,3 +77,29 @@ Artisan::command('tenders:check-deadlines {--tenant=}', function () {
 
     return 0;
 })->purpose('Scan tender milestones and generate reminders across configurable lead time thresholds');
+
+Artisan::command('fiscal:ping', function () {
+    $service = app(\App\Services\Fiscal\FiscalisationService::class);
+    $devices = \App\Models\FiscalDevice::withoutGlobalScopes()->where('status', 'active')->get();
+    $pinged = 0;
+    $warnings = 0;
+
+    foreach ($devices as $device) {
+        try {
+            $service->ping($device);
+            $pinged++;
+            if ($device->fiscal_day_status === 'FiscalDayOpened' && $device->fiscal_day_opened_at && $device->fiscal_day_opened_at->diffInHours(now()) >= 22) {
+                $warnings++;
+                $this->warn("Device #{$device->device_id} fiscal day #{$device->current_fiscal_day_no} has been open for >= 22 hours — close before 24h ZIMRA limit.");
+            }
+        } catch (\Throwable $e) {
+            $this->error("Ping failed for device #{$device->device_id}: {$e->getMessage()}");
+        }
+    }
+
+    $this->info("ZIMRA VFD ping completed: {$pinged} device(s) pinged, {$warnings} day-expiry warning(s).");
+
+    return 0;
+})->purpose('Send ZIMRA FDMS Ping heartbeats for all active Virtual Fiscal Devices and check 24h fiscal day limits');
+
+\Illuminate\Support\Facades\Schedule::command('fiscal:ping')->everyFiveMinutes();

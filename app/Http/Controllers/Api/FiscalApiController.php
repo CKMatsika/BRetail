@@ -20,8 +20,10 @@ use Illuminate\Http\Request;
  */
 class FiscalApiController extends Controller
 {
-    public function __construct(private readonly FiscalisationService $service)
-    {
+    public function __construct(
+        private readonly FiscalisationService $service,
+        private readonly \App\Services\Fiscal\FdmsCryptoService $crypto,
+    ) {
     }
 
     private function device(Request $request): FiscalDevice
@@ -173,7 +175,9 @@ class FiscalApiController extends Controller
         $format = $request->query('format', $receipt->print_form ?: 'InvoiceA4');
         $view = $format === 'Receipt48' ? 'fiscal.receipt-48' : 'fiscal.invoice-a4';
 
-        $pdf = Pdf::loadView($view, ['receipt' => $receipt, 'device' => $device])
+        $qrImage = $receipt->qr_url ? $this->crypto->generateQrDataUri($receipt->qr_url) : null;
+
+        $pdf = Pdf::loadView($view, ['receipt' => $receipt, 'device' => $device, 'qrImage' => $qrImage])
             ->setPaper($format === 'Receipt48' ? [0, 0, 226.77, 650] : 'a4', 'portrait');
 
         return $pdf->download('Fiscal-'.$receipt->invoice_no.'.pdf');

@@ -17,8 +17,10 @@ use Illuminate\Http\Request;
 
 class FiscalisationController extends Controller
 {
-    public function __construct(private readonly FiscalisationService $service)
-    {
+    public function __construct(
+        private readonly FiscalisationService $service,
+        private readonly \App\Services\Fiscal\FdmsCryptoService $crypto,
+    ) {
     }
 
     public function data(Request $request): JsonResponse
@@ -137,6 +139,28 @@ class FiscalisationController extends Controller
         }
     }
 
+    public function renewCertificate(int $id): JsonResponse
+    {
+        $device = FiscalDevice::findOrFail($id);
+        try {
+            $device = $this->service->renewCertificate($device);
+
+            return response()->json(['device' => $device]);
+        } catch (\Throwable $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+    }
+
+    public function serverCertificate(int $id): JsonResponse
+    {
+        $device = FiscalDevice::findOrFail($id);
+        try {
+            return response()->json($this->service->fetchServerCertificate($device));
+        } catch (\Throwable $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+    }
+
     public function openDay(int $id): JsonResponse
     {
         $device = FiscalDevice::findOrFail($id);
@@ -174,6 +198,7 @@ class FiscalisationController extends Controller
             'receipt_notes' => ['nullable', 'string', 'max:500'],
             'buyer_data' => ['nullable', 'array'],
             'credit_debit_note' => ['nullable', 'array'],
+            'offline' => ['nullable', 'boolean'],
             'lines' => ['required', 'array', 'min:1'],
             'lines.*.name' => ['required', 'string', 'max:200'],
             'lines.*.hs_code' => ['required', 'string', 'max:12'],
@@ -212,9 +237,12 @@ class FiscalisationController extends Controller
         $format = $request->query('format', $receipt->print_form ?: 'InvoiceA4');
         $view = $format === 'Receipt48' ? 'fiscal.receipt-48' : 'fiscal.invoice-a4';
 
+        $qrImage = $receipt->qr_url ? $this->crypto->generateQrDataUri($receipt->qr_url) : null;
+
         $pdf = Pdf::loadView($view, [
             'receipt' => $receipt,
             'device' => $receipt->device,
+            'qrImage' => $qrImage,
         ]);
 
         if ($format === 'Receipt48') {
@@ -257,6 +285,18 @@ class FiscalisationController extends Controller
         $payload = $this->service->exportOfflineFile($fiscalDay->device, $fiscalDay->fiscal_day_no);
 
         return response()->json($payload);
+    }
+
+    public function submitOfflineFile(int $id): JsonResponse
+    {
+        $fiscalDay = FiscalDay::with('device')->findOrFail($id);
+        try {
+            $result = $this->service->submitOfflineFile($fiscalDay->device, $fiscalDay->fiscal_day_no);
+
+            return response()->json($result);
+        } catch (\Throwable $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
     }
 
     public function storeTaxMapping(Request $request, int $id): JsonResponse

@@ -162,9 +162,19 @@ export default function FiscalisationHub({ canManage }: { canManage: boolean }) 
         receipt_type: "FiscalInvoice",
         invoice_no: "",
         currency: "USD",
+        tax_inclusive: true,
         payment_method: "Cash",
         buyer_name: "",
         buyer_tin: "",
+        buyer_vat: "",
+        buyer_phone: "",
+        buyer_email: "",
+        buyer_city: "",
+        buyer_street: "",
+        orig_global_no: "",
+        orig_fiscal_day_no: "",
+        receipt_notes: "",
+        offline: false,
         line_name: "General Merchandise",
         hs_code: "99000000",
         quantity: "1",
@@ -252,6 +262,7 @@ export default function FiscalisationHub({ canManage }: { canManage: boolean }) 
     const handleSubmitReceipt = (e: React.FormEvent) => {
         e.preventDefault();
         if (!active) return;
+        const isAdj = rcpForm.receipt_type === "CreditNote" || rcpForm.receipt_type === "DebitNote";
         runAction(async () => {
             await apiFetch(`/fiscalisation/devices/${active.id}/receipts`, {
                 method: "POST",
@@ -259,12 +270,38 @@ export default function FiscalisationHub({ canManage }: { canManage: boolean }) 
                     receipt_type: rcpForm.receipt_type,
                     invoice_no: rcpForm.invoice_no || undefined,
                     currency: rcpForm.currency,
-                    tax_inclusive: true,
+                    tax_inclusive: rcpForm.tax_inclusive,
                     payment_method: rcpForm.payment_method,
+                    offline: rcpForm.offline,
+                    receipt_notes: rcpForm.receipt_notes || undefined,
+                    credit_debit_note: isAdj
+                        ? {
+                              deviceID: active.device_id,
+                              receiptGlobalNo: Number(rcpForm.orig_global_no) || undefined,
+                              fiscalDayNo: Number(rcpForm.orig_fiscal_day_no) || undefined,
+                          }
+                        : undefined,
                     buyer_data: rcpForm.buyer_name
                         ? {
                               buyerRegisterName: rcpForm.buyer_name,
                               buyerTIN: rcpForm.buyer_tin || undefined,
+                              VATNumber: rcpForm.buyer_vat || undefined,
+                              buyerContacts:
+                                  rcpForm.buyer_phone || rcpForm.buyer_email
+                                      ? {
+                                            phoneNo: rcpForm.buyer_phone || undefined,
+                                            email: rcpForm.buyer_email || undefined,
+                                        }
+                                      : undefined,
+                              buyerAddress:
+                                  rcpForm.buyer_city || rcpForm.buyer_street
+                                      ? {
+                                            city: rcpForm.buyer_city || "Harare",
+                                            street: rcpForm.buyer_street || "Main St",
+                                            province: rcpForm.buyer_city || "Harare",
+                                            houseNo: "1",
+                                        }
+                                      : undefined,
                           }
                         : undefined,
                     lines: [
@@ -278,8 +315,8 @@ export default function FiscalisationHub({ canManage }: { canManage: boolean }) 
                     ],
                 }),
             });
-            setRcpForm((prev) => ({ ...prev, invoice_no: "" }));
-        }, "Receipt signed and fiscalised with ZIMRA FDMS.");
+            setRcpForm((prev) => ({ ...prev, invoice_no: "", receipt_notes: "" }));
+        }, rcpForm.offline ? "Receipt signed and queued offline (valid QR issued)." : "Receipt signed and fiscalised with ZIMRA FDMS.");
     };
 
     const handleCreateKey = async (e: React.FormEvent) => {
@@ -341,18 +378,32 @@ export default function FiscalisationHub({ canManage }: { canManage: boolean }) 
                                 ))}
                             </select>
                             {canManage && active && (
-                                <button
-                                    className="btn ghost"
-                                    disabled={busy}
-                                    onClick={() =>
-                                        runAction(
-                                            () => apiFetch(`/fiscalisation/devices/${active.id}/sync`, { method: "POST" }),
-                                            "FDMS configuration synced & device pinged."
-                                        )
-                                    }
-                                >
-                                    <RefreshCw size={15} /> Sync FDMS
-                                </button>
+                                <>
+                                    <button
+                                        className="btn ghost"
+                                        disabled={busy}
+                                        onClick={() =>
+                                            runAction(
+                                                () => apiFetch(`/fiscalisation/devices/${active.id}/sync`, { method: "POST" }),
+                                                "FDMS configuration synced & device pinged."
+                                            )
+                                        }
+                                    >
+                                        <RefreshCw size={15} /> Sync FDMS
+                                    </button>
+                                    <button
+                                        className="btn ghost"
+                                        disabled={busy}
+                                        onClick={() =>
+                                            runAction(
+                                                () => apiFetch(`/fiscalisation/devices/${active.id}/renew-certificate`, { method: "POST" }),
+                                                "Client mTLS certificate renewed via FDMS IssueCertificate."
+                                            )
+                                        }
+                                    >
+                                        <ShieldCheck size={15} /> Renew Cert
+                                    </button>
+                                </>
                             )}
                         </div>
                     )}
@@ -588,6 +639,37 @@ export default function FiscalisationHub({ canManage }: { canManage: boolean }) 
                                     <input value={rcpForm.buyer_tin} onChange={(e) => setRcpForm({ ...rcpForm, buyer_tin: e.target.value })} placeholder="2000..." />
                                 </label>
                                 <label>
+                                    Buyer VAT No (optional)
+                                    <input value={rcpForm.buyer_vat} onChange={(e) => setRcpForm({ ...rcpForm, buyer_vat: e.target.value })} placeholder="100..." />
+                                </label>
+                                <label>
+                                    Buyer City / Street
+                                    <input value={rcpForm.buyer_city} onChange={(e) => setRcpForm({ ...rcpForm, buyer_city: e.target.value })} placeholder="Harare" />
+                                </label>
+                                {(rcpForm.receipt_type === "CreditNote" || rcpForm.receipt_type === "DebitNote") && (
+                                    <>
+                                        <label>
+                                            Original Global # *
+                                            <input required type="number" value={rcpForm.orig_global_no} onChange={(e) => setRcpForm({ ...rcpForm, orig_global_no: e.target.value })} placeholder="1" />
+                                        </label>
+                                        <label>
+                                            Original Fiscal Day # *
+                                            <input required type="number" value={rcpForm.orig_fiscal_day_no} onChange={(e) => setRcpForm({ ...rcpForm, orig_fiscal_day_no: e.target.value })} placeholder="1" />
+                                        </label>
+                                        <label>
+                                            Reason / Notes *
+                                            <input required value={rcpForm.receipt_notes} onChange={(e) => setRcpForm({ ...rcpForm, receipt_notes: e.target.value })} placeholder="Returned goods" />
+                                        </label>
+                                    </>
+                                )}
+                                <label>
+                                    Tax Mode
+                                    <select value={rcpForm.tax_inclusive ? "incl" : "excl"} onChange={(e) => setRcpForm({ ...rcpForm, tax_inclusive: e.target.value === "incl" })}>
+                                        <option value="incl">Tax Inclusive</option>
+                                        <option value="excl">Tax Exclusive</option>
+                                    </select>
+                                </label>
+                                <label>
                                     Item Description *
                                     <input required value={rcpForm.line_name} onChange={(e) => setRcpForm({ ...rcpForm, line_name: e.target.value })} />
                                 </label>
@@ -600,7 +682,7 @@ export default function FiscalisationHub({ canManage }: { canManage: boolean }) 
                                     <input required type="number" step="0.01" value={rcpForm.quantity} onChange={(e) => setRcpForm({ ...rcpForm, quantity: e.target.value })} />
                                 </label>
                                 <label>
-                                    Unit Price (Tax Incl.) *
+                                    Unit Price *
                                     <input required type="number" step="0.01" value={rcpForm.unit_price} onChange={(e) => setRcpForm({ ...rcpForm, unit_price: e.target.value })} />
                                 </label>
                                 <label>
@@ -612,6 +694,10 @@ export default function FiscalisationHub({ canManage }: { canManage: boolean }) 
                                             </option>
                                         ))}
                                     </select>
+                                </label>
+                                <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 18 }}>
+                                    <input type="checkbox" checked={rcpForm.offline} onChange={(e) => setRcpForm({ ...rcpForm, offline: e.target.checked })} />
+                                    Queue Offline (SubmitFile)
                                 </label>
                                 <div style={{ display: "flex", alignItems: "flex-end" }}>
                                     <button
@@ -718,6 +804,20 @@ export default function FiscalisationHub({ canManage }: { canManage: boolean }) 
                                                 <a className="btn ghost" href={`/fiscalisation/days/${d.id}/offline-file`} target="_blank" rel="noreferrer">
                                                     <Globe size={14} /> Offline JSON
                                                 </a>
+                                                {canManage && (
+                                                    <button
+                                                        className="btn ghost"
+                                                        disabled={busy}
+                                                        onClick={() =>
+                                                            runAction(
+                                                                () => apiFetch(`/fiscalisation/days/${d.id}/submit-offline`, { method: "POST" }),
+                                                                `Offline batch submitted to ZIMRA FDMS for Day #${d.fiscal_day_no}.`
+                                                            )
+                                                        }
+                                                    >
+                                                        <ShieldCheck size={14} /> SubmitFile
+                                                    </button>
+                                                )}
                                             </td>
                                         </tr>
                                     ))

@@ -122,26 +122,75 @@ class FiscalisationTest extends TestCase
         $r1Hash = $inv1->json('receipt.device_hash');
         $this->assertMatchesRegularExpression('/^[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$/', $inv1->json('receipt.verification_code'));
 
-        // 5. Submit Credit Note #2 (verifies hash chaining to receipt #1)
+        // 5. Reject Credit Note missing original invoice reference or reason
+        $this->postJson("/fiscalisation/devices/{$deviceId}/receipts", [
+            'receipt_type' => 'CreditNote',
+            'invoice_no' => 'CN-BAD-0001',
+            'currency' => 'USD',
+            'lines' => [
+                ['name' => 'Returned Solar Panel', 'hs_code' => '85414300', 'quantity' => 1, 'unit_price' => 115.00, 'tax_code' => 'VAT15'],
+            ],
+        ])->assertStatus(422);
+
+        // 6. Submit valid Credit Note #2 (verifies hash chaining + negative payment + credit_debit_note)
         $cn = $this->postJson("/fiscalisation/devices/{$deviceId}/receipts", [
             'receipt_type' => 'CreditNote',
             'invoice_no' => 'CN-2026-0001',
             'currency' => 'USD',
             'tax_inclusive' => true,
             'payment_method' => 'Cash',
+            'receipt_notes' => 'Customer returned damaged panel',
+            'credit_debit_note' => [
+                'deviceID' => 10455,
+                'receiptGlobalNo' => 1,
+                'fiscalDayNo' => 1,
+            ],
             'lines' => [
                 ['name' => 'Returned Solar Panel', 'hs_code' => '85414300', 'quantity' => 1, 'unit_price' => 115.00, 'tax_code' => 'VAT15'],
             ],
         ]);
         $cn->assertStatus(201)
             ->assertJsonPath('receipt.receipt_global_no', 2)
-            ->assertJsonPath('receipt.previous_receipt_hash', $r1Hash);
+            ->assertJsonPath('receipt.previous_receipt_hash', $r1Hash)
+            ->assertJsonPath('receipt.payments.0.paymentAmount', -115);
 
-        // 6. Render A4 PDF & 48mm Thermal PDF
+        // 7. Submit Offline-Queued Invoice #3 and upload via SubmitFile + GetFileStatus
+        $off = $this->postJson("/fiscalisation/devices/{$deviceId}/receipts", [
+            'receipt_type' => 'FiscalInvoice',
+            'invoice_no' => 'OFF-2026-0003',
+            'currency' => 'USD',
+            'tax_inclusive' => false,
+            'offline' => true,
+            'lines' => [
+                ['name' => 'Battery Cable', 'hs_code' => '85444900', 'quantity' => 1, 'unit_price' => 50.00, 'tax_code' => 'VAT15'],
+            ],
+        ]);
+        $off->assertStatus(201)
+            ->assertJsonPath('receipt.status', 'offline_queued')
+            ->assertJsonPath('receipt.receipt_global_no', 3);
+
+        $this->postJson("/fiscalisation/days/{$fiscalDayId}/submit-offline")
+            ->assertStatus(200)
+            ->assertJsonPath('succeeded', true);
+
+        // 8. Verify real scannable SVG QR data URI + Render A4 PDF & 48mm Thermal PDF
+        $qrSvg = app(FdmsCryptoService::class)->generateQrDataUri($inv1->json('receipt.qr_url'));
+        $this->assertStringStartsWith('data:image/svg+xml;base64,', $qrSvg);
         $this->get("/fiscalisation/receipts/{$r1Id}/pdf?format=InvoiceA4")->assertStatus(200);
         $this->get("/fiscalisation/receipts/{$r1Id}/pdf?format=Receipt48")->assertStatus(200);
 
-        // 7. Close Fiscal Day #1 and download Z-Report PDF & Offline JSON
+        // 9. Renew certificate (IssueCertificate) & fetch Server Certificate
+        $this->postJson("/fiscalisation/devices/{$deviceId}/renew-certificate")
+            ->assertStatus(200)
+            ->assertJsonPath('device.status', 'active');
+        $this->getJson("/fiscalisation/devices/{$deviceId}/server-certificate")
+            ->assertStatus(200)
+            ->assertJsonStructure(['operationID', 'certificate']);
+
+        // 10. Run scheduled fiscal:ping Artisan command
+        $this->artisan('fiscal:ping')->assertExitCode(0);
+
+        // 11. Close Fiscal Day #1 and download Z-Report PDF & Offline JSON
         $close = $this->postJson("/fiscalisation/devices/{$deviceId}/close-day");
         $close->assertStatus(200)->assertJsonPath('fiscal_day.status', 'FiscalDayClosed');
 
@@ -149,7 +198,7 @@ class FiscalisationTest extends TestCase
         $this->getJson("/fiscalisation/days/{$fiscalDayId}/offline-file")
             ->assertStatus(200)
             ->assertJsonPath('header.fiscalDayNo', 1)
-            ->assertJsonPath('footer.receiptCounter', 2);
+            ->assertJsonPath('footer.receiptCounter', 3);
     }
 
     public function test_public_developer_api_with_api_key_and_hmac_signature(): void
