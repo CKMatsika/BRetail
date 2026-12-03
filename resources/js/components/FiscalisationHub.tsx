@@ -365,11 +365,11 @@ export default function FiscalisationHub({ canManage }: { canManage: boolean }) 
                         </p>
                     </div>
                     {data && data.devices.length > 0 && (
-                        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", width: "100%", maxWidth: "fit-content" }}>
                             <select
                                 value={active?.id ?? ""}
                                 onChange={(e) => load(Number(e.target.value))}
-                                style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid var(--border)" }}
+                                style={{ padding: "8px 10px", borderRadius: 6, border: "1px solid var(--border)", maxWidth: "100%", flex: "1 1 200px" }}
                             >
                                 {data.devices.map((d) => (
                                     <option key={d.id} value={d.id}>
@@ -445,7 +445,7 @@ export default function FiscalisationHub({ canManage }: { canManage: boolean }) 
             {/* TAB 1: OVERVIEW & FISCAL DAY */}
             {tab === "overview" && active && (
                 <>
-                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 12 }}>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))", gap: 12 }}>
                         <div className="panel">
                             <div className="muted">Device & Environment</div>
                             <div style={{ fontSize: 18, fontWeight: 700, marginTop: 4 }}>#{active.device_id}</div>
@@ -599,7 +599,7 @@ export default function FiscalisationHub({ canManage }: { canManage: boolean }) 
                     {canManage && (
                         <section className="panel">
                             <h3>Submit Fiscal Invoice / Credit Note</h3>
-                            <form onSubmit={handleSubmitReceipt} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 10, marginTop: 10 }}>
+                            <form onSubmit={handleSubmitReceipt} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 160px), 1fr))", gap: 10, marginTop: 10 }}>
                                 <label>
                                     Type
                                     <select value={rcpForm.receipt_type} onChange={(e) => setRcpForm({ ...rcpForm, receipt_type: e.target.value })}>
@@ -834,7 +834,7 @@ export default function FiscalisationHub({ canManage }: { canManage: boolean }) 
 
             {/* TAB 4: TAX & CURRENCY MAPPINGS */}
             {tab === "mappings" && active && (
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: 16 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 290px), 1fr))", gap: 16 }}>
                     <section className="panel">
                         <h3>Tax Code Mappings</h3>
                         <p className="muted">Map external accounting tax codes (e.g. Xero OUTPUT2, Sage T1) to ZIMRA tax IDs.</p>
@@ -855,7 +855,7 @@ export default function FiscalisationHub({ canManage }: { canManage: boolean }) 
                                         "Tax mapping saved."
                                     );
                                 }}
-                                style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 12 }}
+                                style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 140px), 1fr))", gap: 8, marginBottom: 12 }}
                             >
                                 <input required placeholder="Source Code (e.g. OUTPUT2)" value={taxForm.source_code} onChange={(e) => setTaxForm({ ...taxForm, source_code: e.target.value })} />
                                 <input required type="number" placeholder="ZIMRA Tax ID" value={taxForm.tax_id} onChange={(e) => setTaxForm({ ...taxForm, tax_id: e.target.value })} />
@@ -925,10 +925,10 @@ export default function FiscalisationHub({ canManage }: { canManage: boolean }) 
                                         "Currency mapping saved."
                                     );
                                 }}
-                                style={{ display: "flex", gap: 8, marginBottom: 12 }}
+                                style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap" }}
                             >
-                                <input required placeholder="Source (e.g. ZWL)" value={curForm.source_currency} onChange={(e) => setCurForm({ ...curForm, source_currency: e.target.value })} />
-                                <input required placeholder="ZIMRA (e.g. ZWG)" value={curForm.zimra_currency} onChange={(e) => setCurForm({ ...curForm, zimra_currency: e.target.value })} />
+                                <input required style={{ flex: "1 1 120px" }} placeholder="Source (e.g. ZWL)" value={curForm.source_currency} onChange={(e) => setCurForm({ ...curForm, source_currency: e.target.value })} />
+                                <input required style={{ flex: "1 1 120px" }} placeholder="ZIMRA (e.g. ZWG)" value={curForm.zimra_currency} onChange={(e) => setCurForm({ ...curForm, zimra_currency: e.target.value })} />
                                 <button className="btn primary" type="submit" disabled={busy}>Save</button>
                             </form>
                         )}
@@ -972,14 +972,14 @@ export default function FiscalisationHub({ canManage }: { canManage: boolean }) 
 
             {/* TAB 5: DEVICE SETUP & DEVELOPER API */}
             {tab === "api" && (
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(360px, 1fr))", gap: 16 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 290px), 1fr))", gap: 16 }}>
                     {canManage && (
                         <section className="panel">
                             <h3>Register Virtual Fiscal Device</h3>
                             <p className="muted">
                                 Generates an ECC/RSA keypair & ZIMRA CSR, stores keys encrypted, and registers with ZIMRA FDMS (or Simulator for instant testing).
                             </p>
-                            <form onSubmit={handleRegisterDevice} style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 10 }}>
+                            <form onSubmit={handleRegisterDevice} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 155px), 1fr))", gap: 10, marginTop: 10 }}>
                                 <label>
                                     Environment
                                     <select value={devForm.environment} onChange={(e) => setDevForm({ ...devForm, environment: e.target.value })}>
@@ -1050,9 +1050,9 @@ export default function FiscalisationHub({ canManage }: { canManage: boolean }) 
                             )}
 
                             {canManage && (
-                                <form onSubmit={handleCreateKey} style={{ display: "flex", gap: 8, marginBottom: 12 }}>
-                                    <input required placeholder="Key Name" value={keyForm.name} onChange={(e) => setKeyForm({ ...keyForm, name: e.target.value })} />
-                                    <input required placeholder="App (Xero, Sage, Custom)" value={keyForm.app_name} onChange={(e) => setKeyForm({ ...keyForm, app_name: e.target.value })} />
+                                <form onSubmit={handleCreateKey} style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
+                                    <input required style={{ flex: "1 1 140px" }} placeholder="Key Name" value={keyForm.name} onChange={(e) => setKeyForm({ ...keyForm, name: e.target.value })} />
+                                    <input required style={{ flex: "1 1 120px" }} placeholder="App (Xero, Sage, Custom)" value={keyForm.app_name} onChange={(e) => setKeyForm({ ...keyForm, app_name: e.target.value })} />
                                     <button className="btn primary" type="submit" disabled={busy}>Generate Key</button>
                                 </form>
                             )}
