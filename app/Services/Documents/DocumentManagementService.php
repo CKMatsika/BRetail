@@ -106,7 +106,18 @@ final class DocumentManagementService
         $originalName = $file->getClientOriginalName() ?: ('scan-'.now()->format('Ymd-His').'.'.$file->extension());
         $mimeType = $file->getMimeType() ?: $file->getClientMimeType();
         $size = (int) $file->getSize();
-        $storagePath = $file->store('managed-documents/'.$user->tenant_id, 'local');
+        $bytes = $file->get();
+        $disk = config('filesystems.default', 'local');
+        $storagePath = $file->store('managed-documents/'.$user->tenant_id, $disk);
+
+        // Keep local compatibility copy for classifier/extractor
+        if ($disk !== 'local') {
+            try {
+                Storage::disk('local')->put($storagePath, $bytes);
+            } catch (\Throwable) {
+                // ignore
+            }
+        }
 
         $classified = app(DocumentClassifierService::class)->classify($storagePath, $originalName, $mimeType);
 
@@ -117,6 +128,7 @@ final class DocumentManagementService
             'storage_path' => $storagePath,
             'mime_type' => $mimeType,
             'file_size_bytes' => $size,
+            'file_contents' => $size <= 15 * 1024 * 1024 ? base64_encode($bytes) : null,
             'detected_type' => $classified['detected_type'],
             'confidence_score' => $classified['confidence_score'],
             'title' => $classified['title'],
@@ -444,7 +456,18 @@ final class DocumentManagementService
 
     private function createUploadedFileFromStored(ManagedDocument $doc): ?UploadedFile
     {
-        if (! $doc->storage_path || ! Storage::disk('local')->exists($doc->storage_path)) {
+        $bytes = null;
+        $disk = config('filesystems.default', 'local');
+
+        if ($doc->storage_path && Storage::disk($disk)->exists($doc->storage_path)) {
+            $bytes = Storage::disk($disk)->get($doc->storage_path);
+        } elseif ($doc->storage_path && Storage::disk('local')->exists($doc->storage_path)) {
+            $bytes = Storage::disk('local')->get($doc->storage_path);
+        } elseif (! empty($doc->file_contents)) {
+            $bytes = base64_decode($doc->file_contents, true) ?: null;
+        }
+
+        if ($bytes === null) {
             return null;
         }
 
@@ -453,7 +476,7 @@ final class DocumentManagementService
             return null;
         }
 
-        file_put_contents($tmpPath, Storage::disk('local')->get($doc->storage_path));
+        file_put_contents($tmpPath, $bytes);
 
         return new UploadedFile(
             $tmpPath,

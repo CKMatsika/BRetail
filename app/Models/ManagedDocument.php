@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ManagedDocument extends TenantRecord
 {
+    protected $hidden = ['file_contents', 'extracted_text'];
+
     protected $casts = [
         'confidence_score' => 'decimal:2',
         'subtotal' => 'decimal:4',

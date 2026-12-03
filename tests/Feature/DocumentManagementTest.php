@@ -149,6 +149,12 @@ class DocumentManagementTest extends TestCase
             ->get("/documents/{$docId}/preview")
             ->assertOk()
             ->assertHeader('Content-Disposition', 'inline; filename="PRAZ_RFP_ICT_2026_09.txt"');
+
+        // Simulate ephemeral container disk wipe (e.g. Laravel Cloud redeploy)
+        $storedPath = ManagedDocument::withoutGlobalScopes()->findOrFail($docId)->storage_path;
+        Storage::disk('local')->delete($storedPath);
+        $this->actingAs($this->u)->get("/documents/{$docId}/preview")->assertOk();
+        $this->actingAs($this->u)->get("/documents/{$docId}/download")->assertOk();
     }
 
     public function test_compliance_certificate_identification_and_mobile_qr_upload(): void

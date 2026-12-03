@@ -47,28 +47,52 @@ class DocumentManagementController
         ]);
     }
 
+    private function resolveFileBytes(ManagedDocument $doc): ?string
+    {
+        $disk = config('filesystems.default', 'local');
+        if ($doc->storage_path && Storage::disk($disk)->exists($doc->storage_path)) {
+            return Storage::disk($disk)->get($doc->storage_path);
+        }
+        if ($doc->storage_path && Storage::disk('local')->exists($doc->storage_path)) {
+            return Storage::disk('local')->get($doc->storage_path);
+        }
+        if (! empty($doc->file_contents)) {
+            $decoded = base64_decode($doc->file_contents, true);
+
+            return $decoded !== false ? $decoded : null;
+        }
+
+        return null;
+    }
+
     public function preview(Request $request, string $id)
     {
         abort_unless($request->user()->canDo('documents.view'), 403);
         $doc = ManagedDocument::findOrFail((int) $id);
-        abort_unless(Storage::disk('local')->exists($doc->storage_path), 404);
+        $bytes = $this->resolveFileBytes($doc);
+        abort_if($bytes === null, 404, 'Document file is no longer available on disk. Please re-upload it.');
 
-        return response()->file(
-            Storage::disk('local')->path($doc->storage_path),
-            [
-                'Content-Type' => $doc->mime_type ?: 'application/octet-stream',
-                'Content-Disposition' => 'inline; filename="'.addslashes($doc->original_filename).'"',
-            ]
-        );
+        return response($bytes, 200, [
+            'Content-Type' => $doc->mime_type ?: 'application/octet-stream',
+            'Content-Disposition' => 'inline; filename="'.addslashes($doc->original_filename).'"',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     public function download(Request $request, string $id)
     {
         abort_unless($request->user()->canDo('documents.view'), 403);
         $doc = ManagedDocument::findOrFail((int) $id);
-        abort_unless(Storage::disk('local')->exists($doc->storage_path), 404);
+        $bytes = $this->resolveFileBytes($doc);
+        abort_if($bytes === null, 404, 'Document file is no longer available on disk. Please re-upload it.');
 
-        return Storage::disk('local')->download($doc->storage_path, $doc->original_filename);
+        return response($bytes, 200, [
+            'Content-Type' => $doc->mime_type ?: 'application/octet-stream',
+            'Content-Disposition' => 'attachment; filename="'.addslashes($doc->original_filename).'"',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     public function update(Request $request, string $id, DocumentManagementService $service)
