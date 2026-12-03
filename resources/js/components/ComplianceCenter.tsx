@@ -7,6 +7,7 @@ import {
     Wrench,
     UploadCloud,
     Download,
+    Eye,
     History,
     AlertTriangle,
     CheckCircle2,
@@ -21,6 +22,7 @@ import {
     Calendar,
     Tag,
 } from "lucide-react";
+import DocumentPreviewModal, { PreviewTarget } from "./DocumentPreviewModal";
 
 export type ComplianceDoc = {
     id: number | null;
@@ -90,6 +92,7 @@ export default function ComplianceCenter({ initialData, canManage }: Props) {
     const [historyList, setHistoryList] = useState<any[]>([]);
     const [naModalDoc, setNaModalDoc] = useState<ComplianceDoc | null>(null);
     const [naReason, setNaReason] = useState("");
+    const [previewDoc, setPreviewDoc] = useState<PreviewTarget | null>(null);
 
     // Form inputs
     const [formTitle, setFormTitle] = useState("");
@@ -613,15 +616,32 @@ export default function ComplianceCenter({ initialData, canManage }: Props) {
 
                                     <div className="flex items-center gap-1.5">
                                         {doc.id && doc.file_name && (
-                                            <a
-                                                href={`/compliance/download/${doc.id}`}
-                                                target="_blank"
-                                                rel="noreferrer"
-                                                title="Download current certificate"
-                                                className="p-1.5 text-slate-600 hover:text-emerald-700 hover:bg-emerald-50 rounded border border-slate-200 cursor-pointer"
-                                            >
-                                                <Download className="w-4 h-4" />
-                                            </a>
+                                            <>
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setPreviewDoc({
+                                                            title: doc.title,
+                                                            fileName: doc.file_name,
+                                                            previewUrl: `/compliance/preview/${doc.id}`,
+                                                            downloadUrl: `/compliance/download/${doc.id}`,
+                                                        })
+                                                    }
+                                                    title="Preview certificate in app"
+                                                    className="p-1.5 text-emerald-700 hover:bg-emerald-50 rounded border border-emerald-200 cursor-pointer"
+                                                >
+                                                    <Eye className="w-4 h-4" />
+                                                </button>
+                                                <a
+                                                    href={`/compliance/download/${doc.id}`}
+                                                    target="_blank"
+                                                    rel="noreferrer"
+                                                    title="Download current certificate"
+                                                    className="p-1.5 text-slate-600 hover:text-emerald-700 hover:bg-emerald-50 rounded border border-slate-200 cursor-pointer"
+                                                >
+                                                    <Download className="w-4 h-4" />
+                                                </a>
+                                            </>
                                         )}
 
                                         {doc.id && doc.history_count > 0 && (
@@ -974,14 +994,30 @@ export default function ComplianceCenter({ initialData, canManage }: Props) {
                                         </div>
 
                                         {ver.file_name && (
-                                            <a
-                                                href={`/compliance/download/${ver.id}`}
-                                                target="_blank"
-                                                rel="noreferrer"
-                                                className="px-2.5 py-1.5 bg-white hover:bg-slate-50 border border-slate-200 rounded text-slate-700 font-semibold inline-flex items-center gap-1 shrink-0"
-                                            >
-                                                <Download className="w-3.5 h-3.5" /> Download
-                                            </a>
+                                            <div className="flex items-center gap-1.5 shrink-0">
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setPreviewDoc({
+                                                            title: `${historyModalDoc?.title || "Certificate"} (v${ver.version})`,
+                                                            fileName: ver.file_name,
+                                                            previewUrl: `/compliance/preview/${ver.id}`,
+                                                            downloadUrl: `/compliance/download/${ver.id}`,
+                                                        })
+                                                    }
+                                                    className="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded text-emerald-800 font-semibold inline-flex items-center gap-1 cursor-pointer"
+                                                >
+                                                    <Eye className="w-3.5 h-3.5" /> View
+                                                </button>
+                                                <a
+                                                    href={`/compliance/download/${ver.id}`}
+                                                    target="_blank"
+                                                    rel="noreferrer"
+                                                    className="px-2.5 py-1.5 bg-white hover:bg-slate-50 border border-slate-200 rounded text-slate-700 font-semibold inline-flex items-center gap-1"
+                                                >
+                                                    <Download className="w-3.5 h-3.5" /> Download
+                                                </a>
+                                            </div>
                                         )}
                                     </div>
                                 ))
@@ -1000,6 +1036,7 @@ export default function ComplianceCenter({ initialData, canManage }: Props) {
                     </div>
                 </div>
             )}
+            <DocumentPreviewModal doc={previewDoc} onClose={() => setPreviewDoc(null)} />
         </div>
     );
 }

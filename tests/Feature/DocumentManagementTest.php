@@ -138,6 +138,17 @@ class DocumentManagementTest extends TestCase
         $tender = Tender::where('reference_number', 'RFP-ICT-2026-09')->first();
         $this->assertNotNull($tender);
         $this->assertGreaterThanOrEqual(1, $tender->documents()->count());
+
+        $tenderDoc = $tender->documents()->first();
+        $this->actingAs($this->u)
+            ->get("/tenders/documents/{$tenderDoc->id}/preview")
+            ->assertOk()
+            ->assertHeader('Content-Disposition', 'inline; filename="PRAZ_RFP_ICT_2026_09.txt"');
+
+        $this->actingAs($this->u)
+            ->get("/documents/{$docId}/preview")
+            ->assertOk()
+            ->assertHeader('Content-Disposition', 'inline; filename="PRAZ_RFP_ICT_2026_09.txt"');
     }
 
     public function test_compliance_certificate_identification_and_mobile_qr_upload(): void
@@ -174,6 +185,11 @@ class DocumentManagementTest extends TestCase
             'due_date' => '2026-12-31',
         ])->assertOk()->assertJsonPath('document.status', 'processed');
 
-        $this->assertTrue(ComplianceDocument::withoutGlobalScopes()->where('reference_number', 'ITF263-2026-001')->exists());
+        $compDoc = ComplianceDocument::withoutGlobalScopes()->where('reference_number', 'ITF263-2026-001')->first();
+        $this->assertNotNull($compDoc);
+        $this->actingAs($this->u)
+            ->get("/compliance/preview/{$compDoc->id}")
+            ->assertOk()
+            ->assertHeader('Content-Disposition', 'inline; filename="ZIMRA_ITF263_Tax_Clearance.pdf"');
     }
 }

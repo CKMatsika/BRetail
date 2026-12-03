@@ -172,6 +172,11 @@ class TenderController
         return $service->downloadDocument($request->user(), (int) $documentId);
     }
 
+    public function previewDocument(Request $request, string $documentId, TenderService $service)
+    {
+        return $service->previewDocument($request->user(), (int) $documentId);
+    }
+
     public function deleteDocument(Request $request, string $documentId, TenderService $service)
     {
         $service->deleteDocument($request->user(), (int) $documentId);

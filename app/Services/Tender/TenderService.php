@@ -400,6 +400,28 @@ final class TenderService
         );
     }
 
+    public function previewDocument(User $u, int $documentId)
+    {
+        $this->permit($u, 'tenders.view');
+
+        $doc = TenderDocument::findOrFail($documentId);
+
+        if (! Storage::disk('local')->exists($doc->file_path)) {
+            abort(404, 'Tender document not found.');
+        }
+
+        $filename = $doc->file_name ?: basename($doc->file_path);
+
+        return response()->file(
+            Storage::disk('local')->path($doc->file_path),
+            [
+                'Content-Type' => $doc->mime_type ?: Storage::disk('local')->mimeType($doc->file_path) ?: 'application/octet-stream',
+                'Content-Disposition' => 'inline; filename="'.addslashes($filename).'"',
+                'Cache-Control' => 'private, no-store, must-revalidate',
+            ]
+        );
+    }
+
     public function deleteDocument(User $u, int $documentId): void
     {
         $this->permit($u, 'tenders.manage');

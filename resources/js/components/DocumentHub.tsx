@@ -8,6 +8,7 @@ import {
     Copy,
     Download,
     ExternalLink,
+    Eye,
     FileCheck2,
     FileText,
     FolderArchive,
@@ -21,6 +22,7 @@ import {
     X,
     XCircle,
 } from "lucide-react";
+import DocumentPreviewModal, { PreviewTarget } from "./DocumentPreviewModal";
 
 export interface ManagedDocumentItem {
     id: number;
@@ -165,6 +167,7 @@ export default function DocumentHub({
 
     // Split-screen review drawer state
     const [reviewDoc, setReviewDoc] = useState<ManagedDocumentItem | null>(null);
+    const [previewDoc, setPreviewDoc] = useState<PreviewTarget | null>(null);
     const [form, setForm] = useState<Record<string, string>>({});
     const [processing, setProcessing] = useState(false);
 
@@ -744,6 +747,33 @@ export default function DocumentHub({
                                                 >
                                                     {doc.status === "pending_review" ? "Review & Post" : "Inspect"}
                                                 </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setPreviewDoc({
+                                                            title: doc.title,
+                                                            fileName: doc.original_filename,
+                                                            mimeType: doc.mime_type,
+                                                            previewUrl: `/documents/${doc.id}/preview`,
+                                                            downloadUrl: `/documents/${doc.id}/download`,
+                                                        })
+                                                    }
+                                                    title="Preview in app"
+                                                    style={{
+                                                        display: "inline-flex",
+                                                        alignItems: "center",
+                                                        justifyContent: "center",
+                                                        width: 30,
+                                                        height: 30,
+                                                        borderRadius: 6,
+                                                        border: "1px solid #e2e8f0",
+                                                        color: "#0f766e",
+                                                        background: "#fff",
+                                                        cursor: "pointer",
+                                                    }}
+                                                >
+                                                    <Eye size={14} />
+                                                </button>
                                                 <a
                                                     href={`/documents/${doc.id}/download`}
                                                     title="Download original"
@@ -1259,6 +1289,7 @@ export default function DocumentHub({
             )}
 
             {/* Mobile QR Scanner Modal */}
+            <DocumentPreviewModal doc={previewDoc} onClose={() => setPreviewDoc(null)} />
             {showQrModal && (
                 <div
                     style={{

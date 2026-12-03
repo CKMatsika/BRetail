@@ -13,6 +13,7 @@ import {
     X,
     UploadCloud,
     Download,
+    Eye,
     Trash2,
     CheckCircle2,
     AlertTriangle,
@@ -46,6 +47,7 @@ import TenderMilestonesTimeline from "./TenderMilestonesTimeline";
 import BidStudio from "./BidStudio";
 import TenderPricingStudio from "./TenderPricingStudio";
 import TenderSubmissionModal from "./TenderSubmissionModal";
+import DocumentPreviewModal, { PreviewTarget } from "./DocumentPreviewModal";
 import TenderReportsDashboard from "./TenderReportsDashboard";
 
 export type TenderSummary = {
@@ -159,6 +161,7 @@ export default function TenderRegistry({
     const [bidStudioTender, setBidStudioTender] = useState<TenderItem | null>(null);
     const [pricingStudioTender, setPricingStudioTender] = useState<TenderItem | null>(null);
     const [submissionModalTender, setSubmissionModalTender] = useState<TenderItem | null>(null);
+    const [previewDoc, setPreviewDoc] = useState<PreviewTarget | null>(null);
 
     // Form feedback
     const [submitting, setSubmitting] = useState(false);
@@ -1828,12 +1831,20 @@ export default function TenderRegistry({
                                                     <FileText className="w-4 h-4" />
                                                 </div>
                                                 <div className="truncate">
-                                                    <a
-                                                        href={`/tenders/${selectedTender.id}/documents/${doc.id}/download`}
-                                                        className="font-semibold text-slate-900 hover:text-emerald-700 truncate block"
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            setPreviewDoc({
+                                                                title: doc.file_name,
+                                                                fileName: doc.file_name,
+                                                                previewUrl: `/tenders/documents/${doc.id}/preview`,
+                                                                downloadUrl: `/tenders/documents/${doc.id}/download`,
+                                                            })
+                                                        }
+                                                        className="font-semibold text-slate-900 hover:text-emerald-700 truncate block text-left cursor-pointer"
                                                     >
                                                         {doc.file_name}
-                                                    </a>
+                                                    </button>
                                                     <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-0.5">
                                                         <span className="capitalize px-1.5 py-0.2 bg-slate-100 rounded text-slate-600 font-medium">
                                                             {doc.document_category.replace(/_/g, " ")}
@@ -1850,8 +1861,23 @@ export default function TenderRegistry({
                                             </div>
 
                                             <div className="flex items-center gap-1 shrink-0">
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setPreviewDoc({
+                                                            title: doc.file_name,
+                                                            fileName: doc.file_name,
+                                                            previewUrl: `/tenders/documents/${doc.id}/preview`,
+                                                            downloadUrl: `/tenders/documents/${doc.id}/download`,
+                                                        })
+                                                    }
+                                                    className="p-1.5 text-emerald-700 hover:bg-emerald-50 rounded transition-colors cursor-pointer"
+                                                    title="Preview document in app"
+                                                >
+                                                    <Eye className="w-4 h-4" />
+                                                </button>
                                                 <a
-                                                    href={`/tenders/${selectedTender.id}/documents/${doc.id}/download`}
+                                                    href={`/tenders/documents/${doc.id}/download`}
                                                     className="p-1.5 text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 rounded transition-colors"
                                                     title="Download document"
                                                 >
@@ -2574,6 +2600,8 @@ export default function TenderRegistry({
                     }}
                 />
             )}
+
+            <DocumentPreviewModal doc={previewDoc} onClose={() => setPreviewDoc(null)} />
         </div>
     );
 }

@@ -83,6 +83,7 @@ Route::middleware(['auth', 'tenant', 'module:compliance'])->controller(\App\Http
     Route::post('/compliance/store', 'store');
     Route::post('/compliance/mark-na', 'markNotApplicable');
     Route::get('/compliance/download/{id}', 'download');
+    Route::get('/compliance/preview/{id}', 'preview');
     Route::get('/compliance/history/{id}', 'history');
 });
 
@@ -105,6 +106,7 @@ Route::middleware(['auth', 'tenant', 'module:tenders'])->controller(\App\Http\Co
     Route::match(['put', 'patch'], '/tenders/{id}/status', 'updateStatus')->whereNumber('id');
     Route::post('/tenders/{id}/documents', 'uploadDocument')->whereNumber('id');
     Route::get('/tenders/documents/{documentId}/download', 'downloadDocument')->whereNumber('documentId');
+    Route::get('/tenders/documents/{documentId}/preview', 'previewDocument')->whereNumber('documentId');
     Route::delete('/tenders/documents/{documentId}', 'deleteDocument')->whereNumber('documentId');
 });
 

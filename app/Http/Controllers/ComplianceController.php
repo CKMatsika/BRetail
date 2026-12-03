@@ -66,6 +66,11 @@ class ComplianceController
         return $service->download($request->user(), (int) $id);
     }
 
+    public function preview(Request $request, string $id, ComplianceService $service)
+    {
+        return $service->preview($request->user(), (int) $id);
+    }
+
     public function history(Request $request, string $id, ComplianceService $service)
     {
         return response()->json([

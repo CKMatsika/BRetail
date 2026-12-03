@@ -368,6 +368,28 @@ final class ComplianceService
         );
     }
 
+    public function preview(User $u, int $id)
+    {
+        $this->permit($u, 'compliance.view');
+
+        $doc = ComplianceDocument::findOrFail($id);
+
+        if (! $doc->file_path || ! Storage::disk('local')->exists($doc->file_path)) {
+            abort(404, 'Compliance document file not found.');
+        }
+
+        $filename = $doc->file_name ?? $doc->title.'.pdf';
+
+        return response()->file(
+            Storage::disk('local')->path($doc->file_path),
+            [
+                'Content-Type' => $doc->mime_type ?: Storage::disk('local')->mimeType($doc->file_path) ?: 'application/octet-stream',
+                'Content-Disposition' => 'inline; filename="'.addslashes($filename).'"',
+                'Cache-Control' => 'private, no-store, must-revalidate',
+            ]
+        );
+    }
+
     public function history(User $u, int $id): array
     {
         $this->permit($u, 'compliance.view');
