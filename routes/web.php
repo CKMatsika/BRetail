@@ -69,7 +69,7 @@ Route::middleware(['auth', 'tenant', 'module:manufacturing', 'module:inventory']
 Route::middleware(['auth', 'tenant'])->controller(WorkspaceController::class)->group(function () {
     Route::post('/company/logo', [CompanyLogoController::class, 'store'])->middleware('module:administration');
     Route::get('/company/logo', [CompanyLogoController::class, 'show']);
-    foreach (['dashboard' => 'dashboard', 'branches' => 'branches', 'team' => 'access', 'company' => 'administration', 'modules' => 'administration', 'audit' => 'administration', 'tenders' => 'tenders', 'compliance' => 'compliance', 'documents' => 'documents', 'projects' => 'projects', 'crm' => 'crm', 'signatures' => 'signatures', 'recurring' => 'recurring', 'servicedesk' => 'servicedesk', 'assets' => 'assets', 'campaigns' => 'campaigns'] as $section => $module) {
+    foreach (['dashboard' => 'dashboard', 'branches' => 'branches', 'team' => 'access', 'company' => 'administration', 'modules' => 'administration', 'audit' => 'administration', 'tenders' => 'tenders', 'compliance' => 'compliance', 'documents' => 'documents', 'projects' => 'projects', 'crm' => 'crm', 'signatures' => 'signatures', 'recurring' => 'recurring', 'servicedesk' => 'servicedesk', 'assets' => 'assets', 'campaigns' => 'campaigns', 'fiscalisation' => 'fiscalisation'] as $section => $module) {
         Route::get('/'.$section, 'page')->defaults('section', $section)->middleware('module:'.$module);
     }
     Route::post('/branches', 'storeBranch')->middleware('module:branches');
@@ -151,6 +151,26 @@ Route::middleware(['auth', 'tenant', 'module:campaigns'])->controller(\App\Http\
     Route::post('/campaigns', 'store');
     Route::post('/campaigns/{id}/dispatch', 'dispatch')->whereNumber('id');
     Route::delete('/campaigns/{id}', 'destroy')->whereNumber('id');
+});
+
+Route::middleware(['auth', 'tenant', 'module:fiscalisation'])->controller(\App\Http\Controllers\FiscalisationController::class)->group(function () {
+    Route::get('/fiscalisation/data', 'data');
+    Route::post('/fiscalisation/devices', 'registerDevice');
+    Route::patch('/fiscalisation/devices/{id}', 'updateDevice')->whereNumber('id');
+    Route::post('/fiscalisation/devices/{id}/sync', 'syncConfig')->whereNumber('id');
+    Route::post('/fiscalisation/devices/{id}/open-day', 'openDay')->whereNumber('id');
+    Route::post('/fiscalisation/devices/{id}/close-day', 'closeDay')->whereNumber('id');
+    Route::post('/fiscalisation/devices/{id}/receipts', 'submitReceipt')->whereNumber('id');
+    Route::post('/fiscalisation/devices/{id}/fiscalise-trade/{docId}', 'fiscaliseTradeDocument')->whereNumber('id')->whereNumber('docId');
+    Route::get('/fiscalisation/receipts/{id}/pdf', 'receiptPdf')->whereNumber('id');
+    Route::get('/fiscalisation/days/{id}/z-report', 'zReportPdf')->whereNumber('id');
+    Route::get('/fiscalisation/days/{id}/offline-file', 'offlineFile')->whereNumber('id');
+    Route::post('/fiscalisation/devices/{id}/tax-mappings', 'storeTaxMapping')->whereNumber('id');
+    Route::delete('/fiscalisation/tax-mappings/{id}', 'deleteTaxMapping')->whereNumber('id');
+    Route::post('/fiscalisation/devices/{id}/currency-mappings', 'storeCurrencyMapping')->whereNumber('id');
+    Route::delete('/fiscalisation/currency-mappings/{id}', 'deleteCurrencyMapping')->whereNumber('id');
+    Route::post('/fiscalisation/devices/{id}/api-keys', 'createApiKey')->whereNumber('id');
+    Route::delete('/fiscalisation/api-keys/{id}', 'revokeApiKey')->whereNumber('id');
 });
 
 Route::middleware(['auth', 'tenant', 'module:tenders'])->controller(\App\Http\Controllers\TenderController::class)->group(function () {

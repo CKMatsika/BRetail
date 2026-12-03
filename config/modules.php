@@ -28,4 +28,5 @@ return [
     'servicedesk' => ['name' => 'Service desk & warranty', 'phase' => 13, 'available' => true, 'depends' => ['sales']],
     'assets' => ['name' => 'Fixed assets & fleet', 'phase' => 13, 'available' => true, 'depends' => ['accounting']],
     'campaigns' => ['name' => 'WhatsApp & email campaigns', 'phase' => 13, 'available' => true, 'depends' => ['sales']],
+    'fiscalisation' => ['name' => 'Virtual fiscal device (ZIMRA VFD)', 'phase' => 14, 'available' => true, 'depends' => ['administration']],
 ];

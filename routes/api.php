@@ -40,3 +40,26 @@ Route::prefix('v1')->middleware(['auth:sanctum', \App\Http\Middleware\RestrictDe
     Route::get('/branches', [WorkspaceController::class, 'apiBranches'])->middleware('module:branches');
     Route::get('/branches/{id}', [WorkspaceController::class, 'apiBranch'])->middleware('module:branches');
 });
+
+// Public Standalone Virtual Fiscalisation REST API (Fiscal Harmony Parity)
+Route::prefix('v1/fiscal')
+    ->middleware([\App\Http\Middleware\AuthenticateFiscalApiKey::class, 'throttle:120,1'])
+    ->controller(\App\Http\Controllers\Api\FiscalApiController::class)
+    ->group(function () {
+        Route::get('/profile', 'profile');
+        Route::get('/device', 'deviceStatus');
+        Route::post('/day/open', 'openDay');
+        Route::post('/day/close', 'closeDay');
+        Route::post('/invoices', 'submitInvoice');
+        Route::post('/credit-notes', 'submitCreditNote');
+        Route::get('/transactions/{id}/status', 'transactionStatus')->whereNumber('id');
+        Route::get('/transactions/{id}/pdf', 'transactionPdf')->whereNumber('id');
+        Route::get('/reports/z-report', 'zReports');
+        Route::get('/reports/z-report/{fiscalDay}', 'zReportShow')->whereNumber('fiscalDay');
+        Route::get('/reports/z-report/download/{fiscalDay}', 'zReportDownload')->whereNumber('fiscalDay');
+        Route::get('/mappings/taxes', 'taxMappings');
+        Route::post('/mappings/taxes', 'upsertTaxMapping');
+        Route::get('/mappings/currencies', 'currencyMappings');
+        Route::post('/mappings/currencies', 'upsertCurrencyMapping');
+        Route::get('/currencies/supported', 'supportedCurrencies');
+    });

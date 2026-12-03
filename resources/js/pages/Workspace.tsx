@@ -20,6 +20,7 @@ import RecurringBillingHub, { RecurringData } from "../components/RecurringBilli
 import ServiceDeskHub, { ServiceDeskData } from "../components/ServiceDeskHub";
 import FixedAssetsHub, { FixedAssetsData } from "../components/FixedAssetsHub";
 import CampaignsHub, { CampaignsData } from "../components/CampaignsHub";
+import FiscalisationHub from "../components/FiscalisationHub";
 import { useDialog } from "../useDialog";
 import { Link, router, useForm, usePage } from "@inertiajs/react";
 import {
@@ -58,6 +59,7 @@ import {
     Wrench,
     Car,
     Megaphone,
+    QrCode,
 } from "lucide-react";
 type Branch = {
     id: number;
@@ -179,6 +181,7 @@ const nav = [
     { key: "servicedesk", label: "Service desk", icon: Wrench, permission: "servicedesk.view" },
     { key: "assets", label: "Assets & fleet", icon: Car, permission: "assets.view" },
     { key: "campaigns", label: "Campaigns", icon: Megaphone, permission: "campaigns.view" },
+    { key: "fiscalisation", label: "Fiscalisation (VFD)", icon: QrCode, permission: "fiscalisation.view" },
     { key: "manufacturing", label: "Manufacturing", icon: Factory, permission: "manufacturing.view" },
     {
         key: "sales",
@@ -274,6 +277,7 @@ const navigationOrder = [
     "servicedesk",
     "assets",
     "campaigns",
+    "fiscalisation",
     "inventory",
     "manufacturing",
     "loyalty",
@@ -1471,6 +1475,11 @@ export default function Workspace(p: Props) {
                         <CampaignsHub
                             initialData={p.campaigns_data}
                             canManage={can("campaigns.manage")}
+                        />
+                    )}
+                    {p.section === "fiscalisation" && (
+                        <FiscalisationHub
+                            canManage={can("fiscalisation.manage")}
                         />
                     )}
                     {p.section === "audit" && (
