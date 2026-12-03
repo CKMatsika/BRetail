@@ -17,6 +17,9 @@ import ProjectsHub, { ProjectsData } from "../components/ProjectsHub";
 import CrmHub, { CrmData } from "../components/CrmHub";
 import SignaturesHub, { SignaturesData } from "../components/SignaturesHub";
 import RecurringBillingHub, { RecurringData } from "../components/RecurringBillingHub";
+import ServiceDeskHub, { ServiceDeskData } from "../components/ServiceDeskHub";
+import FixedAssetsHub, { FixedAssetsData } from "../components/FixedAssetsHub";
+import CampaignsHub, { CampaignsData } from "../components/CampaignsHub";
 import { useDialog } from "../useDialog";
 import { Link, router, useForm, usePage } from "@inertiajs/react";
 import {
@@ -52,6 +55,9 @@ import {
     Target,
     PenTool,
     Repeat,
+    Wrench,
+    Car,
+    Megaphone,
 } from "lucide-react";
 type Branch = {
     id: number;
@@ -96,6 +102,9 @@ type Props = InventoryProps &
         crm_data?: CrmData;
         signatures_data?: SignaturesData;
         recurring_data?: RecurringData;
+        servicedesk_data?: ServiceDeskData;
+        assets_data?: FixedAssetsData;
+        campaigns_data?: CampaignsData;
         user: { id: number; name: string };
         role: string;
         permissions: string[];
@@ -167,6 +176,9 @@ const nav = [
     { key: "crm", label: "CRM & pipeline", icon: Target, permission: "crm.view" },
     { key: "signatures", label: "Digital signatures", icon: PenTool, permission: "signatures.view" },
     { key: "recurring", label: "Recurring billing", icon: Repeat, permission: "recurring.view" },
+    { key: "servicedesk", label: "Service desk", icon: Wrench, permission: "servicedesk.view" },
+    { key: "assets", label: "Assets & fleet", icon: Car, permission: "assets.view" },
+    { key: "campaigns", label: "Campaigns", icon: Megaphone, permission: "campaigns.view" },
     { key: "manufacturing", label: "Manufacturing", icon: Factory, permission: "manufacturing.view" },
     {
         key: "sales",
@@ -259,6 +271,9 @@ const navigationOrder = [
     "crm",
     "signatures",
     "recurring",
+    "servicedesk",
+    "assets",
+    "campaigns",
     "inventory",
     "manufacturing",
     "loyalty",
@@ -1438,6 +1453,24 @@ export default function Workspace(p: Props) {
                         <RecurringBillingHub
                             initialData={p.recurring_data}
                             canManage={can("recurring.manage")}
+                        />
+                    )}
+                    {p.section === "servicedesk" && (
+                        <ServiceDeskHub
+                            initialData={p.servicedesk_data}
+                            canManage={can("servicedesk.manage")}
+                        />
+                    )}
+                    {p.section === "assets" && (
+                        <FixedAssetsHub
+                            initialData={p.assets_data}
+                            canManage={can("assets.manage")}
+                        />
+                    )}
+                    {p.section === "campaigns" && (
+                        <CampaignsHub
+                            initialData={p.campaigns_data}
+                            canManage={can("campaigns.manage")}
                         />
                     )}
                     {p.section === "audit" && (

@@ -46,7 +46,7 @@ class EnterpriseSuiteTest extends TestCase
             'warehouse_name' => 'Main',
         ]);
 
-        TenantModule::whereIn('key', ['inventory', 'accounting', 'sales', 'projects', 'crm', 'signatures', 'recurring'])->update(['enabled' => true]);
+        TenantModule::whereIn('key', ['inventory', 'accounting', 'sales', 'projects', 'crm', 'signatures', 'recurring', 'servicedesk', 'assets', 'campaigns'])->update(['enabled' => true]);
         DB::table('tenant_subscriptions')->where('tenant_id', $this->u->tenant_id)->update(['status' => 'active']);
         $this->w = Warehouse::first();
         $today = AccountingLedger::today();
@@ -162,5 +162,79 @@ class EnterpriseSuiteTest extends TestCase
 
         app(TenantContext::class)->id = $this->u->tenant_id;
         $this->assertTrue(TradeDocument::where('id', $docId)->where('kind', 'quote')->exists());
+    }
+
+    public function test_service_desk_warranty_ticket_and_work_log(): void
+    {
+        $customer = PosCustomer::create(['name' => 'Wedza Clinic', 'phone' => '+263771999888']);
+        $this->actingAs($this->u);
+
+        $ticket = $this->postJson('/servicedesk/tickets', [
+            'customer_id' => $customer->id,
+            'product_name' => 'Industrial Boiler 500L',
+            'serial_number' => 'BLR-99812',
+            'subject' => 'Pressure valve leak under warranty',
+            'category' => 'warranty',
+            'priority' => 'high',
+            'warranty_covered' => true,
+        ])->assertOk()->json('ticket');
+
+        $this->postJson("/servicedesk/tickets/{$ticket['id']}/logs", [
+            'note' => 'Replaced safety relief valve',
+            'hours_spent' => 2.5,
+            'parts_cost' => 45,
+        ])->assertOk();
+
+        $this->patchJson("/servicedesk/tickets/{$ticket['id']}/status", ['status' => 'resolved'])
+            ->assertOk()
+            ->assertJsonPath('ticket.status', 'resolved');
+    }
+
+    public function test_fixed_asset_registration_expiry_alerts_and_accounting_depreciation(): void
+    {
+        $this->actingAs($this->u);
+
+        $asset = $this->postJson('/assets', [
+            'name' => 'Isuzu KB250 Service Truck',
+            'category' => 'vehicle',
+            'registration_number' => 'AFK-1234',
+            'branch_id' => $this->w->branch_id,
+            'purchase_date' => AccountingLedger::today(),
+            'purchase_cost' => 12000,
+            'salvage_value' => 0,
+            'useful_life_months' => 60,
+            'insurance_expiry' => now()->addDays(10)->toDateString(),
+        ])->assertOk()->json('asset');
+
+        $listed = collect($this->getJson('/assets/data')->assertOk()->json('data.assets'))->firstWhere('id', $asset['id']);
+        $this->assertContains('Insurance expiring soon', $listed['alerts']);
+        $this->assertEquals(200.0, $listed['monthly_depreciation']);
+
+        $this->postJson("/assets/{$asset['id']}/depreciate")
+            ->assertOk()
+            ->assertJsonPath('journal.status', 'posted');
+
+        $after = collect($this->getJson('/assets/data')->assertOk()->json('data.assets'))->firstWhere('id', $asset['id']);
+        $this->assertEquals(11800.0, $after['net_book_value']);
+    }
+
+    public function test_whatsapp_and_email_campaign_dispatch(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+        PosCustomer::create(['name' => 'Alpha Solar', 'email' => 'sales@alphasolar.co.zw', 'phone' => '+263772333444']);
+        $this->actingAs($this->u);
+
+        $campaign = $this->postJson('/campaigns', [
+            'name' => 'Year End Boiler Service Promo',
+            'channel' => 'both',
+            'audience' => 'all_customers',
+            'subject' => '20% Off Annual Servicing',
+            'message' => 'Hello {name}, book your annual service this month!',
+        ])->assertOk()->json('campaign');
+
+        $res = $this->postJson("/campaigns/{$campaign['id']}/dispatch")->assertOk();
+        $this->assertSame(1, $res->json('emails_sent'));
+        $this->assertCount(1, $res->json('whatsapp_links'));
+        $this->assertStringContainsString('https://wa.me/263772333444', $res->json('whatsapp_links.0.url'));
     }
 }

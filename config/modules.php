@@ -25,4 +25,7 @@ return [
     'crm' => ['name' => 'CRM & sales pipeline', 'phase' => 12, 'available' => true, 'depends' => ['sales']],
     'signatures' => ['name' => 'Digital signatures (Sign)', 'phase' => 12, 'available' => true, 'depends' => ['administration']],
     'recurring' => ['name' => 'Recurring billing', 'phase' => 12, 'available' => true, 'depends' => ['sales', 'accounting']],
+    'servicedesk' => ['name' => 'Service desk & warranty', 'phase' => 13, 'available' => true, 'depends' => ['sales']],
+    'assets' => ['name' => 'Fixed assets & fleet', 'phase' => 13, 'available' => true, 'depends' => ['accounting']],
+    'campaigns' => ['name' => 'WhatsApp & email campaigns', 'phase' => 13, 'available' => true, 'depends' => ['sales']],
 ];

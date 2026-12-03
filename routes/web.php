@@ -69,7 +69,7 @@ Route::middleware(['auth', 'tenant', 'module:manufacturing', 'module:inventory']
 Route::middleware(['auth', 'tenant'])->controller(WorkspaceController::class)->group(function () {
     Route::post('/company/logo', [CompanyLogoController::class, 'store'])->middleware('module:administration');
     Route::get('/company/logo', [CompanyLogoController::class, 'show']);
-    foreach (['dashboard' => 'dashboard', 'branches' => 'branches', 'team' => 'access', 'company' => 'administration', 'modules' => 'administration', 'audit' => 'administration', 'tenders' => 'tenders', 'compliance' => 'compliance', 'documents' => 'documents', 'projects' => 'projects', 'crm' => 'crm', 'signatures' => 'signatures', 'recurring' => 'recurring'] as $section => $module) {
+    foreach (['dashboard' => 'dashboard', 'branches' => 'branches', 'team' => 'access', 'company' => 'administration', 'modules' => 'administration', 'audit' => 'administration', 'tenders' => 'tenders', 'compliance' => 'compliance', 'documents' => 'documents', 'projects' => 'projects', 'crm' => 'crm', 'signatures' => 'signatures', 'recurring' => 'recurring', 'servicedesk' => 'servicedesk', 'assets' => 'assets', 'campaigns' => 'campaigns'] as $section => $module) {
         Route::get('/'.$section, 'page')->defaults('section', $section)->middleware('module:'.$module);
     }
     Route::post('/branches', 'storeBranch')->middleware('module:branches');
@@ -130,6 +130,27 @@ Route::middleware(['auth', 'tenant', 'module:recurring'])->controller(\App\Http\
     Route::patch('/recurring/{id}/status', 'updateStatus')->whereNumber('id');
     Route::post('/recurring/{id}/run-now', 'runNow')->whereNumber('id');
     Route::delete('/recurring/{id}', 'destroy')->whereNumber('id');
+});
+
+Route::middleware(['auth', 'tenant', 'module:servicedesk'])->controller(\App\Http\Controllers\ServiceDeskController::class)->group(function () {
+    Route::get('/servicedesk/data', 'data');
+    Route::post('/servicedesk/tickets', 'store');
+    Route::patch('/servicedesk/tickets/{id}/status', 'updateStatus')->whereNumber('id');
+    Route::post('/servicedesk/tickets/{id}/logs', 'addLog')->whereNumber('id');
+});
+
+Route::middleware(['auth', 'tenant', 'module:assets'])->controller(\App\Http\Controllers\FixedAssetController::class)->group(function () {
+    Route::get('/assets/data', 'data');
+    Route::post('/assets', 'store');
+    Route::post('/assets/{id}/maintenance', 'addMaintenance')->whereNumber('id');
+    Route::post('/assets/{id}/depreciate', 'depreciate')->whereNumber('id');
+});
+
+Route::middleware(['auth', 'tenant', 'module:campaigns'])->controller(\App\Http\Controllers\CampaignController::class)->group(function () {
+    Route::get('/campaigns/data', 'data');
+    Route::post('/campaigns', 'store');
+    Route::post('/campaigns/{id}/dispatch', 'dispatch')->whereNumber('id');
+    Route::delete('/campaigns/{id}', 'destroy')->whereNumber('id');
 });
 
 Route::middleware(['auth', 'tenant', 'module:tenders'])->controller(\App\Http\Controllers\TenderController::class)->group(function () {
