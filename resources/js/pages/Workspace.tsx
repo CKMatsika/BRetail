@@ -12,6 +12,7 @@ import Reports, { AnalyticsData } from "./Reports";
 import Loyalty, { LoyaltyData } from "./Loyalty";
 import ComplianceCenter, { ComplianceData } from "../components/ComplianceCenter";
 import TenderRegistry, { TenderData } from "../components/TenderRegistry";
+import DocumentHub, { DocumentHubData } from "../components/DocumentHub";
 import { useDialog } from "../useDialog";
 import { Link, router, useForm, usePage } from "@inertiajs/react";
 import {
@@ -81,6 +82,7 @@ type Props = InventoryProps &
         compliance?: ComplianceData;
         manufacturing?: React.ComponentProps<typeof Manufacturing>["data"];
         tenders_data?: TenderData;
+        documents_data?: DocumentHubData;
         user: { id: number; name: string };
         role: string;
         permissions: string[];
@@ -147,6 +149,7 @@ const nav = [
         permission: "tenders.view",
     },
     { key: "compliance", label: "Compliance documents", icon: ShieldCheck, permission: "compliance.view" },
+    { key: "documents", label: "Document management", icon: FileSpreadsheet, permission: "documents.view" },
     { key: "manufacturing", label: "Manufacturing", icon: Factory, permission: "manufacturing.view" },
     {
         key: "sales",
@@ -234,6 +237,7 @@ const navigationOrder = [
     "purchasing",
     "tenders",
     "compliance",
+    "documents",
     "inventory",
     "manufacturing",
     "loyalty",
@@ -1382,6 +1386,13 @@ export default function Workspace(p: Props) {
                             complianceData={p.compliance}
                             canManage={can("tenders.manage")}
                             canManageCompliance={can("compliance.manage")}
+                        />
+                    )}
+                    {p.section === "documents" && (
+                        <DocumentHub
+                            initialData={p.documents_data}
+                            canUpload={can("documents.upload")}
+                            canProcess={can("documents.process")}
                         />
                     )}
                     {p.section === "audit" && (

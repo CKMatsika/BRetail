@@ -46,7 +46,7 @@ class WorkspaceController
     public function page(Request $r, string $section = 'dashboard')
     {
         $permission = match ($section) {
-            'team' => 'users.view','devices' => 'devices.manage','company' => 'company.view','modules' => 'modules.view','audit' => 'audit.view','tenders' => 'tenders.view','compliance' => 'compliance.view',default => "$section.view"
+            'team' => 'users.view','devices' => 'devices.manage','company' => 'company.view','modules' => 'modules.view','audit' => 'audit.view','tenders' => 'tenders.view','compliance' => 'compliance.view','documents' => 'documents.view',default => "$section.view"
         };
         $this->permit($r, $permission);
         $company = Company::firstOrFail();
@@ -57,6 +57,9 @@ class WorkspaceController
         }
         if ($section === 'tenders' && $r->user()->canDo('tenders.view')) {
             $data['tenders_data'] = app(\App\Services\Tender\TenderService::class)->list($r->user());
+        }
+        if ($section === 'documents' && $r->user()->canDo('documents.view')) {
+            $data['documents_data'] = app(\App\Services\Documents\DocumentManagementService::class)->list($r->user());
         }
         if ($section === 'team') {
             $data['users'] = User::where('tenant_id', $r->user()->tenant_id)->with('role', 'branches')->get()->map(fn ($u) => [...$u->only('id', 'name', 'email', 'active'), 'role' => $u->role?->name, 'role_id' => $u->role_id, 'branch_ids' => $u->branches->pluck('id')]);

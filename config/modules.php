@@ -20,4 +20,5 @@ return [
     'backoffice' => ['name' => 'Back office', 'phase' => 5, 'available' => true, 'depends' => ['sales', 'purchasing']],
     'tenders' => ['name' => 'Tender management', 'phase' => 9, 'available' => true, 'depends' => ['administration']],
     'compliance' => ['name' => 'Compliance documents', 'phase' => 9, 'available' => true, 'depends' => ['administration']],
+    'documents' => ['name' => 'Document management', 'phase' => 11, 'available' => true, 'depends' => ['administration']],
 ];

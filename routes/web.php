@@ -27,6 +27,8 @@ Route::post('/portal/paynow/webhook', [\App\Http\Controllers\PaynowController::c
 Route::get('/portal/paynow/check/{ref}', [\App\Http\Controllers\PaynowController::class, 'checkStatus'])->name('portal.paynow.check');
 Route::get('/portal/paynow/mock-checkout', [\App\Http\Controllers\PaynowController::class, 'mockCheckout'])->name('portal.paynow.mock-checkout');
 Route::post('/portal/paynow/mock-complete', [\App\Http\Controllers\PaynowController::class, 'mockComplete'])->name('portal.paynow.mock-complete');
+Route::get('/portal/documents/mobile-capture', [\App\Http\Controllers\DocumentManagementController::class, 'mobileCaptureForm'])->name('portal.documents.mobile-capture');
+Route::post('/portal/documents/mobile-capture', [\App\Http\Controllers\DocumentManagementController::class, 'mobileCaptureStore'])->name('portal.documents.mobile-capture.store');
 
 Route::middleware(['auth', 'platform'])->prefix('platform')->group(function () {
     Route::get('/organizations', [\App\Http\Controllers\PlatformOrganizationController::class, 'index']);
@@ -65,7 +67,7 @@ Route::middleware(['auth', 'tenant', 'module:manufacturing', 'module:inventory']
 Route::middleware(['auth', 'tenant'])->controller(WorkspaceController::class)->group(function () {
     Route::post('/company/logo', [CompanyLogoController::class, 'store'])->middleware('module:administration');
     Route::get('/company/logo', [CompanyLogoController::class, 'show']);
-    foreach (['dashboard' => 'dashboard', 'branches' => 'branches', 'team' => 'access', 'company' => 'administration', 'modules' => 'administration', 'audit' => 'administration', 'tenders' => 'tenders', 'compliance' => 'compliance'] as $section => $module) {
+    foreach (['dashboard' => 'dashboard', 'branches' => 'branches', 'team' => 'access', 'company' => 'administration', 'modules' => 'administration', 'audit' => 'administration', 'tenders' => 'tenders', 'compliance' => 'compliance', 'documents' => 'documents'] as $section => $module) {
         Route::get('/'.$section, 'page')->defaults('section', $section)->middleware('module:'.$module);
     }
     Route::post('/branches', 'storeBranch')->middleware('module:branches');
@@ -82,6 +84,17 @@ Route::middleware(['auth', 'tenant', 'module:compliance'])->controller(\App\Http
     Route::post('/compliance/mark-na', 'markNotApplicable');
     Route::get('/compliance/download/{id}', 'download');
     Route::get('/compliance/history/{id}', 'history');
+});
+
+Route::middleware(['auth', 'tenant', 'module:documents'])->controller(\App\Http\Controllers\DocumentManagementController::class)->group(function () {
+    Route::get('/documents/data', 'data');
+    Route::post('/documents/upload', 'upload');
+    Route::get('/documents/{id}/preview', 'preview')->whereNumber('id');
+    Route::get('/documents/{id}/download', 'download')->whereNumber('id');
+    Route::patch('/documents/{id}', 'update')->whereNumber('id');
+    Route::post('/documents/{id}/process', 'process')->whereNumber('id');
+    Route::post('/documents/{id}/reject', 'reject')->whereNumber('id');
+    Route::delete('/documents/{id}', 'destroy')->whereNumber('id');
 });
 
 Route::middleware(['auth', 'tenant', 'module:tenders'])->controller(\App\Http\Controllers\TenderController::class)->group(function () {
