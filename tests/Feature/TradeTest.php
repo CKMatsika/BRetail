@@ -983,4 +983,67 @@ class TradeTest extends TestCase
         $this->deleteJson('/trade/quotes/'.$invoicedQuote->id)
             ->assertUnprocessable();
     }
+
+    public function test_receipt_prints_invoice_reference_and_supports_standalone_advance_receipts(): void
+    {
+        $this->receive($this->order(), '5');
+        $quote = $this->quote();
+        $invoice = app(TradeSales::class)->invoice($this->u, $quote->id, $this->request(['accepted' => true]));
+        $safeId = app(AccountingLedger::class)->account('cash_safe')->id;
+
+        $this->actingAs($this->u);
+
+        // 1. Invoice receipt automatically displays the invoice & quote number being paid
+        $receipt = $this->postJson('/trade/settlements/'.$invoice->id, $this->request([
+            'account_id' => $safeId,
+            'amount' => '10.00',
+            'reference' => 'EcoCash Transfer 9981',
+        ]))->assertOk()->json('data');
+
+        $this->assertSame($invoice->number, $receipt['paid_document_number']);
+        $this->assertSame($quote->number, $receipt['paid_quote_number']);
+
+        $this->get('/trade/print/document/'.$receipt['id'])
+            ->assertOk()
+            ->assertSee($invoice->number)
+            ->assertSee($quote->number)
+            ->assertSee('EcoCash Transfer 9981');
+
+        // 2. Standalone advance receipt without any quotation or invoice
+        $advance = $this->postJson('/trade/advance-receipts', $this->request([
+            'warehouse_id' => $this->w->id,
+            'customer_id' => $quote->customer_id,
+            'account_id' => $safeId,
+            'amount' => '250.00',
+            'reference' => 'Deposit for upcoming order',
+            'notes' => 'Paid in cash before quotation',
+        ]))->assertOk()->json('data');
+
+        $this->assertTrue($advance['is_advance_payment']);
+        $this->assertNull($advance['paid_document_number']);
+
+        $this->get('/trade/print/document/'.$advance['id'])
+            ->assertOk()
+            ->assertSee('Advance Payment Received (On Account)')
+            ->assertSee('Deposit for upcoming order');
+
+        // 3. Advance receipt linked to an open quotation
+        app(TenantContext::class)->id = $this->u->tenant_id;
+        $openQuote = $this->quote();
+        $quoteAdvance = $this->postJson('/trade/advance-receipts', $this->request([
+            'warehouse_id' => $this->w->id,
+            'customer_id' => $openQuote->customer_id,
+            'quote_id' => $openQuote->id,
+            'account_id' => $safeId,
+            'amount' => '5.00',
+            'reference' => '50% Quote Deposit',
+        ]))->assertOk()->json('data');
+
+        $this->assertSame($openQuote->number, $quoteAdvance['paid_document_number']);
+        $this->get('/trade/print/document/'.$quoteAdvance['id'])
+            ->assertOk()
+            ->assertSee('Quotation')
+            ->assertSee($openQuote->number)
+            ->assertSee('50% Quote Deposit');
+    }
 }

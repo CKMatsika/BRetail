@@ -648,7 +648,7 @@ export default function Trade({
         invoices:
             "Create invoices from accepted quotations. Select an unpaid invoice to receive payment.",
         customer_receipts:
-            "Payments received against customer invoices. Start a receipt from an unpaid invoice.",
+            "Record advance / standalone customer receipts (with or without a quotation) or settle unpaid invoices.",
         returns:
             "Review credit returns, or select unpaid items from an invoice to create a return.",
         orders: "Create a purchase order, obtain approval, then receive the delivered goods.",
@@ -1493,6 +1493,89 @@ export default function Trade({
                     tab,
                 ) && (
                     <>
+                        {tab === "customer_receipts" && can("sales.receive") && (
+                            <Form
+                                key={"advance-receipt-" + (party || "all")}
+                                title="Raise advance / standalone customer receipt"
+                                fields={[
+                                    {
+                                        key: "customer_id",
+                                        label: "Customer",
+                                        options: customers,
+                                        value:
+                                            party ||
+                                            customers[0]?.value ||
+                                            "",
+                                    },
+                                    {
+                                        key: "warehouse_id",
+                                        label: "Warehouse / Branch",
+                                        options: warehouses,
+                                    },
+                                    {
+                                        key: "quote_id",
+                                        label: "Quotation being paid (optional)",
+                                        optional: true,
+                                        options: [
+                                            {
+                                                value: "",
+                                                label: "None — standalone advance payment",
+                                            },
+                                            ...d.documents
+                                                .filter(
+                                                    (q) =>
+                                                        q.kind === "quote" &&
+                                                        !q.quote_closed,
+                                                )
+                                                .map((q) => ({
+                                                    value: String(q.id),
+                                                    label: `${q.number} · ${q.party_name} (${d.currency} ${formatMoney(q.total)})`,
+                                                })),
+                                        ],
+                                    },
+                                    {
+                                        key: "account_id",
+                                        label: "Settlement cash / bank account",
+                                        options: d.cash_accounts.map((a) => ({
+                                            value: String(a.id),
+                                            label: a.code + " " + a.name,
+                                        })),
+                                    },
+                                    {
+                                        key: "date",
+                                        label: "Payment date",
+                                        type: "date",
+                                        value: d.today,
+                                    },
+                                    {
+                                        key: "amount",
+                                        label: "Amount received",
+                                    },
+                                    {
+                                        key: "reference",
+                                        label: "Payment reference (e.g. Cash, Bank ref, Deposit note)",
+                                    },
+                                    {
+                                        key: "notes",
+                                        label: "Notes (optional)",
+                                        optional: true,
+                                    },
+                                ]}
+                                save={(v, id) =>
+                                    post("advance-receipts", {
+                                        ...v,
+                                        quote_id: v.quote_id ? Number(v.quote_id) : null,
+                                        request_id: id,
+                                    })
+                                }
+                                button="Post advance receipt"
+                            >
+                                <p>
+                                    Use this for advance payments or deposits received before an invoice is issued.
+                                    Link an open quotation if available, or leave as None and enter your payment reference.
+                                </p>
+                            </Form>
+                        )}
                         {tab !== "returns" && (
                             <button
                                 onClick={() =>
@@ -1523,7 +1606,20 @@ export default function Trade({
                                           ? "supplier_payment"
                                           : "credit_return"),
                             ),
-                            () => null,
+                            (doc) =>
+                                tab === "customer_receipts"
+                                    ? {
+                                          quickShare: () => setShareDoc(doc),
+                                          menu: [
+                                              {
+                                                  label: "Email / WhatsApp",
+                                                  icon: <Send size={14} />,
+                                                  dividerBefore: true,
+                                                  onClick: () => setShareDoc(doc),
+                                              },
+                                          ],
+                                      }
+                                    : null,
                         )}
                     </>
                 )}
@@ -2871,7 +2967,12 @@ export default function Trade({
                                 })
                             }
                             button="Post payment"
-                        />
+                        >
+                            <p>
+                                The issued receipt will automatically show{" "}
+                                <strong>{selected.number}</strong> alongside the payment reference you enter above.
+                            </p>
+                        </Form>
                         </>
                     )}
                 {["bills", "invoices"].includes(tab) &&

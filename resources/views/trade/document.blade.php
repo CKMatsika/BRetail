@@ -545,9 +545,21 @@ table.footer-table td:last-child {
                             <td class="meta-value">{{ $dateLabel($due) }}</td>
                         </tr>
                     @endif
+                    @if($isPaymentReceipt && !empty($document['paid_document_number']))
+                        <tr>
+                            <td class="meta-label">{{ $document['paid_document_type'] ?? 'Document' }} paid</td>
+                            <td class="meta-value">{{ $document['paid_document_number'] }}</td>
+                        </tr>
+                    @endif
+                    @if($isPaymentReceipt && !empty($document['paid_quote_number']) && $document['paid_quote_number'] !== ($document['paid_document_number'] ?? null))
+                        <tr>
+                            <td class="meta-label">Quotation ref</td>
+                            <td class="meta-value">{{ $document['paid_quote_number'] }}</td>
+                        </tr>
+                    @endif
                     @if(!empty($document['reference']))
                         <tr>
-                            <td class="meta-label">Reference</td>
+                            <td class="meta-label">{{ $isPaymentReceipt ? 'Payment reference' : 'Reference' }}</td>
                             <td class="meta-value">{{ $document['reference'] }}</td>
                         </tr>
                     @endif
@@ -600,7 +612,14 @@ table.footer-table td:last-child {
         <tbody>
             <tr>
                 <td class="description">
-                    {{ $lowerKind === 'supplier payment' || $lowerKind === 'supplier_payment' ? 'Supplier Account Settlement' : 'Customer Account Payment Received' }}
+                    @if($lowerKind === 'supplier payment' || $lowerKind === 'supplier_payment')
+                        Supplier Account Settlement
+                        @if(!empty($document['paid_document_number'])) — {{ $document['paid_document_type'] }} {{ $document['paid_document_number'] }}@endif
+                    @elseif(!empty($document['paid_document_number']))
+                        {{ !empty($document['is_advance_payment']) ? 'Advance Payment Received' : 'Payment Received' }} — {{ $document['paid_document_type'] }} {{ $document['paid_document_number'] }}
+                    @else
+                        Advance Payment Received (On Account)
+                    @endif
                     <span class="sku">Receipt {{ $document['number'] }} · Recorded on {{ $dateLabel($document['date']) }}</span>
                 </td>
                 <td>{{ $document['reference'] ?? '—' }}</td>

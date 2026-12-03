@@ -115,6 +115,110 @@ final class TradeLedger
         return $a;
     }
 
+    public function advanceAccount(): ChartAccount
+    {
+        if (AccountMapping::where('role', 'customer_advances')->exists()) {
+            return app(AccountingLedger::class)->account('customer_advances');
+        }
+        $code = '2060';
+        while (ChartAccount::where('code', $code)->exists()) {
+            $code .= 'A';
+        }
+        $a = ChartAccount::create([
+            'code' => $code,
+            'name' => 'Customer advance payments',
+            'type' => 'liability',
+            'report_group' => 'Current liabilities',
+            'is_cash' => false,
+            'active' => true,
+        ]);
+        AccountMapping::create(['role' => 'customer_advances', 'account_id' => $a->id]);
+
+        return $a;
+    }
+
+    public function advanceReceipt(User $u, array $input): TradeDocument
+    {
+        return DB::transaction(function () use ($u, $input) {
+            $this->lock($u, 'sales.receive');
+            $d = Validator::make($input, [
+                'request_id' => 'required|uuid',
+                'warehouse_id' => 'required|integer',
+                'customer_id' => 'required|integer',
+                'account_id' => 'required|integer',
+                'date' => 'required|date_format:Y-m-d',
+                'amount' => ['required', 'string', PosMath::MONEY],
+                'reference' => 'required|string|max:100',
+                'quote_id' => 'nullable|integer',
+                'notes' => 'nullable|string|max:1000',
+            ])->validate();
+
+            if ($old = $this->existing($d['request_id'], $d)) {
+                return $old;
+            }
+
+            InventoryAccess::warehouse($u, (int) $d['warehouse_id']);
+            $this->date($d['date']);
+            $customer = PosCustomer::findOrFail((int) $d['customer_id']);
+
+            $parentId = null;
+            if (! empty($d['quote_id'])) {
+                $quote = TradeDocument::where('kind', 'quote')->findOrFail((int) $d['quote_id']);
+                if ($quote->customer_id !== $customer->id || $quote->book !== AccountingAccess::book() || $quote->isDeleted()) {
+                    self::fail('Selected quotation does not match this customer or operating book.');
+                }
+                $parentId = $quote->id;
+            }
+
+            $amount = BigDecimal::of($d['amount']);
+            if (! $amount->isPositive()) {
+                self::fail('Receipt amount must be greater than zero.');
+            }
+
+            $a = ChartAccount::findOrFail((int) $d['account_id']);
+            $l = app(AccountingLedger::class);
+            if (! $a->active || ! $a->is_cash || $a->id === $l->account('cash')->id) {
+                self::fail('Choose an active bank, mobile or safe account.');
+            }
+
+            $advance = $this->advanceAccount();
+            $doc = $this->document(
+                $u,
+                'customer_receipt',
+                [
+                    'request_id' => $d['request_id'],
+                    'date' => $d['date'],
+                    'reference' => trim($d['reference']),
+                    'notes' => ! empty($d['notes']) ? trim($d['notes']) : null,
+                    'warehouse_id' => (int) $d['warehouse_id'],
+                    'customer_id' => $customer->id,
+                    'parent_id' => $parentId,
+                    'party_name' => $customer->name,
+                ],
+                [],
+                (string) $amount,
+                '0',
+                (string) $amount,
+                $d
+            );
+
+            $this->post(
+                $u,
+                $doc,
+                [$l->line($a->id, (string) $amount), $l->line($advance->id, '0', (string) $amount)],
+                'operating'
+            );
+
+            Audit::record('sales.advance_receipt_posted', (string) $doc->id, [
+                'customer_id' => $customer->id,
+                'quote_id' => $parentId,
+                'amount' => (string) $amount,
+            ]);
+
+            return $doc;
+        }, 3);
+    }
+
     public function credit(User $u, array $input): CustomerCredit
     {
         return DB::transaction(function () use ($u, $input) {
