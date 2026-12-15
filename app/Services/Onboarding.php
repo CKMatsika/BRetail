@@ -36,7 +36,7 @@ final class Onboarding
             $user->tenant_id = $tenant->id;
             $user->role_id = Role::where('name', 'Business Owner')->sole()->id;
             $user->save();
-            Company::create(['name' => $data['company_name'], 'industry' => $data['industry'], 'base_currency' => $data['base_currency'], 'accepted_currencies' => array_values(array_unique([$data['base_currency'], ...($data['accepted_currencies'] ?? [])])), 'settings' => [
+            Company::create(['name' => $data['company_name'], 'mfi_portal_slug' => \Illuminate\Support\Str::slug($data['company_name'] ?: 'mfi').'-'.$tenant->id, 'industry' => $data['industry'], 'base_currency' => $data['base_currency'], 'accepted_currencies' => array_values(array_unique([$data['base_currency'], ...($data['accepted_currencies'] ?? [])])), 'settings' => [
                 'registration' => $data['registration'] ?? '', 'tax_id' => $data['tax_id'] ?? '', 'contact_email' => $data['contact_email'] ?? '', 'phone' => $data['phone'] ?? '', 'address' => $data['address'] ?? '',
                 'financial_year_start' => $data['financial_year_start'] ?? '01-01', 'tax_label' => $data['tax_label'] ?? 'Tax', 'tax_rate' => $data['tax_rate'] ?? '0', 'receipt_footer' => $data['receipt_footer'] ?? 'Thank you for shopping with us.', 'invoice_prefix' => $data['invoice_prefix'] ?? 'INV', 'attributes' => config('retail.templates.'.$data['industry'].'.attributes'),
             ]]);

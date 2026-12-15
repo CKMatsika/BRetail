@@ -55,7 +55,43 @@
         </div>
     </div>
 
-    <h2>1. RBZ Prudential Classification &amp; Loan Loss Provisioning</h2>
+    <h2>1. IFRS 9 3-Stage ECL &amp; RBZ Regulatory Reserve Reconciliation</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>IFRS 9 Stage</th>
+                <th class="num">Loans</th>
+                <th class="num">EAD</th>
+                <th class="num">PD %</th>
+                <th class="num">IFRS 9 ECL</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach($portfolio['ifrs9_stages'] ?? [] as $st)
+                <tr>
+                    <td><strong>{{ $st['label'] }}</strong></td>
+                    <td class="num">{{ $st['count'] }}</td>
+                    <td class="num">{{ number_format($st['ead'], 2) }}</td>
+                    <td class="num">{{ $st['pd_percent'] }}%</td>
+                    <td class="num"><strong>{{ number_format($st['ecl'], 2) }}</strong></td>
+                </tr>
+            @endforeach
+            <tr>
+                <td colspan="4"><strong>Total IFRS 9 ECL (P&amp;L Expense — 5910)</strong></td>
+                <td class="num"><strong>{{ number_format($portfolio['summary']['ifrs9_total_ecl'] ?? 0, 2) }}</strong></td>
+            </tr>
+            <tr>
+                <td colspan="4"><strong>RBZ Prudential Provision Required</strong></td>
+                <td class="num"><strong>{{ number_format($portfolio['summary']['required_provision'], 2) }}</strong></td>
+            </tr>
+            <tr>
+                <td colspan="4"><strong>Regulatory Credit Risk Reserve Transfer (Equity — 3250)</strong></td>
+                <td class="num"><strong>{{ number_format($portfolio['summary']['rbz_regulatory_reserve_transfer'] ?? 0, 2) }}</strong></td>
+            </tr>
+        </tbody>
+    </table>
+
+    <h2>2. RBZ Prudential Classification &amp; Loan Loss Provisioning</h2>
     <table>
         <thead>
             <tr>

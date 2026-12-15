@@ -174,8 +174,15 @@ class MicrofinanceService
         })->values();
 
         $activeLoans = $enrichedLoans->whereIn('status', ['active', 'defaulted']);
+        $company = \App\Models\Company::where('tenant_id', $tenantId)->first();
+        $portalSlug = $company?->mfi_portal_slug ?: (\Illuminate\Support\Str::slug($company?->name ?: 'mfi').'-'.$tenantId);
+        if ($company && ! $company->mfi_portal_slug) {
+            $company->update(['mfi_portal_slug' => $portalSlug]);
+        }
 
         return [
+            'portal_slug' => $portalSlug,
+            'borrower_app_url' => url('/mfi-app/'.$portalSlug),
             'summary' => [
                 'active_loan_count' => $activeLoans->count(),
                 'pending_approval_count' => $enrichedLoans->where('status', 'pending_approval')->count(),
@@ -247,6 +254,15 @@ class MicrofinanceService
             ->get()
             ->keyBy('id');
 
+        $collateralFsvByLoan = empty($loanIds)
+            ? collect()
+            : MfiCollateral::where('tenant_id', $tenantId)
+                ->whereIn('loan_id', $loanIds)
+                ->whereIn('custody_status', ['pledged', 'held_in_vault'])
+                ->groupBy('loan_id')
+                ->selectRaw('loan_id, COALESCE(SUM(forced_sale_value), 0) as total_fsv')
+                ->pluck('total_fsv', 'loan_id');
+
         $userNames = User::where('tenant_id', $tenantId)->pluck('name', 'id');
 
         $buckets = [
@@ -255,6 +271,12 @@ class MicrofinanceService
             'substandard' => ['label' => 'Substandard (PAR 31–60)', 'rate' => 20.0, 'count' => 0, 'balance' => 0.0, 'provision' => 0.0],
             'doubtful' => ['label' => 'Doubtful (PAR 61–90)', 'rate' => 50.0, 'count' => 0, 'balance' => 0.0, 'provision' => 0.0],
             'loss' => ['label' => 'Loss / NPL (PAR 90+)', 'rate' => 100.0, 'count' => 0, 'balance' => 0.0, 'provision' => 0.0],
+        ];
+
+        $ifrs9Stages = [
+            'stage_1' => ['stage' => 'Stage 1', 'label' => 'Stage 1 — 12-Month ECL (0–30 Days)', 'pd_percent' => 2.5, 'count' => 0, 'ead' => 0.0, 'ecl' => 0.0],
+            'stage_2' => ['stage' => 'Stage 2', 'label' => 'Stage 2 — Lifetime ECL / SICR (31–90 Days)', 'pd_percent' => 25.0, 'count' => 0, 'ead' => 0.0, 'ecl' => 0.0],
+            'stage_3' => ['stage' => 'Stage 3', 'label' => 'Stage 3 — Credit-Impaired / NPL (>90 Days)', 'pd_percent' => 100.0, 'count' => 0, 'ead' => 0.0, 'ecl' => 0.0],
         ];
 
         $loanRiskRows = [];
@@ -273,6 +295,21 @@ class MicrofinanceService
             $buckets[$class]['count']++;
             $buckets[$class]['balance'] = round($buckets[$class]['balance'] + $bal, 2);
             $buckets[$class]['provision'] = round($buckets[$class]['provision'] + $prov, 2);
+
+            // IFRS 9 3-Stage ECL calculation (PD * Collateral-Adjusted LGD * EAD)
+            $stageKey = $days > 90 ? 'stage_3' : ($days > 30 ? 'stage_2' : 'stage_1');
+            $pd = $ifrs9Stages[$stageKey]['pd_percent'] / 100.0;
+            $fsv = (float) ($collateralFsvByLoan[$loan->id] ?? 0);
+            if ($fsv > 0 && $bal > 0) {
+                $recoveryRate = min(0.85, ($fsv * 0.80) / $bal);
+                $lgd = max(0.15, 1.0 - $recoveryRate);
+            } else {
+                $lgd = 0.65;
+            }
+            $ecl = round($bal * $pd * $lgd, 2);
+            $ifrs9Stages[$stageKey]['count']++;
+            $ifrs9Stages[$stageKey]['ead'] = round($ifrs9Stages[$stageKey]['ead'] + $bal, 2);
+            $ifrs9Stages[$stageKey]['ecl'] = round($ifrs9Stages[$stageKey]['ecl'] + $ecl, 2);
 
             if ($days > 30) {
                 $par30Balance += $bal;
@@ -299,11 +336,16 @@ class MicrofinanceService
                 'rbz_class_label' => $buckets[$class]['label'],
                 'provision_rate' => $rate,
                 'required_provision' => $prov,
+                'ifrs9_stage' => $ifrs9Stages[$stageKey]['stage'],
+                'lgd_percent' => round($lgd * 100, 1),
+                'ifrs9_ecl' => $ecl,
             ];
         }
 
         $riskCol = collect($loanRiskRows);
         $totalRequiredProvision = round((float) collect($buckets)->sum('provision'), 2);
+        $ifrs9TotalEcl = round((float) collect($ifrs9Stages)->sum('ecl'), 2);
+        $regulatoryReserveTransfer = max(0.0, round($totalRequiredProvision - $ifrs9TotalEcl, 2));
         $par30Ratio = $totalBook > 0 ? round(($par30Balance / $totalBook) * 100, 2) : 0.0;
         $par90Ratio = $totalBook > 0 ? round(($par90Balance / $totalBook) * 100, 2) : 0.0;
 
@@ -359,9 +401,12 @@ class MicrofinanceService
                 'par_90_balance' => round($par90Balance, 2),
                 'par_90_ratio' => $par90Ratio,
                 'required_provision' => $totalRequiredProvision,
-                'net_loan_portfolio' => round(max(0, $totalBook - $totalRequiredProvision), 2),
+                'ifrs9_total_ecl' => $ifrs9TotalEcl,
+                'rbz_regulatory_reserve_transfer' => $regulatoryReserveTransfer,
+                'net_loan_portfolio' => round(max(0, $totalBook - max($totalRequiredProvision, $ifrs9TotalEcl)), 2),
             ],
             'rbz_buckets' => array_values($buckets),
+            'ifrs9_stages' => array_values($ifrs9Stages),
             'branch_scorecard' => $branchScorecard,
             'officer_scorecard' => $officerScorecard,
             'sector_breakdown' => $sectorBreakdown,
@@ -833,44 +878,64 @@ class MicrofinanceService
     {
         abort_unless($user->canDo('mfi.manage'), 403);
         $portfolio = $this->portfolioDashboard($user);
-        $required = (float) $portfolio['summary']['required_provision'];
+        $rbzRequired = (float) $portfolio['summary']['required_provision'];
+        $ifrs9Ecl = (float) $portfolio['summary']['ifrs9_total_ecl'];
+        $regReserve = (float) $portfolio['summary']['rbz_regulatory_reserve_transfer'];
 
-        if ($required <= 0) {
-            return ['posted' => false, 'amount' => 0, 'message' => 'No provision required for current loan book.'];
+        if ($rbzRequired <= 0 && $ifrs9Ecl <= 0) {
+            return ['posted' => false, 'amount' => 0, 'message' => 'No IFRS 9 ECL or RBZ provision required for current loan book.'];
         }
 
         $journalId = null;
         if ($this->isLiveAccountingEnabled($user->tenant_id)) {
-            $provExp = $this->ensureAccount($user->tenant_id, '5910', 'Provision for Credit Losses (RBZ)', 'expense', false);
-            $allowance = $this->ensureAccount($user->tenant_id, '1219', 'Allowance for Loan Losses (RBZ)', 'asset', false);
+            $provExp = $this->ensureAccount($user->tenant_id, '5910', 'Provision for Credit Losses (IFRS 9 ECL)', 'expense', false);
+            $allowance = $this->ensureAccount($user->tenant_id, '1219', 'Allowance for Loan Losses (IFRS 9)', 'asset', false);
             $branchId = (int) (Branch::where('tenant_id', $user->tenant_id)->value('id') ?: 0);
 
-            $batch = app(AccountingLedger::class)->system($user, [
-                'book' => 'live',
-                'branch_id' => $branchId,
-                'date' => now()->format('Y-m-d'),
-                'source_type' => 'mfi_rbz_provision',
-                'source_id' => 'prov-'.now()->format('YmdHis'),
-                'reference' => 'RBZ-PROV-'.now()->format('Ym'),
-                'description' => 'RBZ Prudential Loan Loss Provisioning',
-                'cashflow' => 'none',
-                'lines' => [
-                    ['account_id' => $provExp->id, 'debit' => number_format($required, 2, '.', ''), 'credit' => '0.00'],
-                    ['account_id' => $allowance->id, 'debit' => '0.00', 'credit' => number_format($required, 2, '.', '')],
-                ],
-            ]);
-            $journalId = $batch->id;
+            $lines = [];
+            if ($ifrs9Ecl > 0) {
+                $lines[] = ['account_id' => $provExp->id, 'debit' => number_format($ifrs9Ecl, 2, '.', ''), 'credit' => '0.00'];
+                $lines[] = ['account_id' => $allowance->id, 'debit' => '0.00', 'credit' => number_format($ifrs9Ecl, 2, '.', '')];
+            }
+            if ($regReserve > 0) {
+                $retained = $this->ensureAccount($user->tenant_id, '3200', 'Retained Earnings', 'equity', false);
+                $rbzRes = $this->ensureAccount($user->tenant_id, '3250', 'Regulatory Credit Risk Reserve (RBZ)', 'equity', false);
+                $lines[] = ['account_id' => $retained->id, 'debit' => number_format($regReserve, 2, '.', ''), 'credit' => '0.00'];
+                $lines[] = ['account_id' => $rbzRes->id, 'debit' => '0.00', 'credit' => number_format($regReserve, 2, '.', '')];
+            }
+
+            if (! empty($lines)) {
+                $batch = app(AccountingLedger::class)->system($user, [
+                    'book' => 'live',
+                    'branch_id' => $branchId,
+                    'date' => now()->format('Y-m-d'),
+                    'source_type' => 'mfi_ifrs9_rbz_provision',
+                    'source_id' => 'prov-'.now()->format('YmdHis'),
+                    'reference' => 'IFRS9-RBZ-'.now()->format('Ym'),
+                    'description' => 'IFRS 9 ECL & RBZ Regulatory Credit Risk Reserve Reconciliation',
+                    'cashflow' => 'none',
+                    'lines' => $lines,
+                ]);
+                $journalId = $batch->id;
+            }
         }
 
-        Audit::record('mfi.rbz_provision.posted', (string) ($journalId ?? 'memo'), ['amount' => $required]);
+        Audit::record('mfi.rbz_provision.posted', (string) ($journalId ?? 'memo'), [
+            'ifrs9_ecl' => $ifrs9Ecl,
+            'rbz_required' => $rbzRequired,
+            'rbz_regulatory_reserve' => $regReserve,
+        ]);
 
         return [
             'posted' => true,
-            'amount' => $required,
+            'amount' => $ifrs9Ecl,
+            'ifrs9_ecl' => $ifrs9Ecl,
+            'rbz_required' => $rbzRequired,
+            'rbz_regulatory_reserve' => $regReserve,
             'journal_batch_id' => $journalId,
             'message' => $journalId
-                ? "RBZ Loan Loss Provision of {$required} posted to Live GL (Journal #{$journalId})."
-                : "RBZ Loan Loss Provision calculated ({$required}). Enable Live Accounting to auto-post GL journals.",
+                ? "IFRS 9 ECL ({$ifrs9Ecl}) expensed & RBZ Regulatory Reserve transfer ({$regReserve}) posted to Live GL (Journal #{$journalId})."
+                : "IFRS 9 ECL ({$ifrs9Ecl}) and RBZ Reserve ({$regReserve}) computed. Enable Live Accounting to auto-post GL journals.",
         ];
     }
 

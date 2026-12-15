@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 
 export type MfiLendingData = {
+    portal_slug?: string;
+    borrower_app_url?: string;
     summary: {
         active_loan_count: number;
         pending_approval_count: number;
@@ -368,6 +370,48 @@ export default function MicrofinanceLendingHub({
 
             {error && <div className="notice error">{error}</div>}
             {notice && <div className="notice success">{notice}</div>}
+
+            {data.borrower_app_url && (
+                <section
+                    className="panel"
+                    style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        flexWrap: "wrap",
+                        gap: "0.75rem",
+                        borderLeft: "4px solid #0d5c46",
+                    }}
+                >
+                    <div>
+                        <strong>Client Mobile Loan App (Installable PWA)</strong>
+                        <div className="muted" style={{ fontSize: "0.85rem" }}>
+                            Share this branded link with borrowers &amp; prospective clients to apply, check balances, and repay on their phones:{" "}
+                            <code>{data.borrower_app_url}</code>
+                        </div>
+                    </div>
+                    <div style={{ display: "flex", gap: 8 }}>
+                        <button
+                            className="secondary"
+                            onClick={() => {
+                                navigator.clipboard?.writeText(data.borrower_app_url || "");
+                                setNotice("Client Mobile App link copied to clipboard!");
+                            }}
+                        >
+                            Copy App Link
+                        </button>
+                        <a
+                            className="primary"
+                            href={data.borrower_app_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            style={{ textDecoration: "none", padding: "0.5rem 0.9rem", borderRadius: 6 }}
+                        >
+                            Open Client App
+                        </a>
+                    </div>
+                </section>
+            )}
 
             <div className="stats-grid">
                 <section className="stat-card">

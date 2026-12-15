@@ -175,10 +175,117 @@ class MicrofinanceModuleTest extends TestCase
         $this->assertEquals(1, $batchRes['batch']['unmatched_count']);
         $this->assertEquals(180.0, $batchRes['batch']['total_collected']);
 
-        // 10. Printable RBZ Quarterly Return renders cleanly
+        // 10. Printable RBZ Quarterly Return renders cleanly (including IFRS 9 section)
         $this->actingAs($owner)->get('/mfi/portfolio/rbz-return')
             ->assertOk()
             ->assertSee('RBZ Prudential Loan Book')
+            ->assertSee('IFRS 9 3-Stage ECL')
             ->assertSee('Bulawayo Branch');
+
+        // Verify IFRS 9 ECL & RBZ Reserve reconciliation metrics
+        $this->assertArrayHasKey('ifrs9_total_ecl', $port['summary']);
+        $this->assertArrayHasKey('rbz_regulatory_reserve_transfer', $port['summary']);
+        $this->assertGreaterThan(0, $port['summary']['ifrs9_total_ecl']);
+        $this->assertCount(3, $port['ifrs9_stages']);
+    }
+
+    public function test_white_label_borrower_mobile_app_pwa_and_self_service_repayment(): void
+    {
+        $owner = $this->createMfiOwner();
+        app(AccountingSetup::class)->initialize($owner, [
+            'name' => 'FY2026',
+            'starts_on' => '2026-01-01',
+            'ends_on' => '2026-12-31',
+        ]);
+        DB::table('accounting_settings')
+            ->where('tenant_id', $owner->tenant_id)
+            ->update(['live_enabled' => true]);
+
+        $lending = $this->actingAs($owner)->getJson('/mfi/lending/data')->assertOk()->json();
+        $slug = $lending['portal_slug'];
+        $this->assertNotEmpty($slug);
+
+        // Create a loan product
+        $prodId = $this->actingAs($owner)->postJson('/mfi/products', [
+            'code' => 'MOB-USD',
+            'name' => 'Instant Mobile Salary Loan',
+            'category' => 'private_payroll',
+            'currency' => 'USD',
+            'interest_method' => 'flat',
+            'interest_rate_monthly' => 8,
+            'establishment_fee_percent' => 4,
+            'insurance_fee_percent' => 1,
+            'min_amount' => 50,
+            'max_amount' => 5000,
+            'min_tenure_months' => 1,
+            'max_tenure_months' => 12,
+        ])->assertCreated()->json('product.id');
+
+        // 1. Public Branded PWA & Manifest load without ERP login
+        $this->get("/mfi-app/{$slug}")
+            ->assertOk()
+            ->assertSee('Betterlink Microfinance Pvt Ltd')
+            ->assertSee('Instant Mobile Salary Loan');
+
+        $this->get("/mfi-app/{$slug}/manifest.json")
+            ->assertOk()
+            ->assertJsonFragment(['display' => 'standalone']);
+
+        // 2. Prospective client applies from mobile app
+        $applyRes = $this->postJson("/mfi-app/{$slug}/apply", [
+            'full_name' => 'Rumbidzai Chikwanda',
+            'national_id' => '63-998877C63',
+            'phone' => '+263774556677',
+            'pin' => '4829',
+            'employer_name' => 'Delta Beverages',
+            'monthly_net_income' => 900,
+            'product_id' => $prodId,
+            'principal_amount' => 400,
+            'tenure_months' => 4,
+            'purpose' => 'Home Solar Setup',
+        ])->assertCreated()->json();
+
+        $token = $applyRes['token'];
+        $loanId = $applyRes['loan']['id'];
+        $this->assertNotEmpty($token);
+
+        // 3. Client can sign in with Phone + PIN
+        $loginRes = $this->postJson("/mfi-app/{$slug}/login", [
+            'identifier' => '+263774556677',
+            'pin' => '4829',
+        ])->assertOk()->json();
+        $token = $loginRes['token'];
+
+        // 4. MFI approves & disburses the mobile application
+        $this->actingAs($owner)->postJson("/mfi/loans/{$loanId}/approve", ['decision' => 'approved'])->assertOk();
+        $this->actingAs($owner)->postJson("/mfi/loans/{$loanId}/disburse", [
+            'disbursement_channel' => 'ecocash',
+            'disbursement_reference' => 'ECO-MOB-01',
+        ])->assertOk();
+
+        // 5. Client checks live balance & schedule on phone
+        $meBefore = $this->withHeader('X-Borrower-Token', $token)
+            ->getJson("/mfi-app/{$slug}/me")
+            ->assertOk()
+            ->json();
+        $balanceBefore = $meBefore['loans'][0]['outstanding_balance'];
+        $this->assertGreaterThan(400, $balanceBefore);
+
+        // 6. Client repays via EcoCash in the mobile app
+        $this->withHeader('X-Borrower-Token', $token)
+            ->postJson("/mfi-app/{$slug}/repay", [
+                'loan_id' => $loanId,
+                'amount' => 150.00,
+                'channel' => 'ecocash',
+                'reference' => 'MP261215.1630.X99',
+            ])
+            ->assertCreated();
+
+        $meAfter = $this->withHeader('X-Borrower-Token', $token)
+            ->getJson("/mfi-app/{$slug}/me")
+            ->assertOk()
+            ->json();
+        $this->assertEquals(round($balanceBefore - 150.00, 2), $meAfter['loans'][0]['outstanding_balance']);
+        $this->assertCount(1, $meAfter['repayments']);
     }
 }

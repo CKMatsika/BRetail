@@ -17,6 +17,8 @@ export type MfiPortfolioData = {
         par_90_balance: number;
         par_90_ratio: number;
         required_provision: number;
+        ifrs9_total_ecl?: number;
+        rbz_regulatory_reserve_transfer?: number;
         net_loan_portfolio: number;
     };
     rbz_buckets: Array<{
@@ -25,6 +27,14 @@ export type MfiPortfolioData = {
         count: number;
         balance: number;
         provision: number;
+    }>;
+    ifrs9_stages?: Array<{
+        stage: string;
+        label: string;
+        pd_percent: number;
+        count: number;
+        ead: number;
+        ecl: number;
     }>;
     branch_scorecard: Array<{
         branch_name: string;
@@ -161,7 +171,7 @@ export default function MicrofinancePortfolioHub({
                     </button>
                     {data.permissions.can_manage && (
                         <button className="primary" disabled={busy} onClick={postProvision}>
-                            <CheckCircle2 size={15} /> Post RBZ Provision to GL
+                            <CheckCircle2 size={15} /> Post IFRS 9 ECL &amp; RBZ Reserve to GL
                         </button>
                     )}
                     <a
@@ -201,6 +211,45 @@ export default function MicrofinancePortfolioHub({
                     <small>Per RBZ Prudential Guidelines</small>
                 </section>
             </div>
+
+            {data.ifrs9_stages && (
+                <section className="panel">
+                    <h2>IFRS 9 3-Stage Expected Credit Loss (ECL) &amp; RBZ Reserve Reconciliation</h2>
+                    <p className="muted">
+                        Collateral-adjusted ECL (PD &times; LGD &times; EAD) expensed via P&amp;L (5910); any excess of RBZ Prudential Provision over IFRS 9 ECL is transferred from Retained Earnings (3200) to Regulatory Credit Risk Reserve (3250).
+                    </p>
+                    <div className="table-wrap" style={{ marginTop: "0.75rem" }}>
+                        <table>
+                            <thead>
+                                <tr><th>IFRS 9 Stage</th><th>Default PD</th><th>Loans</th><th>Exposure at Default (EAD)</th><th>IFRS 9 ECL</th></tr>
+                            </thead>
+                            <tbody>
+                                {data.ifrs9_stages.map((st) => (
+                                    <tr key={st.stage}>
+                                        <td><strong>{st.label}</strong></td>
+                                        <td>{st.pd_percent}%</td>
+                                        <td>{st.count}</td>
+                                        <td>${st.ead.toLocaleString()}</td>
+                                        <td><strong>${st.ecl.toLocaleString()}</strong></td>
+                                    </tr>
+                                ))}
+                                <tr style={{ background: "var(--surface-alt, #f8fafc)" }}>
+                                    <td colSpan={4}><strong>Total IFRS 9 ECL (P&amp;L Expense — Account 5910)</strong></td>
+                                    <td><strong>${(data.summary.ifrs9_total_ecl ?? 0).toLocaleString()}</strong></td>
+                                </tr>
+                                <tr>
+                                    <td colSpan={4}><strong>RBZ Prudential Provision Required</strong></td>
+                                    <td><strong>${data.summary.required_provision.toLocaleString()}</strong></td>
+                                </tr>
+                                <tr style={{ background: "#ecfdf5" }}>
+                                    <td colSpan={4}><strong>Non-Distributable Regulatory Credit Risk Reserve Transfer (Equity 3250)</strong></td>
+                                    <td><strong>${(data.summary.rbz_regulatory_reserve_transfer ?? 0).toLocaleString()}</strong></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            )}
 
             <section className="panel">
                 <h2>RBZ Prudential Classification &amp; Provisioning Matrix</h2>

@@ -34,6 +34,16 @@ Route::post('/portal/sign/{token}', [\App\Http\Controllers\SignatureController::
 Route::get('/portal/fleet/track/{token}', [\App\Http\Controllers\FixedAssetController::class, 'publicTrackerPage'])->name('portal.fleet.track');
 Route::post('/portal/fleet/track/{token}', [\App\Http\Controllers\FixedAssetController::class, 'publicTrackerPing'])->name('portal.fleet.ping');
 
+// White-label Multi-Tenant Microfinance Client Mobile App (Installable PWA + API)
+Route::controller(\App\Http\Controllers\MfiBorrowerPortalController::class)->prefix('mfi-app/{slug}')->group(function () {
+    Route::get('/', 'show');
+    Route::get('/manifest.json', 'manifest');
+    Route::post('/apply', 'apply')->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class, \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class]);
+    Route::post('/login', 'login')->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class, \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class]);
+    Route::get('/me', 'me');
+    Route::post('/repay', 'repay')->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class, \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class]);
+});
+
 Route::middleware(['auth', 'platform'])->prefix('platform')->group(function () {
     Route::get('/organizations', [\App\Http\Controllers\PlatformOrganizationController::class, 'index']);
     Route::patch('/organizations/{tenantId}/subscription', [\App\Http\Controllers\PlatformOrganizationController::class, 'updateSubscription']);
