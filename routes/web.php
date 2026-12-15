@@ -71,7 +71,7 @@ Route::middleware(['auth', 'tenant', 'module:manufacturing', 'module:inventory']
 Route::middleware(['auth', 'tenant'])->controller(WorkspaceController::class)->group(function () {
     Route::post('/company/logo', [CompanyLogoController::class, 'store'])->middleware('module:administration');
     Route::get('/company/logo', [CompanyLogoController::class, 'show']);
-    foreach (['dashboard' => 'dashboard', 'branches' => 'branches', 'team' => 'access', 'company' => 'administration', 'modules' => 'administration', 'audit' => 'administration', 'tenders' => 'tenders', 'compliance' => 'compliance', 'documents' => 'documents', 'projects' => 'projects', 'crm' => 'crm', 'signatures' => 'signatures', 'recurring' => 'recurring', 'servicedesk' => 'servicedesk', 'assets' => 'assets', 'campaigns' => 'campaigns', 'fiscalisation' => 'fiscalisation', 'statutories' => 'statutories', 'construction_qs' => 'construction_qs', 'construction_site' => 'construction_site', 'construction_pm' => 'construction_pm'] as $section => $module) {
+    foreach (['dashboard' => 'dashboard', 'branches' => 'branches', 'team' => 'access', 'company' => 'administration', 'modules' => 'administration', 'audit' => 'administration', 'tenders' => 'tenders', 'compliance' => 'compliance', 'documents' => 'documents', 'projects' => 'projects', 'crm' => 'crm', 'signatures' => 'signatures', 'recurring' => 'recurring', 'servicedesk' => 'servicedesk', 'assets' => 'assets', 'campaigns' => 'campaigns', 'fiscalisation' => 'fiscalisation', 'statutories' => 'statutories', 'construction_qs' => 'construction_qs', 'construction_site' => 'construction_site', 'construction_pm' => 'construction_pm', 'legal_practice' => 'legal_practice', 'legal_ai' => 'legal_ai'] as $section => $module) {
         Route::get('/'.$section, 'page')->defaults('section', $section)->middleware('module:'.$module);
     }
     Route::post('/branches', 'storeBranch')->middleware('module:branches');
@@ -129,6 +129,23 @@ Route::middleware(['auth', 'tenant'])->controller(\App\Http\Controllers\Construc
     Route::post('/construction/handovers', 'storeHandover')->middleware('module:construction_pm');
     Route::get('/construction/handovers/{id}/certificate', 'handoverCertificateView')->whereNumber('id')->middleware('module:construction_pm');
     Route::post('/construction/ai-advisory', 'aiAdvisory')->middleware('module:construction_pm');
+});
+
+Route::middleware(['auth', 'tenant'])->controller(\App\Http\Controllers\LegalController::class)->group(function () {
+    Route::get('/legal/practice/data', 'practiceData')->middleware('module:legal_practice');
+    Route::get('/legal/conflict-check', 'conflictCheck')->middleware('module:legal_practice');
+    Route::post('/legal/matters', 'storeMatter')->middleware('module:legal_practice');
+    Route::post('/legal/court-dates', 'storeCourtDate')->middleware('module:legal_practice');
+    Route::patch('/legal/court-dates/{id}/status', 'updateCourtDateStatus')->whereNumber('id')->middleware('module:legal_practice');
+    Route::post('/legal/time-entries', 'storeTimeEntry')->middleware('module:legal_practice');
+    Route::post('/legal/trust-transactions', 'storeTrustTransaction')->middleware('module:legal_practice');
+    Route::get('/legal/matters/{id}/statement', 'matterStatementView')->whereNumber('id')->middleware('module:legal_practice');
+
+    Route::get('/legal/ai/data', 'aiData')->middleware('module:legal_ai');
+    Route::post('/legal/ai/vault', 'uploadVaultDocument')->middleware('module:legal_ai');
+    Route::post('/legal/ai/vault/{id}/review', 'reviewVaultDocument')->whereNumber('id')->middleware('module:legal_ai');
+    Route::post('/legal/ai/drafts', 'generateDraft')->middleware('module:legal_ai');
+    Route::patch('/legal/ai/drafts/{id}/status', 'updateDraftStatus')->whereNumber('id')->middleware('module:legal_ai');
 });
 
 Route::middleware(['auth', 'tenant', 'module:documents'])->controller(\App\Http\Controllers\DocumentManagementController::class)->group(function () {

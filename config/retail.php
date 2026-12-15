@@ -13,6 +13,16 @@ return [
     ],
     'company_wide_roles' => ['System Administrator', 'Business Owner', 'General Manager', 'Accountant', 'Auditor', 'HR Officer'],
     'templates' => [
+        'law_firm' => [
+            'label' => 'Law Firm & Legal Practice',
+            'tagline' => 'Matters, Conflict Checks, Court Diary, Time Billing, LSZ Trust Accounts & Harvey-style Legal AI Vault.',
+            'statutory_sector' => 'ict_services',
+            'attributes' => ['Practice Area', 'Jurisdiction', 'Tariff'],
+            'recommended_modules' => [
+                'legal_practice', 'legal_ai', 'accounting', 'documents', 'signatures',
+                'crm', 'hr', 'payroll', 'statutories', 'compliance', 'reports', 'currencies',
+            ],
+        ],
         'construction' => [
             'label' => 'Construction & Civil Engineering',
             'tagline' => 'Surveys, BOQs, Measured Work & IPCs, Site Stores, Gantt Charts, Delays, QA/QC, SHEQ/HIRA & Handovers.',

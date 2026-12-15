@@ -26,6 +26,8 @@ import StatutoriesHub, { StatutoriesData } from "../components/StatutoriesHub";
 import ConstructionQsHub, { ConstructionQsData } from "../components/ConstructionQsHub";
 import ConstructionSiteHub, { ConstructionSiteData } from "../components/ConstructionSiteHub";
 import ConstructionPmHub, { ConstructionPmData } from "../components/ConstructionPmHub";
+import LegalPracticeHub, { LegalPracticeData } from "../components/LegalPracticeHub";
+import LegalAiHub, { LegalAiData } from "../components/LegalAiHub";
 import { useDialog } from "../useDialog";
 import { Link, router, useForm, usePage } from "@inertiajs/react";
 import {
@@ -68,6 +70,8 @@ import {
     Scale,
     Compass,
     HardHat,
+    Briefcase,
+    Sparkles,
 } from "lucide-react";
 type Branch = {
     id: number;
@@ -119,6 +123,8 @@ type Props = InventoryProps &
         construction_qs_data?: ConstructionQsData;
         construction_site_data?: ConstructionSiteData;
         construction_pm_data?: ConstructionPmData;
+        legal_practice_data?: LegalPracticeData;
+        legal_ai_data?: LegalAiData;
         user: { id: number; name: string };
         role: string;
         permissions: string[];
@@ -198,6 +204,8 @@ const nav = [
     { key: "construction_qs", label: "QS, BOQs & IPCs", icon: Compass, permission: "construction.view" },
     { key: "construction_site", label: "Site Stores & BOQ", icon: Boxes, permission: "construction.view" },
     { key: "construction_pm", label: "Gantt, QA/QC & SHEQ", icon: HardHat, permission: "construction.view" },
+    { key: "legal_practice", label: "Legal Practice & Trust", icon: Briefcase, permission: "legal.view" },
+    { key: "legal_ai", label: "Legal AI Vault", icon: Sparkles, permission: "legal.view" },
     { key: "manufacturing", label: "Manufacturing", icon: Factory, permission: "manufacturing.view" },
     {
         key: "sales",
@@ -298,6 +306,8 @@ const navigationOrder = [
     "construction_qs",
     "construction_site",
     "construction_pm",
+    "legal_practice",
+    "legal_ai",
     "inventory",
     "manufacturing",
     "loyalty",
@@ -1566,6 +1576,18 @@ export default function Workspace(p: Props) {
                         <ConstructionPmHub
                             initialData={p.construction_pm_data}
                             canManage={can("construction.manage")}
+                        />
+                    )}
+                    {p.section === "legal_practice" && (
+                        <LegalPracticeHub
+                            initialData={p.legal_practice_data}
+                            canManage={can("legal.manage")}
+                        />
+                    )}
+                    {p.section === "legal_ai" && (
+                        <LegalAiHub
+                            initialData={p.legal_ai_data}
+                            canManage={can("legal.manage")}
                         />
                     )}
                     {p.section === "audit" && (

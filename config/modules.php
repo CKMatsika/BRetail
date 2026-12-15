@@ -33,4 +33,6 @@ return [
     'construction_qs' => ['name' => 'Construction QS, Surveys, BOQs & IPCs', 'phase' => 16, 'available' => true, 'depends' => ['projects']],
     'construction_site' => ['name' => 'Site Stores, Materials & BOQ Reconciliation', 'phase' => 16, 'available' => true, 'depends' => ['projects', 'inventory']],
     'construction_pm' => ['name' => 'Construction PM (Gantt, Delays, Risks, QA/QC, SHEQ & Handover)', 'phase' => 16, 'available' => true, 'depends' => ['projects']],
+    'legal_practice' => ['name' => 'Legal Practice (Matters, Court Diary, Billing & LSZ Trust)', 'phase' => 17, 'available' => true, 'depends' => ['administration']],
+    'legal_ai' => ['name' => 'Betterlink Legal AI (Vault, Contract Review & Drafting)', 'phase' => 17, 'available' => true, 'depends' => ['legal_practice']],
 ];

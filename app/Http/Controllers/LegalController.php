@@ -1,0 +1,163 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Company;
+use App\Models\LegalMatter;
+use App\Models\LegalTimeEntry;
+use App\Models\LegalTrustTransaction;
+use App\Services\Suite\LegalService;
+use Illuminate\Http\Request;
+
+class LegalController
+{
+    public function practiceData(Request $r, LegalService $svc)
+    {
+        return response()->json($svc->practiceDashboard($r->user(), $r->integer('matter_id') ?: null));
+    }
+
+    public function conflictCheck(Request $r, LegalService $svc)
+    {
+        $data = $r->validate(['q' => 'required|string|max:160']);
+
+        return response()->json($svc->conflictCheck($r->user(), $data['q']));
+    }
+
+    public function storeMatter(Request $r, LegalService $svc)
+    {
+        $data = $r->validate([
+            'matter_number' => 'nullable|string|max:40',
+            'title' => 'required|string|max:200',
+            'practice_area' => 'required|string|max:40',
+            'client_name' => 'required|string|max:160',
+            'opposing_party' => 'nullable|string|max:160',
+            'opposing_counsel' => 'nullable|string|max:160',
+            'court_forum' => 'nullable|string|max:120',
+            'case_reference' => 'nullable|string|max:80',
+            'lead_attorney' => 'nullable|string|max:120',
+            'billing_type' => 'nullable|in:hourly,tariff_fixed,retainer,contingency',
+            'hourly_rate' => 'nullable|numeric|min:0',
+            'opened_on' => 'nullable|date',
+            'notes' => 'nullable|string|max:2000',
+        ]);
+
+        return response()->json(['matter' => $svc->storeMatter($r->user(), $data), 'message' => 'Legal matter opened.'], 201);
+    }
+
+    public function storeCourtDate(Request $r, LegalService $svc)
+    {
+        $data = $r->validate([
+            'matter_id' => 'required|integer',
+            'event_type' => 'required|in:court_hearing,filing_deadline,prescription_date,deeds_lodgement,client_consultation,arbitration',
+            'title' => 'required|string|max:180',
+            'court_or_forum' => 'nullable|string|max:120',
+            'event_date' => 'required|date',
+            'event_time' => 'nullable|string|max:20',
+            'assigned_to' => 'nullable|string|max:120',
+            'notes' => 'nullable|string|max:2000',
+        ]);
+
+        return response()->json(['court_date' => $svc->storeCourtDate($r->user(), $data), 'message' => 'Court / filing date added to diary.'], 201);
+    }
+
+    public function updateCourtDateStatus(Request $r, int $id, LegalService $svc)
+    {
+        $data = $r->validate(['status' => 'required|in:scheduled,completed,adjourned,missed']);
+
+        return response()->json(['court_date' => $svc->updateCourtDateStatus($r->user(), $id, $data['status']), 'message' => 'Diary status updated.']);
+    }
+
+    public function storeTimeEntry(Request $r, LegalService $svc)
+    {
+        $data = $r->validate([
+            'matter_id' => 'required|integer',
+            'entry_type' => 'required|in:time,disbursement,fixed_tariff',
+            'entry_date' => 'required|date',
+            'attorney_name' => 'nullable|string|max:120',
+            'description' => 'required|string|max:255',
+            'hours' => 'nullable|numeric|min:0',
+            'rate' => 'nullable|numeric|min:0',
+            'amount' => 'nullable|numeric|min:0',
+            'billable' => 'nullable|boolean',
+            'reference' => 'nullable|string|max:80',
+        ]);
+
+        return response()->json(['entry' => $svc->storeTimeEntry($r->user(), $data), 'message' => 'Time / disbursement entry recorded.'], 201);
+    }
+
+    public function storeTrustTransaction(Request $r, LegalService $svc)
+    {
+        $data = $r->validate([
+            'matter_id' => 'required|integer',
+            'transaction_type' => 'required|in:deposit,disbursement,fee_transfer,refund',
+            'transaction_date' => 'required|date',
+            'reference' => 'nullable|string|max:80',
+            'payee_or_payer' => 'required|string|max:160',
+            'description' => 'required|string|max:255',
+            'amount' => 'required|numeric|gt:0',
+        ]);
+
+        return response()->json(['transaction' => $svc->recordTrustTransaction($r->user(), $data), 'message' => 'LSZ client trust transaction recorded.'], 201);
+    }
+
+    public function matterStatementView(Request $r, int $id)
+    {
+        abort_unless($r->user()->canDo('legal.view'), 403);
+        $matter = LegalMatter::where('tenant_id', $r->user()->tenant_id)->findOrFail($id);
+        $company = Company::where('tenant_id', $r->user()->tenant_id)->first();
+        $entries = LegalTimeEntry::where('tenant_id', $r->user()->tenant_id)->where('matter_id', $matter->id)->orderBy('entry_date')->get();
+        $trusts = LegalTrustTransaction::where('tenant_id', $r->user()->tenant_id)->where('matter_id', $matter->id)->orderBy('id')->get();
+        $trustBalance = $trusts->last()?->running_balance ?? 0;
+
+        return view('legal.matter-statement', compact('matter', 'company', 'entries', 'trusts', 'trustBalance'));
+    }
+
+    // ---- LEGAL AI (HARVEY-STYLE) ----
+    public function aiData(Request $r, LegalService $svc)
+    {
+        return response()->json($svc->aiDashboard($r->user(), $r->integer('matter_id') ?: null));
+    }
+
+    public function uploadVaultDocument(Request $r, LegalService $svc)
+    {
+        $data = $r->validate([
+            'matter_id' => 'required|integer',
+            'title' => 'nullable|string|max:200',
+            'document_type' => 'nullable|in:contract,pleading,deed,affidavit,correspondence,legislation,opinion',
+            'pasted_text' => 'nullable|string|max:60000',
+            'file' => 'nullable|file|max:12288',
+        ]);
+
+        $doc = $svc->uploadVaultDocument($r->user(), $data, $r->file('file'));
+
+        return response()->json(['document' => $doc, 'message' => 'Document added to Matter Vault.'], 201);
+    }
+
+    public function reviewVaultDocument(Request $r, int $id, LegalService $svc)
+    {
+        $doc = $svc->reviewVaultDocument($r->user(), $id);
+
+        return response()->json(['document' => $doc, 'message' => 'AI Contract & Risk Review completed.']);
+    }
+
+    public function generateDraft(Request $r, LegalService $svc)
+    {
+        $data = $r->validate([
+            'matter_id' => 'nullable|integer',
+            'workflow_type' => 'required|string|max:40',
+            'title' => 'nullable|string|max:200',
+            'prompt' => 'required|string|max:8000',
+        ]);
+
+        $draft = $svc->generateAiDraft($r->user(), $data);
+
+        return response()->json(['draft' => $draft, 'message' => 'Legal AI draft generated (Partner review required).'], 201);
+    }
+
+    public function updateDraftStatus(Request $r, int $id, LegalService $svc)
+    {
+        $data = $r->validate(['status' => 'required|in:draft,partner_reviewed,approved']);
+
+        return response()->json(['draft' => $svc->updateDraftStatus($r->user(), $id, $data['status']), 'message' => 'Draft review status updated.']);
+    }
+}
