@@ -71,7 +71,7 @@ Route::middleware(['auth', 'tenant', 'module:manufacturing', 'module:inventory']
 Route::middleware(['auth', 'tenant'])->controller(WorkspaceController::class)->group(function () {
     Route::post('/company/logo', [CompanyLogoController::class, 'store'])->middleware('module:administration');
     Route::get('/company/logo', [CompanyLogoController::class, 'show']);
-    foreach (['dashboard' => 'dashboard', 'branches' => 'branches', 'team' => 'access', 'company' => 'administration', 'modules' => 'administration', 'audit' => 'administration', 'tenders' => 'tenders', 'compliance' => 'compliance', 'documents' => 'documents', 'projects' => 'projects', 'crm' => 'crm', 'signatures' => 'signatures', 'recurring' => 'recurring', 'servicedesk' => 'servicedesk', 'assets' => 'assets', 'campaigns' => 'campaigns', 'fiscalisation' => 'fiscalisation'] as $section => $module) {
+    foreach (['dashboard' => 'dashboard', 'branches' => 'branches', 'team' => 'access', 'company' => 'administration', 'modules' => 'administration', 'audit' => 'administration', 'tenders' => 'tenders', 'compliance' => 'compliance', 'documents' => 'documents', 'projects' => 'projects', 'crm' => 'crm', 'signatures' => 'signatures', 'recurring' => 'recurring', 'servicedesk' => 'servicedesk', 'assets' => 'assets', 'campaigns' => 'campaigns', 'fiscalisation' => 'fiscalisation', 'statutories' => 'statutories'] as $section => $module) {
         Route::get('/'.$section, 'page')->defaults('section', $section)->middleware('module:'.$module);
     }
     Route::post('/branches', 'storeBranch')->middleware('module:branches');
@@ -89,6 +89,21 @@ Route::middleware(['auth', 'tenant', 'module:compliance'])->controller(\App\Http
     Route::get('/compliance/download/{id}', 'download');
     Route::get('/compliance/preview/{id}', 'preview');
     Route::get('/compliance/history/{id}', 'history');
+});
+
+Route::middleware(['auth', 'tenant', 'module:statutories'])->controller(\App\Http\Controllers\StatutoriesController::class)->group(function () {
+    Route::get('/statutories/data', 'data');
+    Route::put('/statutories/profile', 'updateProfile');
+    Route::post('/statutories/vat-working-files', 'createVatWorkingFile');
+    Route::patch('/statutories/vat-working-files/{id}', 'updateVatWorkingFile')->whereNumber('id');
+    Route::post('/statutories/vat-working-files/{id}/ai-opinion', 'vatAiOpinion')->whereNumber('id');
+    Route::get('/statutories/vat-working-files/{id}/return', 'vatReturnView')->whereNumber('id');
+    Route::post('/statutories/payroll/generate', 'generatePayroll');
+    Route::post('/statutories/qpds/calculate', 'calculateQpds');
+    Route::patch('/statutories/filings/{id}', 'updateFiling')->whereNumber('id');
+    Route::post('/statutories/sia/sync-assets', 'syncSiaAssets');
+    Route::post('/statutories/sia', 'storeSia');
+    Route::patch('/statutories/sia/{id}', 'updateSia')->whereNumber('id');
 });
 
 Route::middleware(['auth', 'tenant', 'module:documents'])->controller(\App\Http\Controllers\DocumentManagementController::class)->group(function () {

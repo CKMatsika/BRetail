@@ -29,4 +29,5 @@ return [
     'assets' => ['name' => 'Fixed assets & fleet', 'phase' => 13, 'available' => true, 'depends' => ['accounting']],
     'campaigns' => ['name' => 'WhatsApp & email campaigns', 'phase' => 13, 'available' => true, 'depends' => ['sales']],
     'fiscalisation' => ['name' => 'Virtual fiscal device (ZIMRA VFD)', 'phase' => 14, 'available' => true, 'depends' => ['administration']],
+    'statutories' => ['name' => 'Tax & Statutories (ZIMRA)', 'phase' => 15, 'available' => true, 'depends' => ['administration']],
 ];

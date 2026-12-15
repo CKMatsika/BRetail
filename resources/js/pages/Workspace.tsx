@@ -22,6 +22,7 @@ import ServiceDeskHub, { ServiceDeskData } from "../components/ServiceDeskHub";
 import FixedAssetsHub, { FixedAssetsData } from "../components/FixedAssetsHub";
 import CampaignsHub, { CampaignsData } from "../components/CampaignsHub";
 import FiscalisationHub from "../components/FiscalisationHub";
+import StatutoriesHub, { StatutoriesData } from "../components/StatutoriesHub";
 import { useDialog } from "../useDialog";
 import { Link, router, useForm, usePage } from "@inertiajs/react";
 import {
@@ -61,6 +62,7 @@ import {
     Car,
     Megaphone,
     QrCode,
+    Scale,
 } from "lucide-react";
 type Branch = {
     id: number;
@@ -108,6 +110,7 @@ type Props = InventoryProps &
         servicedesk_data?: ServiceDeskData;
         assets_data?: FixedAssetsData;
         campaigns_data?: CampaignsData;
+        statutories_data?: StatutoriesData;
         user: { id: number; name: string };
         role: string;
         permissions: string[];
@@ -183,6 +186,7 @@ const nav = [
     { key: "assets", label: "Assets & fleet", icon: Car, permission: "assets.view" },
     { key: "campaigns", label: "Campaigns", icon: Megaphone, permission: "campaigns.view" },
     { key: "fiscalisation", label: "Fiscalisation (VFD)", icon: QrCode, permission: "fiscalisation.view" },
+    { key: "statutories", label: "Tax & Statutories", icon: Scale, permission: "statutories.view" },
     { key: "manufacturing", label: "Manufacturing", icon: Factory, permission: "manufacturing.view" },
     {
         key: "sales",
@@ -279,6 +283,7 @@ const navigationOrder = [
     "assets",
     "campaigns",
     "fiscalisation",
+    "statutories",
     "inventory",
     "manufacturing",
     "loyalty",
@@ -1483,6 +1488,12 @@ export default function Workspace(p: Props) {
                     {p.section === "fiscalisation" && (
                         <FiscalisationHub
                             canManage={can("fiscalisation.manage")}
+                        />
+                    )}
+                    {p.section === "statutories" && (
+                        <StatutoriesHub
+                            initialData={p.statutories_data}
+                            canManage={can("statutories.manage")}
                         />
                     )}
                     {p.section === "audit" && (

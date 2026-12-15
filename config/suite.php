@@ -11,6 +11,7 @@ return [
             'assets.view', 'assets.manage',
             'campaigns.view', 'campaigns.manage',
             'fiscalisation.view', 'fiscalisation.manage',
+            'statutories.view', 'statutories.manage',
         ],
         'Branch Manager' => [
             'projects.view', 'projects.manage',
@@ -21,6 +22,7 @@ return [
             'assets.view', 'assets.manage',
             'campaigns.view', 'campaigns.manage',
             'fiscalisation.view', 'fiscalisation.manage',
+            'statutories.view', 'statutories.manage',
         ],
         'Accountant' => [
             'projects.view', 'projects.manage',
@@ -30,6 +32,7 @@ return [
             'assets.view', 'assets.manage',
             'servicedesk.view',
             'fiscalisation.view', 'fiscalisation.manage',
+            'statutories.view', 'statutories.manage',
         ],
         'Sales Assistant' => [
             'crm.view', 'crm.manage',
@@ -46,7 +49,7 @@ return [
         ],
         'Auditor' => [
             'projects.view', 'crm.view', 'signatures.view', 'recurring.view',
-            'servicedesk.view', 'assets.view', 'campaigns.view', 'fiscalisation.view',
+            'servicedesk.view', 'assets.view', 'campaigns.view', 'fiscalisation.view', 'statutories.view',
         ],
     ],
 ];
