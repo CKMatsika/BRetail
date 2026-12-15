@@ -1,7 +1,60 @@
 import React, { useState } from "react";
 import { Link, useForm } from "@inertiajs/react";
-import { ArrowRight, Check } from "lucide-react";
+import {
+    ArrowRight,
+    Scale,
+    HardHat,
+    Briefcase,
+    Target,
+    Boxes,
+    Sparkles,
+    ShieldCheck,
+} from "lucide-react";
 import { BrandMark } from "../components/BrandMark";
+
+const ENTERPRISE_PILLARS = [
+    {
+        icon: Scale,
+        title: "Finance & ZIMRA Statutories",
+        detail: "Multi-currency GL, VAT7, PAYE, NSSA, QPDs, SIA & VFD fiscalisation.",
+    },
+    {
+        icon: HardHat,
+        title: "Construction & Manufacturing",
+        detail: "BOQs, IPCs, Site Stores, Gantt, QA/QC, SHEQ/HIRA & factory BOMs.",
+    },
+    {
+        icon: Briefcase,
+        title: "Legal Practice & CoSec",
+        detail: "LSZ Trust Accounting, 3-way recon, COBE Act registers & Legal AI Vault.",
+    },
+    {
+        icon: Target,
+        title: "Strategy & Board OKRs",
+        detail: "Balanced Scorecard reconciled live to ERP actuals with Board target lock.",
+    },
+    {
+        icon: Boxes,
+        title: "Commercial, POS & Fleet",
+        detail: "Multi-branch POS, inventory, tenders, procurement, CRM & asset tracking.",
+    },
+    {
+        icon: Sparkles,
+        title: "People, Docs & AI",
+        detail: "HR, payroll, compliance centre, e-signatures & AI executive briefs.",
+    },
+];
+
+const SECTORS = [
+    "Construction",
+    "Law Firms",
+    "Manufacturing",
+    "Mining",
+    "Agriculture",
+    "Retail & Wholesale",
+    "Transport & Fleet",
+    "Corporate Groups",
+];
 type TemplateInfo = {
     label: string;
     tagline?: string;
@@ -72,42 +125,75 @@ export default function Auth({ mode, templates = {}, availableModules = [] }: Pr
     return (
         <div className="auth-layout">
             <aside className="auth-story">
-                <div className="brand">
-                    <BrandMark size={28} /> Betterlink One.
+                <div className="auth-story-top">
+                    <div className="brand">
+                        <BrandMark size={30} /> Betterlink One
+                        <span className="brand-dot">.</span>
+                    </div>
+                    <span className="auth-badge">Enterprise ERP · Zimbabwe</span>
                 </div>
-                <div>
-                    <span className="eyebrow">YOUR BUSINESS, CONNECTED</span>
+
+                <div className="auth-story-body">
+                    <span className="eyebrow">UNIFIED ENTERPRISE OPERATING SYSTEM</span>
                     <h1>
-                        A little simpler.
-                        <br />A lot more
+                        One platform.
                         <br />
-                        <em>in control.</em>
+                        Every department
+                        <br />
+                        <em>in total control.</em>
                     </h1>
                     <p>
-                        One home for your people, your branches, and your next
-                        chapter.
+                        From multi-currency accounting, ZIMRA statutories, and
+                        Board strategy to construction, manufacturing, legal
+                        practice, and multi-branch operations.
                     </p>
-                    <div className="story-check">
-                        <Check size={18} />
-                        Built for the way small businesses grow
+
+                    <div className="auth-pillars">
+                        {ENTERPRISE_PILLARS.map((item) => {
+                            const Icon = item.icon;
+                            return (
+                                <div className="auth-pillar" key={item.title}>
+                                    <div className="auth-pillar-icon">
+                                        <Icon size={16} />
+                                    </div>
+                                    <div>
+                                        <strong>{item.title}</strong>
+                                        <span>{item.detail}</span>
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+
+                    <div className="auth-sectors">
+                        {SECTORS.map((sector) => (
+                            <span className="auth-sector-pill" key={sector}>
+                                {sector}
+                            </span>
+                        ))}
                     </div>
                 </div>
-                <small>SMART RETAIL · STRONG FOUNDATIONS</small>
+
+                <small>
+                    BETTERLINK INDUSTRIES PVT LTD · MULTI-SECTOR ENTERPRISE ERP
+                </small>
             </aside>
             <main className="auth-main">
                 <div className="auth-card">
                     <span className="eyebrow">
-                        {register ? "LET’S GET YOU STARTED" : "WELCOME BACK"}
+                        {register
+                            ? "NEW ORGANISATION SETUP"
+                            : "ENTERPRISE WORKSPACE"}
                     </span>
                     <h2>
                         {register
-                            ? "Make room for growth."
-                            : "Your business awaits."}
+                            ? "Launch your enterprise workspace."
+                            : "Sign in to Betterlink One."}
                     </h2>
                     <p className="muted">
                         {register
-                            ? "Set up your workspace in three simple steps."
-                            : "Sign in to your Betterlink One workspace."}
+                            ? "Choose your industry sector for smart module recommendations in three quick steps."
+                            : "Access your finance, operations, compliance, and strategy workspace."}
                     </p>
                     {register && (
                         <div className="steps">
@@ -319,11 +405,20 @@ export default function Auth({ mode, templates = {}, availableModules = [] }: Pr
                             ? "Already have a workspace?"
                             : "New to Betterlink One?"}{" "}
                         <Link href={register ? "/login" : "/register"}>
-                            {register ? "Sign in" : "Set up your business"}
+                            {register ? "Sign in" : "Set up your organisation"}
                         </Link>
                     </p>
+                    <div className="auth-trust-strip">
+                        <ShieldCheck size={14} />
+                        <span>
+                            Multi-tenant isolation · Role-based governance ·
+                            Audit trail
+                        </span>
+                    </div>
                 </div>
-                <footer className="copyright-footer auth-copyright">© 2026 Betterlink Industries Pvt Ltd</footer>
+                <footer className="copyright-footer auth-copyright">
+                    © 2026 Betterlink Industries Pvt Ltd
+                </footer>
             </main>
         </div>
     );
