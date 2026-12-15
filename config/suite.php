@@ -16,6 +16,7 @@ return [
             'legal.view', 'legal.manage',
             'governance.view', 'governance.manage',
             'strategy.view', 'strategy.checkin', 'strategy.manage',
+            'mfi.view', 'mfi.originate', 'mfi.approve', 'mfi.manage',
         ],
         'Branch Manager' => [
             'projects.view', 'projects.manage',
@@ -31,6 +32,7 @@ return [
             'legal.view', 'legal.manage',
             'governance.view', 'governance.manage',
             'strategy.view', 'strategy.checkin',
+            'mfi.view', 'mfi.originate', 'mfi.approve',
         ],
         'Accountant' => [
             'projects.view', 'projects.manage',
@@ -45,6 +47,7 @@ return [
             'legal.view', 'legal.manage',
             'governance.view', 'governance.manage',
             'strategy.view', 'strategy.checkin',
+            'mfi.view', 'mfi.originate', 'mfi.approve', 'mfi.manage',
         ],
         'Sales Assistant' => [
             'crm.view', 'crm.manage',
@@ -53,6 +56,7 @@ return [
             'recurring.view',
             'servicedesk.view', 'servicedesk.manage',
             'campaigns.view', 'campaigns.manage',
+            'mfi.view', 'mfi.originate',
         ],
         'Purchasing Officer' => [
             'projects.view', 'projects.manage',
@@ -63,7 +67,7 @@ return [
         ],
         'Auditor' => [
             'projects.view', 'crm.view', 'signatures.view', 'recurring.view',
-            'servicedesk.view', 'assets.view', 'campaigns.view', 'fiscalisation.view', 'statutories.view', 'construction.view', 'legal.view', 'governance.view', 'strategy.view',
+            'servicedesk.view', 'assets.view', 'campaigns.view', 'fiscalisation.view', 'statutories.view', 'construction.view', 'legal.view', 'governance.view', 'strategy.view', 'mfi.view',
         ],
     ],
 ];

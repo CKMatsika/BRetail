@@ -13,6 +13,17 @@ return [
     ],
     'company_wide_roles' => ['System Administrator', 'Business Owner', 'General Manager', 'Accountant', 'Auditor', 'HR Officer'],
     'templates' => [
+        'microfinance' => [
+            'label' => 'Microfinance & Credit Institution (RBZ)',
+            'tagline' => 'Multi-branch loan origination, KYC, SSB/payroll deductions, collateral, PAR aging, RBZ provisioning & GL.',
+            'statutory_sector' => 'ict_services',
+            'attributes' => ['Loan Product', 'Branch', 'Currency'],
+            'recommended_modules' => [
+                'microfinance_lending', 'microfinance_portfolio', 'accounting', 'currencies',
+                'documents', 'signatures', 'compliance', 'hr', 'payroll', 'statutories',
+                'strategy', 'reports',
+            ],
+        ],
         'law_firm' => [
             'label' => 'Law Firm & Legal Practice',
             'tagline' => 'Matters, Conflict Checks, Court Diary, Time Billing, LSZ Trust Accounting & Betterlink Legal AI Vault.',

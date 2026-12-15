@@ -30,6 +30,8 @@ import LegalPracticeHub, { LegalPracticeData } from "../components/LegalPractice
 import LegalAiHub, { LegalAiData } from "../components/LegalAiHub";
 import CorporateGovernanceHub, { GovernanceData } from "../components/CorporateGovernanceHub";
 import StrategyHub, { StrategyData } from "../components/StrategyHub";
+import MicrofinanceLendingHub, { MfiLendingData } from "../components/MicrofinanceLendingHub";
+import MicrofinancePortfolioHub, { MfiPortfolioData } from "../components/MicrofinancePortfolioHub";
 import { useDialog } from "../useDialog";
 import { Link, router, useForm, usePage } from "@inertiajs/react";
 import {
@@ -130,6 +132,8 @@ type Props = InventoryProps &
         legal_ai_data?: LegalAiData;
         governance_data?: GovernanceData;
         strategy_data?: StrategyData;
+        mfi_lending_data?: MfiLendingData;
+        mfi_portfolio_data?: MfiPortfolioData;
         user: { id: number; name: string };
         role: string;
         permissions: string[];
@@ -213,6 +217,8 @@ const nav = [
     { key: "legal_ai", label: "Legal AI Vault", icon: Sparkles, permission: "legal.view" },
     { key: "corporate_governance", label: "CoSec & Governance", icon: Gavel, permission: "governance.view" },
     { key: "strategy", label: "Strategy & OKRs", icon: Target, permission: "strategy.view" },
+    { key: "microfinance_lending", label: "MFI Loans & Collections", icon: Landmark, permission: "mfi.view" },
+    { key: "microfinance_portfolio", label: "MFI PAR & RBZ Risk", icon: ShieldCheck, permission: "mfi.view" },
     { key: "manufacturing", label: "Manufacturing", icon: Factory, permission: "manufacturing.view" },
     {
         key: "sales",
@@ -317,6 +323,8 @@ const navigationOrder = [
     "legal_ai",
     "corporate_governance",
     "strategy",
+    "microfinance_lending",
+    "microfinance_portfolio",
     "inventory",
     "manufacturing",
     "loyalty",
@@ -1607,6 +1615,12 @@ export default function Workspace(p: Props) {
                     )}
                     {p.section === "strategy" && (
                         <StrategyHub initialData={p.strategy_data} />
+                    )}
+                    {p.section === "microfinance_lending" && (
+                        <MicrofinanceLendingHub initialData={p.mfi_lending_data} />
+                    )}
+                    {p.section === "microfinance_portfolio" && (
+                        <MicrofinancePortfolioHub initialData={p.mfi_portfolio_data} />
                     )}
                     {p.section === "audit" && (
                         <section className="panel">

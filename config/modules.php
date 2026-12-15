@@ -37,4 +37,6 @@ return [
     'legal_ai' => ['name' => 'Betterlink Legal AI (Vault, Contract Review & Drafting)', 'phase' => 17, 'available' => true, 'depends' => ['legal_practice']],
     'corporate_governance' => ['name' => 'Company Secretary & In-House Legal (COBE & CLM)', 'phase' => 17, 'available' => true, 'depends' => ['administration']],
     'strategy' => ['name' => 'Strategy & Balanced Scorecard (OKRs)', 'phase' => 18, 'available' => true, 'depends' => ['administration']],
+    'microfinance_lending' => ['name' => 'Microfinance Lending (KYC, Loans, Schedules, SSB & Collections)', 'phase' => 19, 'available' => true, 'depends' => ['branches', 'accounting']],
+    'microfinance_portfolio' => ['name' => 'Microfinance Risk & RBZ (PAR Aging, Provisioning & Returns)', 'phase' => 19, 'available' => true, 'depends' => ['microfinance_lending']],
 ];

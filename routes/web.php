@@ -71,7 +71,7 @@ Route::middleware(['auth', 'tenant', 'module:manufacturing', 'module:inventory']
 Route::middleware(['auth', 'tenant'])->controller(WorkspaceController::class)->group(function () {
     Route::post('/company/logo', [CompanyLogoController::class, 'store'])->middleware('module:administration');
     Route::get('/company/logo', [CompanyLogoController::class, 'show']);
-    foreach (['dashboard' => 'dashboard', 'branches' => 'branches', 'team' => 'access', 'company' => 'administration', 'modules' => 'administration', 'audit' => 'administration', 'tenders' => 'tenders', 'compliance' => 'compliance', 'documents' => 'documents', 'projects' => 'projects', 'crm' => 'crm', 'signatures' => 'signatures', 'recurring' => 'recurring', 'servicedesk' => 'servicedesk', 'assets' => 'assets', 'campaigns' => 'campaigns', 'fiscalisation' => 'fiscalisation', 'statutories' => 'statutories', 'construction_qs' => 'construction_qs', 'construction_site' => 'construction_site', 'construction_pm' => 'construction_pm', 'legal_practice' => 'legal_practice', 'legal_ai' => 'legal_ai', 'corporate_governance' => 'corporate_governance', 'strategy' => 'strategy'] as $section => $module) {
+    foreach (['dashboard' => 'dashboard', 'branches' => 'branches', 'team' => 'access', 'company' => 'administration', 'modules' => 'administration', 'audit' => 'administration', 'tenders' => 'tenders', 'compliance' => 'compliance', 'documents' => 'documents', 'projects' => 'projects', 'crm' => 'crm', 'signatures' => 'signatures', 'recurring' => 'recurring', 'servicedesk' => 'servicedesk', 'assets' => 'assets', 'campaigns' => 'campaigns', 'fiscalisation' => 'fiscalisation', 'statutories' => 'statutories', 'construction_qs' => 'construction_qs', 'construction_site' => 'construction_site', 'construction_pm' => 'construction_pm', 'legal_practice' => 'legal_practice', 'legal_ai' => 'legal_ai', 'corporate_governance' => 'corporate_governance', 'strategy' => 'strategy', 'microfinance_lending' => 'microfinance_lending', 'microfinance_portfolio' => 'microfinance_portfolio'] as $section => $module) {
         Route::get('/'.$section, 'page')->defaults('section', $section)->middleware('module:'.$module);
     }
     Route::post('/branches', 'storeBranch')->middleware('module:branches');
@@ -195,6 +195,24 @@ Route::middleware(['auth', 'tenant', 'module:strategy'])->controller(\App\Http\C
     Route::patch('/strategy/kpis/{id}', 'saveKpi')->whereNumber('id');
     Route::delete('/strategy/kpis/{id}', 'deleteKpi')->whereNumber('id');
     Route::post('/strategy/checkins', 'recordCheckin');
+});
+
+Route::middleware(['auth', 'tenant'])->controller(\App\Http\Controllers\MicrofinanceController::class)->group(function () {
+    Route::get('/mfi/lending/data', 'lendingData')->middleware('module:microfinance_lending');
+    Route::post('/mfi/products', 'saveProduct')->middleware('module:microfinance_lending');
+    Route::patch('/mfi/products/{id}', 'saveProduct')->whereNumber('id')->middleware('module:microfinance_lending');
+    Route::post('/mfi/borrowers', 'saveBorrower')->middleware('module:microfinance_lending');
+    Route::patch('/mfi/borrowers/{id}', 'saveBorrower')->whereNumber('id')->middleware('module:microfinance_lending');
+    Route::post('/mfi/loans', 'createLoan')->middleware('module:microfinance_lending');
+    Route::post('/mfi/loans/{id}/approve', 'approveLoan')->whereNumber('id')->middleware('module:microfinance_lending');
+    Route::post('/mfi/loans/{id}/disburse', 'disburseLoan')->whereNumber('id')->middleware('module:microfinance_lending');
+    Route::post('/mfi/repayments', 'recordRepayment')->middleware('module:microfinance_lending');
+    Route::post('/mfi/ssb-batch', 'processSsbBatch')->middleware('module:microfinance_lending');
+    Route::post('/mfi/collaterals', 'saveCollateral')->middleware('module:microfinance_lending');
+
+    Route::get('/mfi/portfolio/data', 'portfolioData')->middleware('module:microfinance_portfolio');
+    Route::post('/mfi/portfolio/post-provision', 'postRbzProvision')->middleware('module:microfinance_portfolio');
+    Route::get('/mfi/portfolio/rbz-return', 'rbzReturnView')->middleware('module:microfinance_portfolio');
 });
 
 Route::middleware(['auth', 'tenant', 'module:documents'])->controller(\App\Http\Controllers\DocumentManagementController::class)->group(function () {
