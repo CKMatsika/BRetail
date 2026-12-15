@@ -28,6 +28,7 @@ import ConstructionSiteHub, { ConstructionSiteData } from "../components/Constru
 import ConstructionPmHub, { ConstructionPmData } from "../components/ConstructionPmHub";
 import LegalPracticeHub, { LegalPracticeData } from "../components/LegalPracticeHub";
 import LegalAiHub, { LegalAiData } from "../components/LegalAiHub";
+import CorporateGovernanceHub, { GovernanceData } from "../components/CorporateGovernanceHub";
 import { useDialog } from "../useDialog";
 import { Link, router, useForm, usePage } from "@inertiajs/react";
 import {
@@ -72,6 +73,7 @@ import {
     HardHat,
     Briefcase,
     Sparkles,
+    Gavel,
 } from "lucide-react";
 type Branch = {
     id: number;
@@ -125,6 +127,7 @@ type Props = InventoryProps &
         construction_pm_data?: ConstructionPmData;
         legal_practice_data?: LegalPracticeData;
         legal_ai_data?: LegalAiData;
+        governance_data?: GovernanceData;
         user: { id: number; name: string };
         role: string;
         permissions: string[];
@@ -206,6 +209,7 @@ const nav = [
     { key: "construction_pm", label: "Gantt, QA/QC & SHEQ", icon: HardHat, permission: "construction.view" },
     { key: "legal_practice", label: "Legal Practice & Trust", icon: Briefcase, permission: "legal.view" },
     { key: "legal_ai", label: "Legal AI Vault", icon: Sparkles, permission: "legal.view" },
+    { key: "corporate_governance", label: "CoSec & Governance", icon: Gavel, permission: "governance.view" },
     { key: "manufacturing", label: "Manufacturing", icon: Factory, permission: "manufacturing.view" },
     {
         key: "sales",
@@ -308,6 +312,7 @@ const navigationOrder = [
     "construction_pm",
     "legal_practice",
     "legal_ai",
+    "corporate_governance",
     "inventory",
     "manufacturing",
     "loyalty",
@@ -1588,6 +1593,12 @@ export default function Workspace(p: Props) {
                         <LegalAiHub
                             initialData={p.legal_ai_data}
                             canManage={can("legal.manage")}
+                        />
+                    )}
+                    {p.section === "corporate_governance" && (
+                        <CorporateGovernanceHub
+                            initialData={p.governance_data}
+                            canManage={can("governance.manage")}
                         />
                     )}
                     {p.section === "audit" && (

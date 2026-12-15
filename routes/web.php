@@ -71,7 +71,7 @@ Route::middleware(['auth', 'tenant', 'module:manufacturing', 'module:inventory']
 Route::middleware(['auth', 'tenant'])->controller(WorkspaceController::class)->group(function () {
     Route::post('/company/logo', [CompanyLogoController::class, 'store'])->middleware('module:administration');
     Route::get('/company/logo', [CompanyLogoController::class, 'show']);
-    foreach (['dashboard' => 'dashboard', 'branches' => 'branches', 'team' => 'access', 'company' => 'administration', 'modules' => 'administration', 'audit' => 'administration', 'tenders' => 'tenders', 'compliance' => 'compliance', 'documents' => 'documents', 'projects' => 'projects', 'crm' => 'crm', 'signatures' => 'signatures', 'recurring' => 'recurring', 'servicedesk' => 'servicedesk', 'assets' => 'assets', 'campaigns' => 'campaigns', 'fiscalisation' => 'fiscalisation', 'statutories' => 'statutories', 'construction_qs' => 'construction_qs', 'construction_site' => 'construction_site', 'construction_pm' => 'construction_pm', 'legal_practice' => 'legal_practice', 'legal_ai' => 'legal_ai'] as $section => $module) {
+    foreach (['dashboard' => 'dashboard', 'branches' => 'branches', 'team' => 'access', 'company' => 'administration', 'modules' => 'administration', 'audit' => 'administration', 'tenders' => 'tenders', 'compliance' => 'compliance', 'documents' => 'documents', 'projects' => 'projects', 'crm' => 'crm', 'signatures' => 'signatures', 'recurring' => 'recurring', 'servicedesk' => 'servicedesk', 'assets' => 'assets', 'campaigns' => 'campaigns', 'fiscalisation' => 'fiscalisation', 'statutories' => 'statutories', 'construction_qs' => 'construction_qs', 'construction_site' => 'construction_site', 'construction_pm' => 'construction_pm', 'legal_practice' => 'legal_practice', 'legal_ai' => 'legal_ai', 'corporate_governance' => 'corporate_governance'] as $section => $module) {
         Route::get('/'.$section, 'page')->defaults('section', $section)->middleware('module:'.$module);
     }
     Route::post('/branches', 'storeBranch')->middleware('module:branches');
@@ -162,6 +162,22 @@ Route::middleware(['auth', 'tenant'])->controller(\App\Http\Controllers\LegalCon
     Route::patch('/legal/ai/drafts/{id}', 'updateDraft')->whereNumber('id')->middleware('module:legal_ai');
     Route::patch('/legal/ai/drafts/{id}/status', 'updateDraft')->whereNumber('id')->middleware('module:legal_ai');
     Route::delete('/legal/ai/drafts/{id}', 'destroyDraft')->whereNumber('id')->middleware('module:legal_ai');
+});
+
+Route::middleware(['auth', 'tenant', 'module:corporate_governance'])->controller(\App\Http\Controllers\CorporateGovernanceController::class)->group(function () {
+    Route::get('/governance/data', 'data');
+    Route::post('/governance/registers', 'saveRegister');
+    Route::patch('/governance/registers/{id}', 'saveRegister')->whereNumber('id');
+    Route::delete('/governance/registers/{id}', 'deleteRegister')->whereNumber('id');
+    Route::post('/governance/meetings', 'saveMeeting');
+    Route::patch('/governance/meetings/{id}', 'saveMeeting')->whereNumber('id');
+    Route::delete('/governance/meetings/{id}', 'deleteMeeting')->whereNumber('id');
+    Route::post('/governance/contracts', 'saveContract');
+    Route::patch('/governance/contracts/{id}', 'saveContract')->whereNumber('id');
+    Route::delete('/governance/contracts/{id}', 'deleteContract')->whereNumber('id');
+    Route::post('/governance/briefs', 'saveBrief');
+    Route::patch('/governance/briefs/{id}', 'saveBrief')->whereNumber('id');
+    Route::delete('/governance/briefs/{id}', 'deleteBrief')->whereNumber('id');
 });
 
 Route::middleware(['auth', 'tenant', 'module:documents'])->controller(\App\Http\Controllers\DocumentManagementController::class)->group(function () {
