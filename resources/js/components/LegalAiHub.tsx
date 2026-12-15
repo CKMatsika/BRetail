@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { AlertTriangle, BookOpen, FileText, RefreshCw, Sparkles, Upload } from "lucide-react";
+import { AlertTriangle, BookOpen, FileText, RefreshCw, Save, Sparkles, Trash2, Upload } from "lucide-react";
 
 type AiReview = {
     risk_level?: string;
@@ -46,6 +46,7 @@ export default function LegalAiHub({ initialData, canManage }: { initialData?: L
     const [error, setError] = useState<string | null>(null);
     const [selectedDocId, setSelectedDocId] = useState<number | null>(initialData?.vault_documents?.[0]?.id ?? null);
     const [selectedDraftId, setSelectedDraftId] = useState<number | null>(initialData?.ai_drafts?.[0]?.id ?? null);
+    const [draftEditContent, setDraftEditContent] = useState<string | null>(null);
 
     const [uploadForm, setUploadForm] = useState<{ title: string; document_type: string; pasted_text: string; file: File | null }>({
         title: "",
@@ -78,16 +79,17 @@ export default function LegalAiHub({ initialData, canManage }: { initialData?: L
     const mid = data.active_matter_id;
     const activeDoc = data.vault_documents.find((d) => d.id === selectedDocId) ?? data.vault_documents[0] ?? null;
     const activeDraft = data.ai_drafts.find((d) => d.id === selectedDraftId) ?? data.ai_drafts[0] ?? null;
+    const currentDraftText = draftEditContent !== null ? draftEditContent : (activeDraft?.content ?? "");
 
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             <div className="panel" style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
                 <div>
                     <div style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: "#145e4b" }}>
-                        BETTERLINK LEGAL AI · HARVEY-STYLE VAULT &amp; ASSISTANT ({data.ai_configured ? "MISTRAL AI ACTIVE" : "FALLBACK MODE"})
+                        BETTERLINK LEGAL AI · MATTER VAULT &amp; DRAFTING ASSISTANT ({data.ai_configured ? "MISTRAL AI ACTIVE" : "TEMPLATE MODE"})
                     </div>
                     <h2 style={{ margin: "4px 0 2px" }}>Matter Vault, Contract Redlining &amp; Legal Drafting Studio</h2>
-                    <p className="muted" style={{ margin: 0 }}>Upload contracts, deeds &amp; pleadings (with Mistral OCR), run automated Zimbabwe-law risk &amp; redline reviews, and draft legal instruments grounded in your Matter Vault.</p>
+                    <p className="muted" style={{ margin: 0 }}>Upload contracts, deeds &amp; pleadings (with OCR), run automated Zimbabwe-law risk &amp; redline reviews, and draft &amp; edit legal instruments grounded in your Matter Vault.</p>
                 </div>
                 <div style={{ display: "flex", gap: 8 }}>
                     {data.matters.length > 0 && (
@@ -157,7 +159,7 @@ export default function LegalAiHub({ initialData, canManage }: { initialData?: L
                                         <option value="opinion">Legal Opinion</option>
                                     </select>
                                 </label>
-                                <label className="field">Upload PDF / Image (Mistral OCR)<input type="file" accept=".pdf,.png,.jpg,.jpeg,.txt" onChange={(e) => setUploadForm({ ...uploadForm, file: e.target.files?.[0] ?? null })} /></label>
+                                <label className="field">Upload PDF / Image (OCR)<input type="file" accept=".pdf,.png,.jpg,.jpeg,.txt" onChange={(e) => setUploadForm({ ...uploadForm, file: e.target.files?.[0] ?? null })} /></label>
                                 <label className="field">Or Paste Clause / Contract Text<textarea rows={3} value={uploadForm.pasted_text} onChange={(e) => setUploadForm({ ...uploadForm, pasted_text: e.target.value })} placeholder="Optional: paste text directly for instant AI review..." /></label>
                                 <button className="primary" type="submit" disabled={busy} style={{ width: "100%" }}>Upload to Vault</button>
                             </form>
@@ -172,7 +174,7 @@ export default function LegalAiHub({ initialData, canManage }: { initialData?: L
                                         <small style={{ display: "block", opacity: 0.85 }}>{d.document_type.toUpperCase()} {d.ai_review?.risk_level ? `· RISK: ${d.ai_review.risk_level.toUpperCase()}` : "· Pending AI Review"}</small>
                                     </button>
                                 ))}
-                                {data.vault_documents.length === 0 && <p className="muted">Upload a contract or deed to run Harvey-style AI review.</p>}
+                                {data.vault_documents.length === 0 && <p className="muted">Upload a contract, deed, or pleading to run AI legal review.</p>}
                             </div>
                         </div>
                     </div>
@@ -188,22 +190,42 @@ export default function LegalAiHub({ initialData, canManage }: { initialData?: L
                                         <small className="muted">{activeDoc.document_type.toUpperCase()} {activeDoc.file_name ? `· ${activeDoc.file_name}` : ""}</small>
                                     </div>
                                     {canManage && (
-                                        <button
-                                            type="button"
-                                            className="primary"
-                                            disabled={busy}
-                                            onClick={async () => {
-                                                setBusy(true);
-                                                setError(null);
-                                                try {
-                                                    const r = await apiJson(`/legal/ai/vault/${activeDoc.id}/review`, "POST");
-                                                    setNotice(r.message);
-                                                    await reload();
-                                                } catch (e: any) { setError(e.message); } finally { setBusy(false); }
-                                            }}
-                                        >
-                                            <Sparkles size={15} /> Run AI Contract &amp; Risk Review
-                                        </button>
+                                        <div style={{ display: "flex", gap: 6 }}>
+                                            <button
+                                                type="button"
+                                                className="primary"
+                                                disabled={busy}
+                                                onClick={async () => {
+                                                    setBusy(true);
+                                                    setError(null);
+                                                    try {
+                                                        const r = await apiJson(`/legal/ai/vault/${activeDoc.id}/review`, "POST");
+                                                        setNotice(r.message);
+                                                        await reload();
+                                                    } catch (e: any) { setError(e.message); } finally { setBusy(false); }
+                                                }}
+                                            >
+                                                <Sparkles size={15} /> Run AI Contract &amp; Risk Review
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className="secondary"
+                                                style={{ color: "#b91c1c" }}
+                                                disabled={busy}
+                                                onClick={async () => {
+                                                    if (!confirm("Delete this document from the Matter Vault?")) return;
+                                                    setBusy(true);
+                                                    try {
+                                                        const r = await apiJson(`/legal/ai/vault/${activeDoc.id}`, "DELETE");
+                                                        setNotice(r.message);
+                                                        setSelectedDocId(null);
+                                                        await reload();
+                                                    } catch (e: any) { setError(e.message); } finally { setBusy(false); }
+                                                }}
+                                            >
+                                                <Trash2 size={14} />
+                                            </button>
+                                        </div>
                                     )}
                                 </div>
 
@@ -275,11 +297,12 @@ export default function LegalAiHub({ initialData, canManage }: { initialData?: L
                                     const r = await apiJson("/legal/ai/drafts", "POST", { ...draftForm, matter_id: mid });
                                     setNotice(r.message);
                                     setSelectedDraftId(r.draft?.id ?? null);
+                                    setDraftEditContent(null);
                                     setDraftForm({ ...draftForm, title: "", prompt: "" });
                                     await reload();
                                 } catch (err: any) { setError(err.message); } finally { setBusy(false); }
                             }}>
-                                <h3 style={{ marginTop: 0, display: "flex", alignItems: "center", gap: 6 }}><Sparkles size={16} /> Harvey-Style Drafting Studio</h3>
+                                <h3 style={{ marginTop: 0, display: "flex", alignItems: "center", gap: 6 }}><Sparkles size={16} /> Legal AI Drafting Studio</h3>
                                 <label className="field">Legal Workflow
                                     <select value={draftForm.workflow_type} onChange={(e) => setDraftForm({ ...draftForm, workflow_type: e.target.value })}>
                                         {Object.entries(data.workflows).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
@@ -291,10 +314,10 @@ export default function LegalAiHub({ initialData, canManage }: { initialData?: L
                             </form>
                         )}
                         <div className="panel">
-                            <h3 style={{ marginTop: 0 }}>Saved AI Drafts</h3>
+                            <h3 style={{ marginTop: 0 }}>Saved Legal Drafts</h3>
                             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                                 {data.ai_drafts.map((dr) => (
-                                    <button key={dr.id} type="button" className={activeDraft?.id === dr.id ? "primary" : "secondary"} onClick={() => setSelectedDraftId(dr.id)} style={{ textAlign: "left" }}>
+                                    <button key={dr.id} type="button" className={activeDraft?.id === dr.id ? "primary" : "secondary"} onClick={() => { setSelectedDraftId(dr.id); setDraftEditContent(null); }} style={{ textAlign: "left" }}>
                                         <strong>{dr.title}</strong>
                                         <small style={{ display: "block", opacity: 0.85 }}>{dr.status.replace("_", " ").toUpperCase()} · {dr.model_used}</small>
                                     </button>
@@ -306,7 +329,7 @@ export default function LegalAiHub({ initialData, canManage }: { initialData?: L
 
                     <div className="panel">
                         {!activeDraft ? (
-                            <p className="muted">Select or generate a legal draft to review and approve.</p>
+                            <p className="muted">Select or generate a legal draft to edit, review, and approve.</p>
                         ) : (
                             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
@@ -315,23 +338,49 @@ export default function LegalAiHub({ initialData, canManage }: { initialData?: L
                                         <small className="muted">Engine: {activeDraft.model_used} · Governance: Partner Review Required</small>
                                     </div>
                                     {canManage && (
-                                        <select value={activeDraft.status} onChange={async (e) => {
-                                            setBusy(true);
-                                            try {
-                                                const r = await apiJson(`/legal/ai/drafts/${activeDraft.id}/status`, "PATCH", { status: e.target.value });
-                                                setNotice(r.message);
-                                                await reload();
-                                            } catch (err: any) { setError(err.message); } finally { setBusy(false); }
-                                        }}>
-                                            <option value="draft">Draft</option>
-                                            <option value="partner_reviewed">Partner Reviewed</option>
-                                            <option value="approved">Approved for Issue</option>
-                                        </select>
+                                        <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                                            <select value={activeDraft.status} onChange={async (e) => {
+                                                setBusy(true);
+                                                try {
+                                                    const r = await apiJson(`/legal/ai/drafts/${activeDraft.id}`, "PATCH", { status: e.target.value });
+                                                    setNotice(r.message);
+                                                    await reload();
+                                                } catch (err: any) { setError(err.message); } finally { setBusy(false); }
+                                            }}>
+                                                <option value="draft">Draft</option>
+                                                <option value="partner_reviewed">Partner Reviewed</option>
+                                                <option value="approved">Approved for Issue</option>
+                                            </select>
+                                            <button type="button" className="primary" disabled={busy} onClick={async () => {
+                                                setBusy(true);
+                                                try {
+                                                    const r = await apiJson(`/legal/ai/drafts/${activeDraft.id}`, "PATCH", { content: currentDraftText });
+                                                    setNotice(r.message);
+                                                    setDraftEditContent(null);
+                                                    await reload();
+                                                } catch (err: any) { setError(err.message); } finally { setBusy(false); }
+                                            }}><Save size={14} /> Save Edits</button>
+                                            <button type="button" className="secondary" style={{ color: "#b91c1c" }} disabled={busy} onClick={async () => {
+                                                if (!confirm("Delete this legal draft?")) return;
+                                                setBusy(true);
+                                                try {
+                                                    const r = await apiJson(`/legal/ai/drafts/${activeDraft.id}`, "DELETE");
+                                                    setNotice(r.message);
+                                                    setSelectedDraftId(null);
+                                                    setDraftEditContent(null);
+                                                    await reload();
+                                                } catch (err: any) { setError(err.message); } finally { setBusy(false); }
+                                            }}><Trash2 size={14} /></button>
+                                        </div>
                                     )}
                                 </div>
-                                <pre style={{ whiteSpace: "pre-wrap", fontFamily: "inherit", background: "#f8fafc", padding: 14, borderRadius: 8, border: "1px solid #e2e8f0", margin: 0, fontSize: 13, lineHeight: 1.55 }}>
-                                    {activeDraft.content}
-                                </pre>
+                                <textarea
+                                    rows={18}
+                                    value={currentDraftText}
+                                    readOnly={!canManage}
+                                    onChange={(e) => setDraftEditContent(e.target.value)}
+                                    style={{ width: "100%", fontFamily: "inherit", background: "#f8fafc", padding: 14, borderRadius: 8, border: "1px solid #e2e8f0", fontSize: 13, lineHeight: 1.55 }}
+                                />
                             </div>
                         )}
                     </div>

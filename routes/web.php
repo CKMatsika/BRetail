@@ -135,17 +135,27 @@ Route::middleware(['auth', 'tenant'])->controller(\App\Http\Controllers\LegalCon
     Route::get('/legal/practice/data', 'practiceData')->middleware('module:legal_practice');
     Route::get('/legal/conflict-check', 'conflictCheck')->middleware('module:legal_practice');
     Route::post('/legal/matters', 'storeMatter')->middleware('module:legal_practice');
+    Route::patch('/legal/matters/{id}', 'updateMatter')->whereNumber('id')->middleware('module:legal_practice');
+    Route::delete('/legal/matters/{id}', 'destroyMatter')->whereNumber('id')->middleware('module:legal_practice');
     Route::post('/legal/court-dates', 'storeCourtDate')->middleware('module:legal_practice');
-    Route::patch('/legal/court-dates/{id}/status', 'updateCourtDateStatus')->whereNumber('id')->middleware('module:legal_practice');
+    Route::patch('/legal/court-dates/{id}', 'updateCourtDate')->whereNumber('id')->middleware('module:legal_practice');
+    Route::patch('/legal/court-dates/{id}/status', 'updateCourtDate')->whereNumber('id')->middleware('module:legal_practice');
+    Route::delete('/legal/court-dates/{id}', 'destroyCourtDate')->whereNumber('id')->middleware('module:legal_practice');
     Route::post('/legal/time-entries', 'storeTimeEntry')->middleware('module:legal_practice');
+    Route::patch('/legal/time-entries/{id}', 'updateTimeEntry')->whereNumber('id')->middleware('module:legal_practice');
+    Route::delete('/legal/time-entries/{id}', 'destroyTimeEntry')->whereNumber('id')->middleware('module:legal_practice');
+    Route::post('/legal/matters/{id}/bill-wip', 'billMatterWip')->whereNumber('id')->middleware('module:legal_practice');
     Route::post('/legal/trust-transactions', 'storeTrustTransaction')->middleware('module:legal_practice');
     Route::get('/legal/matters/{id}/statement', 'matterStatementView')->whereNumber('id')->middleware('module:legal_practice');
 
     Route::get('/legal/ai/data', 'aiData')->middleware('module:legal_ai');
     Route::post('/legal/ai/vault', 'uploadVaultDocument')->middleware('module:legal_ai');
+    Route::delete('/legal/ai/vault/{id}', 'destroyVaultDocument')->whereNumber('id')->middleware('module:legal_ai');
     Route::post('/legal/ai/vault/{id}/review', 'reviewVaultDocument')->whereNumber('id')->middleware('module:legal_ai');
     Route::post('/legal/ai/drafts', 'generateDraft')->middleware('module:legal_ai');
-    Route::patch('/legal/ai/drafts/{id}/status', 'updateDraftStatus')->whereNumber('id')->middleware('module:legal_ai');
+    Route::patch('/legal/ai/drafts/{id}', 'updateDraft')->whereNumber('id')->middleware('module:legal_ai');
+    Route::patch('/legal/ai/drafts/{id}/status', 'updateDraft')->whereNumber('id')->middleware('module:legal_ai');
+    Route::delete('/legal/ai/drafts/{id}', 'destroyDraft')->whereNumber('id')->middleware('module:legal_ai');
 });
 
 Route::middleware(['auth', 'tenant', 'module:documents'])->controller(\App\Http\Controllers\DocumentManagementController::class)->group(function () {

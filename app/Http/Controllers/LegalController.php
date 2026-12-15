@@ -44,6 +44,33 @@ class LegalController
         return response()->json(['matter' => $svc->storeMatter($r->user(), $data), 'message' => 'Legal matter opened.'], 201);
     }
 
+    public function updateMatter(Request $r, int $id, LegalService $svc)
+    {
+        $data = $r->validate([
+            'title' => 'sometimes|string|max:200',
+            'practice_area' => 'sometimes|string|max:40',
+            'client_name' => 'sometimes|string|max:160',
+            'opposing_party' => 'nullable|string|max:160',
+            'opposing_counsel' => 'nullable|string|max:160',
+            'court_forum' => 'nullable|string|max:120',
+            'case_reference' => 'nullable|string|max:80',
+            'lead_attorney' => 'nullable|string|max:120',
+            'billing_type' => 'sometimes|in:hourly,tariff_fixed,retainer,contingency',
+            'hourly_rate' => 'sometimes|numeric|min:0',
+            'status' => 'sometimes|in:open,active,stayed,closed',
+            'notes' => 'nullable|string|max:2000',
+        ]);
+
+        return response()->json(['matter' => $svc->updateMatter($r->user(), $id, $data), 'message' => 'Matter updated.']);
+    }
+
+    public function destroyMatter(Request $r, int $id, LegalService $svc)
+    {
+        $svc->deleteMatter($r->user(), $id);
+
+        return response()->json(['message' => 'Matter deleted.']);
+    }
+
     public function storeCourtDate(Request $r, LegalService $svc)
     {
         $data = $r->validate([
@@ -60,11 +87,27 @@ class LegalController
         return response()->json(['court_date' => $svc->storeCourtDate($r->user(), $data), 'message' => 'Court / filing date added to diary.'], 201);
     }
 
-    public function updateCourtDateStatus(Request $r, int $id, LegalService $svc)
+    public function updateCourtDate(Request $r, int $id, LegalService $svc)
     {
-        $data = $r->validate(['status' => 'required|in:scheduled,completed,adjourned,missed']);
+        $data = $r->validate([
+            'event_type' => 'sometimes|in:court_hearing,filing_deadline,prescription_date,deeds_lodgement,client_consultation,arbitration',
+            'title' => 'sometimes|string|max:180',
+            'court_or_forum' => 'nullable|string|max:120',
+            'event_date' => 'sometimes|date',
+            'event_time' => 'nullable|string|max:20',
+            'assigned_to' => 'nullable|string|max:120',
+            'status' => 'sometimes|in:scheduled,completed,adjourned,missed',
+            'notes' => 'nullable|string|max:2000',
+        ]);
 
-        return response()->json(['court_date' => $svc->updateCourtDateStatus($r->user(), $id, $data['status']), 'message' => 'Diary status updated.']);
+        return response()->json(['court_date' => $svc->updateCourtDate($r->user(), $id, $data), 'message' => 'Court diary entry updated.']);
+    }
+
+    public function destroyCourtDate(Request $r, int $id, LegalService $svc)
+    {
+        $svc->deleteCourtDate($r->user(), $id);
+
+        return response()->json(['message' => 'Court diary entry deleted.']);
     }
 
     public function storeTimeEntry(Request $r, LegalService $svc)
@@ -85,6 +128,39 @@ class LegalController
         return response()->json(['entry' => $svc->storeTimeEntry($r->user(), $data), 'message' => 'Time / disbursement entry recorded.'], 201);
     }
 
+    public function updateTimeEntry(Request $r, int $id, LegalService $svc)
+    {
+        $data = $r->validate([
+            'entry_type' => 'sometimes|in:time,disbursement,fixed_tariff',
+            'entry_date' => 'sometimes|date',
+            'description' => 'sometimes|string|max:255',
+            'hours' => 'nullable|numeric|min:0',
+            'rate' => 'nullable|numeric|min:0',
+            'amount' => 'nullable|numeric|min:0',
+        ]);
+
+        return response()->json(['entry' => $svc->updateTimeEntry($r->user(), $id, $data), 'message' => 'Time / disbursement entry updated.']);
+    }
+
+    public function destroyTimeEntry(Request $r, int $id, LegalService $svc)
+    {
+        $svc->deleteTimeEntry($r->user(), $id);
+
+        return response()->json(['message' => 'Unbilled entry deleted.']);
+    }
+
+    public function billMatterWip(Request $r, int $id, LegalService $svc)
+    {
+        $data = $r->validate(['vat_rate' => 'nullable|numeric|min:0|max:50']);
+        $res = $svc->billMatterWip($r->user(), $id, (float) ($data['vat_rate'] ?? 15.5));
+
+        return response()->json([
+            ...$res,
+            'message' => "Fee Note {$res['fee_note_ref']} billed (Total {$res['total_billed']} incl. VAT {$res['vat_amount']})"
+                .($res['journal_number'] ? " & posted to Accounting GL ({$res['journal_number']})." : '.'),
+        ]);
+    }
+
     public function storeTrustTransaction(Request $r, LegalService $svc)
     {
         $data = $r->validate([
@@ -97,7 +173,7 @@ class LegalController
             'amount' => 'required|numeric|gt:0',
         ]);
 
-        return response()->json(['transaction' => $svc->recordTrustTransaction($r->user(), $data), 'message' => 'LSZ client trust transaction recorded.'], 201);
+        return response()->json(['transaction' => $svc->recordTrustTransaction($r->user(), $data), 'message' => 'LSZ client trust transaction recorded & posted to General Ledger.'], 201);
     }
 
     public function matterStatementView(Request $r, int $id)
@@ -112,7 +188,7 @@ class LegalController
         return view('legal.matter-statement', compact('matter', 'company', 'entries', 'trusts', 'trustBalance'));
     }
 
-    // ---- LEGAL AI (HARVEY-STYLE) ----
+    // ---- BETTERLINK LEGAL AI ----
     public function aiData(Request $r, LegalService $svc)
     {
         return response()->json($svc->aiDashboard($r->user(), $r->integer('matter_id') ?: null));
@@ -131,6 +207,13 @@ class LegalController
         $doc = $svc->uploadVaultDocument($r->user(), $data, $r->file('file'));
 
         return response()->json(['document' => $doc, 'message' => 'Document added to Matter Vault.'], 201);
+    }
+
+    public function destroyVaultDocument(Request $r, int $id, LegalService $svc)
+    {
+        $svc->deleteVaultDocument($r->user(), $id);
+
+        return response()->json(['message' => 'Vault document deleted.']);
     }
 
     public function reviewVaultDocument(Request $r, int $id, LegalService $svc)
@@ -154,10 +237,21 @@ class LegalController
         return response()->json(['draft' => $draft, 'message' => 'Legal AI draft generated (Partner review required).'], 201);
     }
 
-    public function updateDraftStatus(Request $r, int $id, LegalService $svc)
+    public function updateDraft(Request $r, int $id, LegalService $svc)
     {
-        $data = $r->validate(['status' => 'required|in:draft,partner_reviewed,approved']);
+        $data = $r->validate([
+            'title' => 'sometimes|string|max:200',
+            'content' => 'sometimes|string',
+            'status' => 'sometimes|in:draft,partner_reviewed,approved',
+        ]);
 
-        return response()->json(['draft' => $svc->updateDraftStatus($r->user(), $id, $data['status']), 'message' => 'Draft review status updated.']);
+        return response()->json(['draft' => $svc->updateDraft($r->user(), $id, $data), 'message' => 'Legal draft saved.']);
+    }
+
+    public function destroyDraft(Request $r, int $id, LegalService $svc)
+    {
+        $svc->deleteDraft($r->user(), $id);
+
+        return response()->json(['message' => 'Legal draft deleted.']);
     }
 }

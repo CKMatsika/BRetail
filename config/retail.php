@@ -15,7 +15,7 @@ return [
     'templates' => [
         'law_firm' => [
             'label' => 'Law Firm & Legal Practice',
-            'tagline' => 'Matters, Conflict Checks, Court Diary, Time Billing, LSZ Trust Accounts & Harvey-style Legal AI Vault.',
+            'tagline' => 'Matters, Conflict Checks, Court Diary, Time Billing, LSZ Trust Accounting & Betterlink Legal AI Vault.',
             'statutory_sector' => 'ict_services',
             'attributes' => ['Practice Area', 'Jurisdiction', 'Tariff'],
             'recommended_modules' => [
