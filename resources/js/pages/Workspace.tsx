@@ -32,6 +32,8 @@ import CorporateGovernanceHub, { GovernanceData } from "../components/CorporateG
 import StrategyHub, { StrategyData } from "../components/StrategyHub";
 import MicrofinanceLendingHub, { MfiLendingData } from "../components/MicrofinanceLendingHub";
 import MicrofinancePortfolioHub, { MfiPortfolioData } from "../components/MicrofinancePortfolioHub";
+import TobaccoContractHub, { TobaccoData } from "../components/TobaccoContractHub";
+import FertiliserPlantHub, { FertiliserData } from "../components/FertiliserPlantHub";
 import { useDialog } from "../useDialog";
 import { Link, router, useForm, usePage } from "@inertiajs/react";
 import {
@@ -134,6 +136,8 @@ type Props = InventoryProps &
         strategy_data?: StrategyData;
         mfi_lending_data?: MfiLendingData;
         mfi_portfolio_data?: MfiPortfolioData;
+        tobacco_data?: TobaccoData;
+        fertiliser_data?: FertiliserData;
         user: { id: number; name: string };
         role: string;
         permissions: string[];
@@ -219,6 +223,8 @@ const nav = [
     { key: "strategy", label: "Strategy & OKRs", icon: Target, permission: "strategy.view" },
     { key: "microfinance_lending", label: "MFI Loans & Collections", icon: Landmark, permission: "mfi.view" },
     { key: "microfinance_portfolio", label: "MFI PAR & RBZ Risk", icon: ShieldCheck, permission: "mfi.view" },
+    { key: "agri_tobacco", label: "Tobacco & TIMB", icon: Award, permission: "agri.view" },
+    { key: "agri_fertiliser", label: "Fertiliser Plant", icon: Factory, permission: "agri.view" },
     { key: "manufacturing", label: "Manufacturing", icon: Factory, permission: "manufacturing.view" },
     {
         key: "sales",
@@ -325,6 +331,8 @@ const navigationOrder = [
     "strategy",
     "microfinance_lending",
     "microfinance_portfolio",
+    "agri_tobacco",
+    "agri_fertiliser",
     "inventory",
     "manufacturing",
     "loyalty",
@@ -1621,6 +1629,12 @@ export default function Workspace(p: Props) {
                     )}
                     {p.section === "microfinance_portfolio" && (
                         <MicrofinancePortfolioHub initialData={p.mfi_portfolio_data} />
+                    )}
+                    {p.section === "agri_tobacco" && (
+                        <TobaccoContractHub initialData={p.tobacco_data} />
+                    )}
+                    {p.section === "agri_fertiliser" && (
+                        <FertiliserPlantHub initialData={p.fertiliser_data} />
                     )}
                     {p.section === "audit" && (
                         <section className="panel">

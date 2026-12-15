@@ -86,6 +86,27 @@ return [
                 'accounting', 'hr', 'payroll', 'statutories', 'compliance', 'documents', 'reports', 'currencies',
             ],
         ],
+        'tobacco_contract' => [
+            'label' => 'Tobacco Contract Growing Merchant (TIMB)',
+            'tagline' => 'TIMB grower registry, seasonal input packages, depot issues, agronomy visits, bale grading, stop-order recovery & RBZ split.',
+            'statutory_sector' => 'agriculture',
+            'attributes' => ['Season', 'TIMB Grade', 'District', 'Unit'],
+            'recommended_modules' => [
+                'agri_tobacco', 'inventory', 'accounting', 'currencies', 'assets',
+                'compliance', 'documents', 'signatures', 'hr', 'payroll', 'statutories', 'strategy', 'reports',
+            ],
+        ],
+        'fertiliser_plant' => [
+            'label' => 'Fertiliser Manufacturing & Agro-Inputs (Plant to Farmer)',
+            'tagline' => 'Import landed costing, blending BOMs, N-P-K-S batch CoA, weighbridge dispatch, soil tests, fleet & agro-dealer sales.',
+            'statutory_sector' => 'manufacturing',
+            'attributes' => ['Blend / Formula', 'N-P-K-S', 'Bag Size', 'Batch'],
+            'recommended_modules' => [
+                'agri_fertiliser', 'manufacturing', 'inventory', 'purchasing', 'sales',
+                'accounting', 'currencies', 'assets', 'tenders', 'compliance', 'documents',
+                'hr', 'payroll', 'statutories', 'strategy', 'reports',
+            ],
+        ],
         'agriculture' => [
             'label' => 'Agriculture & Agro-Processing',
             'tagline' => 'Farm inputs, stock control, fleet/machinery, seasonal payroll, accounting & ZIMRA SIA.',

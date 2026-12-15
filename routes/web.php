@@ -81,7 +81,7 @@ Route::middleware(['auth', 'tenant', 'module:manufacturing', 'module:inventory']
 Route::middleware(['auth', 'tenant'])->controller(WorkspaceController::class)->group(function () {
     Route::post('/company/logo', [CompanyLogoController::class, 'store'])->middleware('module:administration');
     Route::get('/company/logo', [CompanyLogoController::class, 'show']);
-    foreach (['dashboard' => 'dashboard', 'branches' => 'branches', 'team' => 'access', 'company' => 'administration', 'modules' => 'administration', 'audit' => 'administration', 'tenders' => 'tenders', 'compliance' => 'compliance', 'documents' => 'documents', 'projects' => 'projects', 'crm' => 'crm', 'signatures' => 'signatures', 'recurring' => 'recurring', 'servicedesk' => 'servicedesk', 'assets' => 'assets', 'campaigns' => 'campaigns', 'fiscalisation' => 'fiscalisation', 'statutories' => 'statutories', 'construction_qs' => 'construction_qs', 'construction_site' => 'construction_site', 'construction_pm' => 'construction_pm', 'legal_practice' => 'legal_practice', 'legal_ai' => 'legal_ai', 'corporate_governance' => 'corporate_governance', 'strategy' => 'strategy', 'microfinance_lending' => 'microfinance_lending', 'microfinance_portfolio' => 'microfinance_portfolio'] as $section => $module) {
+    foreach (['dashboard' => 'dashboard', 'branches' => 'branches', 'team' => 'access', 'company' => 'administration', 'modules' => 'administration', 'audit' => 'administration', 'tenders' => 'tenders', 'compliance' => 'compliance', 'documents' => 'documents', 'projects' => 'projects', 'crm' => 'crm', 'signatures' => 'signatures', 'recurring' => 'recurring', 'servicedesk' => 'servicedesk', 'assets' => 'assets', 'campaigns' => 'campaigns', 'fiscalisation' => 'fiscalisation', 'statutories' => 'statutories', 'construction_qs' => 'construction_qs', 'construction_site' => 'construction_site', 'construction_pm' => 'construction_pm', 'legal_practice' => 'legal_practice', 'legal_ai' => 'legal_ai', 'corporate_governance' => 'corporate_governance', 'strategy' => 'strategy', 'microfinance_lending' => 'microfinance_lending', 'microfinance_portfolio' => 'microfinance_portfolio', 'agri_tobacco' => 'agri_tobacco', 'agri_fertiliser' => 'agri_fertiliser'] as $section => $module) {
         Route::get('/'.$section, 'page')->defaults('section', $section)->middleware('module:'.$module);
     }
     Route::post('/branches', 'storeBranch')->middleware('module:branches');
@@ -223,6 +223,22 @@ Route::middleware(['auth', 'tenant'])->controller(\App\Http\Controllers\Microfin
     Route::get('/mfi/portfolio/data', 'portfolioData')->middleware('module:microfinance_portfolio');
     Route::post('/mfi/portfolio/post-provision', 'postRbzProvision')->middleware('module:microfinance_portfolio');
     Route::get('/mfi/portfolio/rbz-return', 'rbzReturnView')->middleware('module:microfinance_portfolio');
+});
+
+Route::middleware(['auth', 'tenant'])->controller(\App\Http\Controllers\AgricultureController::class)->group(function () {
+    Route::get('/agri/tobacco/data', 'tobaccoData')->middleware('module:agri_tobacco');
+    Route::post('/agri/tobacco/growers', 'saveGrower')->middleware('module:agri_tobacco');
+    Route::post('/agri/tobacco/inputs', 'issueInput')->middleware('module:agri_tobacco');
+    Route::post('/agri/tobacco/visits', 'recordAgronomyVisit')->middleware('module:agri_tobacco');
+    Route::post('/agri/tobacco/bales', 'recordBaleSale')->middleware('module:agri_tobacco');
+    Route::get('/agri/tobacco/timb-return', 'timbReturnView')->middleware('module:agri_tobacco');
+
+    Route::get('/agri/fertiliser/data', 'fertiliserData')->middleware('module:agri_fertiliser');
+    Route::post('/agri/fertiliser/landed-costs', 'saveLandedCost')->middleware('module:agri_fertiliser');
+    Route::post('/agri/fertiliser/batch-coas', 'saveBatchCoa')->middleware('module:agri_fertiliser');
+    Route::get('/agri/fertiliser/batch-coas/{id}/print', 'batchCoaView')->whereNumber('id')->middleware('module:agri_fertiliser');
+    Route::post('/agri/fertiliser/dispatches', 'saveDispatch')->middleware('module:agri_fertiliser');
+    Route::post('/agri/fertiliser/soil-tests', 'saveSoilTest')->middleware('module:agri_fertiliser');
 });
 
 Route::middleware(['auth', 'tenant', 'module:documents'])->controller(\App\Http\Controllers\DocumentManagementController::class)->group(function () {

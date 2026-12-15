@@ -46,7 +46,7 @@ class WorkspaceController
     public function page(Request $r, string $section = 'dashboard')
     {
         $permission = match ($section) {
-            'team' => 'users.view','devices' => 'devices.manage','company' => 'company.view','modules' => 'modules.view','audit' => 'audit.view','tenders' => 'tenders.view','compliance' => 'compliance.view','documents' => 'documents.view','projects' => 'projects.view','crm' => 'crm.view','signatures' => 'signatures.view','recurring' => 'recurring.view','servicedesk' => 'servicedesk.view','assets' => 'assets.view','campaigns' => 'campaigns.view','statutories' => 'statutories.view','construction_qs' => 'construction.view','construction_site' => 'construction.view','construction_pm' => 'construction.view','legal_practice' => 'legal.view','legal_ai' => 'legal.view','corporate_governance' => 'governance.view','strategy' => 'strategy.view','microfinance_lending' => 'mfi.view','microfinance_portfolio' => 'mfi.view',default => "$section.view"
+            'team' => 'users.view','devices' => 'devices.manage','company' => 'company.view','modules' => 'modules.view','audit' => 'audit.view','tenders' => 'tenders.view','compliance' => 'compliance.view','documents' => 'documents.view','projects' => 'projects.view','crm' => 'crm.view','signatures' => 'signatures.view','recurring' => 'recurring.view','servicedesk' => 'servicedesk.view','assets' => 'assets.view','campaigns' => 'campaigns.view','statutories' => 'statutories.view','construction_qs' => 'construction.view','construction_site' => 'construction.view','construction_pm' => 'construction.view','legal_practice' => 'legal.view','legal_ai' => 'legal.view','corporate_governance' => 'governance.view','strategy' => 'strategy.view','microfinance_lending' => 'mfi.view','microfinance_portfolio' => 'mfi.view','agri_tobacco' => 'agri.view','agri_fertiliser' => 'agri.view',default => "$section.view"
         };
         $this->permit($r, $permission);
         $company = Company::firstOrFail();
@@ -111,6 +111,12 @@ class WorkspaceController
         }
         if ($section === 'microfinance_portfolio' && $r->user()->canDo('mfi.view')) {
             $data['mfi_portfolio_data'] = app(\App\Services\Suite\MicrofinanceService::class)->portfolioDashboard($r->user());
+        }
+        if ($section === 'agri_tobacco' && $r->user()->canDo('agri.view')) {
+            $data['tobacco_data'] = app(\App\Services\Suite\AgricultureService::class)->tobaccoDashboard($r->user());
+        }
+        if ($section === 'agri_fertiliser' && $r->user()->canDo('agri.view')) {
+            $data['fertiliser_data'] = app(\App\Services\Suite\AgricultureService::class)->fertiliserDashboard($r->user());
         }
         if ($section === 'team') {
             $data['users'] = User::where('tenant_id', $r->user()->tenant_id)->with('role', 'branches')->get()->map(fn ($u) => [...$u->only('id', 'name', 'email', 'active'), 'role' => $u->role?->name, 'role_id' => $u->role_id, 'branch_ids' => $u->branches->pluck('id')]);

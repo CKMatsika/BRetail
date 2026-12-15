@@ -17,6 +17,7 @@ return [
             'governance.view', 'governance.manage',
             'strategy.view', 'strategy.checkin', 'strategy.manage',
             'mfi.view', 'mfi.originate', 'mfi.approve', 'mfi.manage',
+            'agri.view', 'agri.field', 'agri.manage',
         ],
         'Branch Manager' => [
             'projects.view', 'projects.manage',
@@ -33,6 +34,7 @@ return [
             'governance.view', 'governance.manage',
             'strategy.view', 'strategy.checkin',
             'mfi.view', 'mfi.originate', 'mfi.approve',
+            'agri.view', 'agri.field', 'agri.manage',
         ],
         'Accountant' => [
             'projects.view', 'projects.manage',
@@ -48,6 +50,7 @@ return [
             'governance.view', 'governance.manage',
             'strategy.view', 'strategy.checkin',
             'mfi.view', 'mfi.originate', 'mfi.approve', 'mfi.manage',
+            'agri.view', 'agri.manage',
         ],
         'Sales Assistant' => [
             'crm.view', 'crm.manage',
@@ -57,6 +60,7 @@ return [
             'servicedesk.view', 'servicedesk.manage',
             'campaigns.view', 'campaigns.manage',
             'mfi.view', 'mfi.originate',
+            'agri.view', 'agri.field',
         ],
         'Purchasing Officer' => [
             'projects.view', 'projects.manage',
@@ -64,10 +68,11 @@ return [
             'assets.view', 'assets.manage',
             'construction.view', 'construction.manage',
             'strategy.view', 'strategy.checkin',
+            'agri.view', 'agri.field',
         ],
         'Auditor' => [
             'projects.view', 'crm.view', 'signatures.view', 'recurring.view',
-            'servicedesk.view', 'assets.view', 'campaigns.view', 'fiscalisation.view', 'statutories.view', 'construction.view', 'legal.view', 'governance.view', 'strategy.view', 'mfi.view',
+            'servicedesk.view', 'assets.view', 'campaigns.view', 'fiscalisation.view', 'statutories.view', 'construction.view', 'legal.view', 'governance.view', 'strategy.view', 'mfi.view', 'agri.view',
         ],
     ],
 ];

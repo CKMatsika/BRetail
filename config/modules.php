@@ -39,4 +39,6 @@ return [
     'strategy' => ['name' => 'Strategy & Balanced Scorecard (OKRs)', 'phase' => 18, 'available' => true, 'depends' => ['administration']],
     'microfinance_lending' => ['name' => 'Microfinance Lending (KYC, Loans, Schedules, SSB & Collections)', 'phase' => 19, 'available' => true, 'depends' => ['branches', 'accounting']],
     'microfinance_portfolio' => ['name' => 'Microfinance Risk & RBZ (PAR Aging, Provisioning & Returns)', 'phase' => 19, 'available' => true, 'depends' => ['microfinance_lending']],
+    'agri_tobacco' => ['name' => 'Tobacco Contract Growing & TIMB (Growers, Inputs, Agronomy & Floor)', 'phase' => 20, 'available' => true, 'depends' => ['branches', 'inventory', 'accounting']],
+    'agri_fertiliser' => ['name' => 'Fertiliser Plant-to-Farmer (Landed Cost, N-P-K-S CoA, Weighbridge & Soil)', 'phase' => 20, 'available' => true, 'depends' => ['inventory', 'manufacturing', 'accounting']],
 ];
