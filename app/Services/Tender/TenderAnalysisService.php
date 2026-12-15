@@ -8,6 +8,7 @@ use App\Models\TenderAnalysis;
 use App\Models\TenderDocument;
 use App\Models\TenderRequirement;
 use App\Models\User;
+use App\Services\Ai\MistralClient;
 use App\Services\Audit;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -69,16 +70,33 @@ final class TenderAnalysisService
             }
         }
 
-        // 2. Execute Extraction Engine (Gemini LLM if key available, otherwise domain heuristic engine)
+        // 2. Execute Extraction Engine (Mistral or Gemini LLM if configured, otherwise domain heuristic engine)
+        $mistral = app(MistralClient::class);
         $geminiKey = config('services.gemini.key') ?? env('GEMINI_API_KEY');
         $extractedItems = [];
         $engineUsed = 'heuristic';
 
-        if (! empty($geminiKey)) {
+        if ($mistral->shouldUseAsPrimary()) {
+            $llmResult = $this->runMistralExtraction($combinedText, $tender, $mistral);
+            if (! empty($llmResult['requirements'])) {
+                $extractedItems = $llmResult['requirements'];
+                $engineUsed = 'mistral';
+            }
+        }
+
+        if (empty($extractedItems) && ! empty($geminiKey)) {
             $llmResult = $this->runGeminiExtraction($combinedText, $geminiKey, $tender);
             if (! empty($llmResult['requirements'])) {
                 $extractedItems = $llmResult['requirements'];
                 $engineUsed = 'gemini';
+            }
+        }
+
+        if (empty($extractedItems) && $mistral->isConfigured() && ! $mistral->shouldUseAsPrimary()) {
+            $llmResult = $this->runMistralExtraction($combinedText, $tender, $mistral);
+            if (! empty($llmResult['requirements'])) {
+                $extractedItems = $llmResult['requirements'];
+                $engineUsed = 'mistral';
             }
         }
 
@@ -365,6 +383,84 @@ final class TenderAnalysisService
         Audit::record('tender_requirement.deleted', (string) $requirementId, ['tender_id' => $tenderId]);
 
         return $this->getAnalysis($u, $tenderId);
+    }
+
+    /**
+     * Calls Mistral LLM (with Mistral OCR for scanned PDFs) for structured tender requirements extraction.
+     */
+    private function runMistralExtraction(string $text, Tender $tender, MistralClient $mistral): array
+    {
+        $enrichedText = $text;
+
+        if (strlen(trim($enrichedText)) < 400 && ($tender->relationLoaded('documents') || $tender->documents()->exists())) {
+            foreach ($tender->documents as $doc) {
+                try {
+                    $absPath = Storage::disk('local')->path($doc->file_path);
+                    if (file_exists($absPath) && filesize($absPath) <= 12 * 1024 * 1024) {
+                        $ext = strtolower(pathinfo($doc->file_name, PATHINFO_EXTENSION));
+                        $mime = match ($ext) {
+                            'pdf' => 'application/pdf',
+                            'png' => 'image/png',
+                            'jpg', 'jpeg' => 'image/jpeg',
+                            'webp' => 'image/webp',
+                            default => null,
+                        };
+                        if ($mime) {
+                            $ocr = $mistral->extractDocumentOcr(base64_encode(file_get_contents($absPath)), $mime, 60);
+                            if ($ocr) {
+                                $enrichedText .= "\n\n--- OCR EXTRACT: {$doc->file_name} ---\n{$ocr}";
+                            }
+                        }
+                    }
+                } catch (\Throwable $e) {
+                    Log::warning("Mistral OCR failed for tender document {$doc->file_name}: ".$e->getMessage());
+                }
+            }
+        }
+
+        $truncatedText = mb_substr($enrichedText, 0, 48000);
+        $prompt = <<<PROMPT
+You are an expert Zimbabwean procurement specialist and tender evaluation committee lead.
+Analyze the following tender RFP text for tender "{$tender->title}" (Ref: {$tender->reference_number}, Procuring Entity: {$tender->procuring_entity}).
+Extract all administrative, statutory, financial, technical specifications, and submission requirements.
+
+CRITICAL INSTRUCTIONS FOR TECHNICAL SPECIFICATIONS:
+- DO NOT just generate 1 general catch-all clause.
+- Extract EVERY technical parameter, clause, schedule of requirements item, software specification, hardware spec, deliverable, applicable standard (SAZ/ISO), warranty, testing/UAT, and SLA requirement as distinct individual items in the "technical_specification" category.
+- If this is a software, IT, or system tender, break it down into modular technical specifications (e.g., Architecture, Database & OS, Security, Integration, Training, Support & SLA).
+
+Return ONLY a valid JSON object with key "requirements" containing an array of objects with these exact keys:
+- "category": one of ["statutory_compliance", "administrative", "technical_specification", "financial", "bid_security", "experience", "personnel", "equipment", "insurance", "submission_instruction"]
+- "title": concise requirement headline
+- "original_wording": exact extract, quote, or accurate synthesis from the document
+- "simplified_explanation": plain-language summary for bidders
+- "is_mandatory": boolean (true if mandatory/disqualifying, false if optional/desirable)
+- "evidence_required": specific document or proof needed
+- "matched_compliance_key": one of ["zimra_itf263", "praz_supplier_cert", "nssa_clearance", "nec_clearance", "incorporation_cert", "cr14_cr6", "memo_articles", "audited_financials", "bank_reference"] or null
+- "page_number": estimated page number or 1
+- "confidence_score": integer/decimal between 80 and 99
+
+TENDER CONTEXT:
+Reference: {$tender->reference_number}
+Procuring Entity: {$tender->procuring_entity}
+Title: {$tender->title}
+Category: {$tender->procurement_category}
+Method: {$tender->procurement_method}
+Notes: {$tender->notes}
+
+DOCUMENT TEXT:
+{$truncatedText}
+PROMPT;
+
+        $decoded = $mistral->chatJson($prompt, null, [], 75);
+        if (is_array($decoded)) {
+            $items = isset($decoded['requirements']) && is_array($decoded['requirements']) ? $decoded['requirements'] : $decoded;
+            if (! empty($items) && is_array($items)) {
+                return ['requirements' => $items];
+            }
+        }
+
+        return ['requirements' => []];
     }
 
     /**

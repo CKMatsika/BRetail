@@ -35,6 +35,18 @@ return [
         ],
     ],
 
+    'ai' => [
+        'provider' => env('AI_PROVIDER', 'auto'),
+    ],
+
+    'mistral' => [
+        'key' => env('MISTRAL_API_KEY'),
+        'base_url' => env('MISTRAL_BASE_URL', 'https://api.mistral.ai/v1'),
+        'model' => env('MISTRAL_MODEL', 'mistral-large-latest'),
+        'vision_model' => env('MISTRAL_VISION_MODEL', 'pixtral-large-latest'),
+        'ocr_model' => env('MISTRAL_OCR_MODEL', 'mistral-ocr-latest'),
+    ],
+
     'gemini' => [
         'key' => env('GEMINI_API_KEY'),
         'model' => env('GEMINI_MODEL', 'gemini-1.5-flash'),

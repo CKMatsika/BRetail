@@ -2,6 +2,7 @@
 
 namespace App\Services\Documents;
 
+use App\Services\Ai\MistralClient;
 use App\Services\Tender\DocumentTextExtractor;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -23,6 +24,18 @@ final class DocumentClassifierService
             $rawText = (string) Storage::disk('local')->get($storagePath);
         }
 
+        $mistral = app(MistralClient::class);
+        if ($mistral->shouldUseAsPrimary()) {
+            $mistralResult = $this->classifyWithMistral($mistral, $storagePath, $originalFilename, $mimeType, $rawText);
+            if ($mistralResult) {
+                return [
+                    ...$mistralResult['data'],
+                    'extracted_text' => mb_substr($mistralResult['extracted_text'], 0, 50000),
+                    'classifier' => 'mistral_multimodal',
+                ];
+            }
+        }
+
         $geminiResult = $this->classifyWithGemini($storagePath, $originalFilename, $mimeType, $rawText);
         if ($geminiResult) {
             return [
@@ -32,12 +45,84 @@ final class DocumentClassifierService
             ];
         }
 
+        if ($mistral->isConfigured() && ! $mistral->shouldUseAsPrimary()) {
+            $mistralResult = $this->classifyWithMistral($mistral, $storagePath, $originalFilename, $mimeType, $rawText);
+            if ($mistralResult) {
+                return [
+                    ...$mistralResult['data'],
+                    'extracted_text' => mb_substr($mistralResult['extracted_text'], 0, 50000),
+                    'classifier' => 'mistral_multimodal',
+                ];
+            }
+        }
+
         $heuristic = $this->classifyHeuristic($originalFilename, $rawText);
 
         return [
             ...$heuristic,
             'extracted_text' => mb_substr($rawText, 0, 50000),
             'classifier' => 'heuristic',
+        ];
+    }
+
+    private function classifyWithMistral(MistralClient $mistral, string $storagePath, string $originalFilename, ?string $mimeType, string $rawText): ?array
+    {
+        $resolvedMime = strtolower((string) $mimeType);
+        $imageDataUrls = [];
+        $workingText = $rawText;
+
+        if (Storage::disk('local')->exists($storagePath)) {
+            $size = Storage::disk('local')->size($storagePath);
+            if ($size > 0 && $size <= 10 * 1024 * 1024) {
+                if ($resolvedMime === 'application/pdf' && strlen(trim($workingText)) < 200) {
+                    $ocrText = $mistral->extractDocumentOcr(base64_encode(Storage::disk('local')->get($storagePath)), 'application/pdf', 35);
+                    if ($ocrText) {
+                        $workingText = trim($workingText."\n\n".$ocrText);
+                    }
+                } elseif (in_array($resolvedMime, ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'], true)) {
+                    $normalizedMime = $resolvedMime === 'image/jpg' ? 'image/jpeg' : $resolvedMime;
+                    $imageDataUrls[] = "data:{$normalizedMime};base64,".base64_encode(Storage::disk('local')->get($storagePath));
+                }
+            }
+        }
+
+        $prompt = <<<PROMPT
+You are a document classification and data extraction engine for Betterlink One ERP (a Zimbabwean enterprise ERP).
+Inspect the attached document (image or extracted PDF text) and return ONLY valid JSON with these keys:
+{
+  "detected_type": "supplier_invoice | expense_receipt | tender_rfp | compliance_certificate | general",
+  "confidence_score": 0 to 100,
+  "title": "concise human-readable title",
+  "document_number": "invoice #, receipt #, tender ref, or certificate # (or null)",
+  "counterparty_name": "supplier name, vendor name, procuring entity, or issuing authority (or null)",
+  "document_date": "YYYY-MM-DD or null",
+  "due_date": "YYYY-MM-DD (invoice due date, tender closing date, or certificate expiry date) or null",
+  "currency": "3-letter ISO code like USD, ZWG, ZAR (default USD)",
+  "subtotal": numeric or null,
+  "tax_amount": numeric or null,
+  "total_amount": numeric or null,
+  "summary": "1-2 sentence summary of the document",
+  "procurement_category": "goods | services | works | consultancy | ict (for tender_rfp only)",
+  "compliance_category": "statutory | tax | company | praz | industry (for compliance_certificate only)",
+  "compliance_type_key": "e.g. zimra_tax_clearance, praz_registration, nssa_clearance, cr14, cr6, certificate_of_incorporation (for compliance_certificate only)",
+  "line_items": [{"description": "item", "quantity": 1, "unit_cost": 0}]
+}
+
+Filename: {$originalFilename}
+PROMPT;
+
+        if (trim($workingText) !== '') {
+            $prompt .= "\n\nExtracted text snippet:\n".mb_substr($workingText, 0, 16000);
+        }
+
+        $decoded = $mistral->chatJson($prompt, null, $imageDataUrls, 30);
+        if (! is_array($decoded) || empty($decoded['detected_type'])) {
+            return null;
+        }
+
+        return [
+            'data' => $this->normalizeResult($decoded, $originalFilename),
+            'extracted_text' => $workingText,
         ];
     }
 

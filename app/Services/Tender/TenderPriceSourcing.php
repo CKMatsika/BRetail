@@ -10,6 +10,7 @@ use App\Models\TenderPriceSource;
 use App\Models\TenderPricingEstimate;
 use App\Models\TenderPricingItem;
 use App\Models\User;
+use App\Services\Ai\MistralClient;
 use App\Services\Audit;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
@@ -75,10 +76,19 @@ final class TenderPriceSourcing
         $document = app(TenderService::class)->uploadDocument($user,$tender->id,$file,['document_type'=>'supplier_quote','description'=>'Supplier quotation uploaded from BOQ price sourcing.']);
         $path = Storage::disk('local')->path($document->file_path);
         $extracted = app(DocumentTextExtractor::class)->extract($path,$document->mime_type,$document->file_name);
-        if (strlen(trim($extracted['text'])) < 30) return ['document'=>$document,'sources'=>[],'message'=>'Quote uploaded, but readable text could not be extracted. Check that it is not a scanned image or password-protected PDF.'];
-        if (! config('services.gemini.key')) return ['document'=>$document,'sources'=>[],'message'=>'Quote uploaded. Configure GEMINI_API_KEY to extract line prices from supplier quotes.'];
-        $prompt = "Extract actual supplier offers from the attached quotation text that match this BOQ requirement. Return only offers whose product/specification is plausibly the same. Never infer a missing price. Keep the quoted currency and unit.\nBOQ requirement: {$item->description}\nBOQ unit: {$item->unit_of_measure}\nQuotation filename: {$document->file_name}\nQUOTATION TEXT:\n".mb_substr($extracted['text'],0,30000)."\nReturn JSON only: {\"offers\":[{\"product\":\"\",\"supplier\":\"\",\"price\":0,\"currency\":\"USD\",\"unit\":\"\",\"basis\":\"\",\"confidence\":0}]}";
-        $response = $this->gemini($prompt,false);
+        $mistral = app(MistralClient::class);
+        $quoteText = trim((string) ($extracted['text'] ?? ''));
+        if (strlen($quoteText) < 30 && $mistral->isConfigured() && file_exists($path) && filesize($path) <= 10 * 1024 * 1024) {
+            $mime = $document->mime_type ?: 'application/pdf';
+            $ocrText = $mistral->extractDocumentOcr(base64_encode(file_get_contents($path)), $mime, 45);
+            if ($ocrText) {
+                $quoteText = trim($ocrText);
+            }
+        }
+        if (strlen($quoteText) < 30) return ['document'=>$document,'sources'=>[],'message'=>'Quote uploaded, but readable text could not be extracted. Check that it is not a scanned image or password-protected PDF.'];
+        if (! $mistral->isConfigured() && ! config('services.gemini.key')) return ['document'=>$document,'sources'=>[],'message'=>'Quote uploaded. Configure MISTRAL_API_KEY or GEMINI_API_KEY to extract line prices from supplier quotes.'];
+        $prompt = "Extract actual supplier offers from the attached quotation text that match this BOQ requirement. Return only offers whose product/specification is plausibly the same. Never infer a missing price. Keep the quoted currency and unit.\nBOQ requirement: {$item->description}\nBOQ unit: {$item->unit_of_measure}\nQuotation filename: {$document->file_name}\nQUOTATION TEXT:\n".mb_substr($quoteText,0,30000)."\nReturn JSON only: {\"offers\":[{\"product\":\"\",\"supplier\":\"\",\"price\":0,\"currency\":\"USD\",\"unit\":\"\",\"basis\":\"\",\"confidence\":0}]}";
+        $response = $this->extractJsonWithAi($prompt);
         $defaultCurrency = TenderPricingEstimate::where('tender_id',$tender->id)->value('primary_currency') ?: $tender->currency ?: 'USD';
         $sources=[];
         foreach (is_array($response['data']['offers']??null)?$response['data']['offers']:[] as $offer) {
@@ -129,6 +139,27 @@ final class TenderPriceSourcing
     {
         $words=preg_split('/[^a-z0-9]+/i',Str::lower($text),-1,PREG_SPLIT_NO_EMPTY)?:[];
         return array_values(array_unique(array_filter($words,fn($word)=>strlen($word)>2&&!in_array($word,['the','and','for','with','per','set','lot','unit','each','supply','item','including','minimum','required'],true))));
+    }
+
+    private function extractJsonWithAi(string $prompt): array
+    {
+        $mistral = app(MistralClient::class);
+        if ($mistral->shouldUseAsPrimary()) {
+            $data = $mistral->chatJson($prompt, null, [], 60);
+            if (is_array($data)) {
+                return ['data' => $data, 'grounding_chunks' => [], 'search_queries' => []];
+            }
+        }
+        if (config('services.gemini.key')) {
+            return $this->gemini($prompt, false);
+        }
+        if ($mistral->isConfigured()) {
+            $data = $mistral->chatJson($prompt, null, [], 60);
+            if (is_array($data)) {
+                return ['data' => $data, 'grounding_chunks' => [], 'search_queries' => []];
+            }
+        }
+        throw ValidationException::withMessages(['ai' => 'The AI provider did not return usable pricing data. Check MISTRAL_API_KEY or GEMINI_API_KEY and try again.']);
     }
 
     private function requireAi(): void
