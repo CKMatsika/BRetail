@@ -23,6 +23,44 @@ final class MistralClient
         return in_array($provider, ['auto', 'mistral'], true);
     }
 
+    private function httpClient(string $apiKey, int $timeout): \Illuminate\Http\Client\PendingRequest
+    {
+        $client = Http::withToken($apiKey)
+            ->acceptJson()
+            ->timeout($timeout);
+
+        $caBundle = $this->resolveCaBundle();
+        if ($caBundle !== null) {
+            $client = $client->withOptions(['verify' => $caBundle]);
+        }
+
+        return $client;
+    }
+
+    private function resolveCaBundle(): ?string
+    {
+        $configured = trim((string) config('services.mistral.ca_bundle', ''));
+        if ($configured !== '' && is_file($configured)) {
+            return $configured;
+        }
+
+        if (trim((string) ini_get('curl.cainfo')) !== '' || trim((string) ini_get('openssl.cafile')) !== '') {
+            return null;
+        }
+
+        foreach ([
+            'C:\\Program Files\\Git\\mingw64\\etc\\ssl\\certs\\ca-bundle.crt',
+            'C:\\Program Files\\Git\\usr\\ssl\\certs\\ca-bundle.crt',
+            'C:\\php84\\extras\\ssl\\cacert.pem',
+        ] as $candidate) {
+            if (is_file($candidate)) {
+                return $candidate;
+            }
+        }
+
+        return null;
+    }
+
     /**
      * Send a prompt (and optional base64 data-URL images) to Mistral Chat Completions
      * and return the decoded JSON array, or null if all candidate models fail.
@@ -75,9 +113,7 @@ final class MistralClient
 
         foreach ($models as $model) {
             try {
-                $response = Http::withToken($apiKey)
-                    ->acceptJson()
-                    ->timeout($timeout)
+                $response = $this->httpClient($apiKey, $timeout)
                     ->post("{$baseUrl}/chat/completions", [
                         'model' => $model,
                         'messages' => $messages,
@@ -136,9 +172,7 @@ final class MistralClient
             ];
 
         try {
-            $response = Http::withToken($apiKey)
-                ->acceptJson()
-                ->timeout($timeout)
+            $response = $this->httpClient($apiKey, $timeout)
                 ->post("{$baseUrl}/ocr", [
                     'model' => $model,
                     'document' => $document,
