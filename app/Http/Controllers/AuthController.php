@@ -20,7 +20,17 @@ class AuthController
 
     public function registerPage()
     {
-        return Inertia::render('Auth', ['mode' => 'register', 'templates' => config('retail.templates')]);
+        $modules = collect(config('modules'))
+            ->filter(fn ($m) => ($m['phase'] ?? 0) > 1 && ! empty($m['available']))
+            ->map(fn ($m, $k) => ['key' => $k, 'name' => $m['name']])
+            ->values()
+            ->all();
+
+        return Inertia::render('Auth', [
+            'mode' => 'register',
+            'templates' => config('retail.templates'),
+            'availableModules' => $modules,
+        ]);
     }
 
     public function login(Request $r)

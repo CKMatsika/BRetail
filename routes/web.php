@@ -71,7 +71,7 @@ Route::middleware(['auth', 'tenant', 'module:manufacturing', 'module:inventory']
 Route::middleware(['auth', 'tenant'])->controller(WorkspaceController::class)->group(function () {
     Route::post('/company/logo', [CompanyLogoController::class, 'store'])->middleware('module:administration');
     Route::get('/company/logo', [CompanyLogoController::class, 'show']);
-    foreach (['dashboard' => 'dashboard', 'branches' => 'branches', 'team' => 'access', 'company' => 'administration', 'modules' => 'administration', 'audit' => 'administration', 'tenders' => 'tenders', 'compliance' => 'compliance', 'documents' => 'documents', 'projects' => 'projects', 'crm' => 'crm', 'signatures' => 'signatures', 'recurring' => 'recurring', 'servicedesk' => 'servicedesk', 'assets' => 'assets', 'campaigns' => 'campaigns', 'fiscalisation' => 'fiscalisation', 'statutories' => 'statutories'] as $section => $module) {
+    foreach (['dashboard' => 'dashboard', 'branches' => 'branches', 'team' => 'access', 'company' => 'administration', 'modules' => 'administration', 'audit' => 'administration', 'tenders' => 'tenders', 'compliance' => 'compliance', 'documents' => 'documents', 'projects' => 'projects', 'crm' => 'crm', 'signatures' => 'signatures', 'recurring' => 'recurring', 'servicedesk' => 'servicedesk', 'assets' => 'assets', 'campaigns' => 'campaigns', 'fiscalisation' => 'fiscalisation', 'statutories' => 'statutories', 'construction_qs' => 'construction_qs', 'construction_site' => 'construction_site', 'construction_pm' => 'construction_pm'] as $section => $module) {
         Route::get('/'.$section, 'page')->defaults('section', $section)->middleware('module:'.$module);
     }
     Route::post('/branches', 'storeBranch')->middleware('module:branches');
@@ -79,6 +79,7 @@ Route::middleware(['auth', 'tenant'])->controller(WorkspaceController::class)->g
     Route::post('/team', 'storeUser')->middleware('module:access');
     Route::patch('/team/{id}', 'updateUser')->middleware('module:access');
     Route::patch('/modules/{key}', 'module')->middleware('module:administration');
+    Route::post('/modules/apply-preset', 'applyIndustryPreset')->middleware('module:administration');
     Route::patch('/company', 'company')->middleware('module:administration');
 });
 
@@ -104,6 +105,30 @@ Route::middleware(['auth', 'tenant', 'module:statutories'])->controller(\App\Htt
     Route::post('/statutories/sia/sync-assets', 'syncSiaAssets');
     Route::post('/statutories/sia', 'storeSia');
     Route::patch('/statutories/sia/{id}', 'updateSia')->whereNumber('id');
+});
+
+Route::middleware(['auth', 'tenant'])->controller(\App\Http\Controllers\ConstructionController::class)->group(function () {
+    Route::get('/construction/qs/data', 'qsData')->middleware('module:construction_qs');
+    Route::post('/construction/units', 'storeUnit')->middleware('module:construction_qs');
+    Route::post('/construction/surveys', 'storeSurvey')->middleware('module:construction_qs');
+    Route::post('/construction/boq-items', 'storeBoqItem')->middleware('module:construction_qs');
+    Route::post('/construction/ipcs', 'storeIpc')->middleware('module:construction_qs');
+    Route::patch('/construction/ipcs/{id}/status', 'updateIpcStatus')->whereNumber('id')->middleware('module:construction_qs');
+    Route::get('/construction/ipcs/{id}/certificate', 'ipcCertificateView')->whereNumber('id')->middleware('module:construction_qs');
+
+    Route::get('/construction/site/data', 'siteData')->middleware('module:construction_site');
+    Route::patch('/construction/warehouses/{id}/tag', 'tagWarehouse')->whereNumber('id')->middleware('module:construction_site');
+    Route::post('/construction/site-issues', 'storeSiteIssue')->middleware('module:construction_site');
+
+    Route::get('/construction/pm/data', 'pmData')->middleware('module:construction_pm');
+    Route::post('/construction/gantt-tasks', 'storeGanttTask')->middleware('module:construction_pm');
+    Route::patch('/construction/gantt-tasks/{id}', 'updateGanttTask')->whereNumber('id')->middleware('module:construction_pm');
+    Route::post('/construction/risks', 'storeRisk')->middleware('module:construction_pm');
+    Route::post('/construction/qaqc', 'storeQaqc')->middleware('module:construction_pm');
+    Route::post('/construction/sheq', 'storeSheq')->middleware('module:construction_pm');
+    Route::post('/construction/handovers', 'storeHandover')->middleware('module:construction_pm');
+    Route::get('/construction/handovers/{id}/certificate', 'handoverCertificateView')->whereNumber('id')->middleware('module:construction_pm');
+    Route::post('/construction/ai-advisory', 'aiAdvisory')->middleware('module:construction_pm');
 });
 
 Route::middleware(['auth', 'tenant', 'module:documents'])->controller(\App\Http\Controllers\DocumentManagementController::class)->group(function () {

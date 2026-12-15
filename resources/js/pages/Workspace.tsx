@@ -23,6 +23,9 @@ import FixedAssetsHub, { FixedAssetsData } from "../components/FixedAssetsHub";
 import CampaignsHub, { CampaignsData } from "../components/CampaignsHub";
 import FiscalisationHub from "../components/FiscalisationHub";
 import StatutoriesHub, { StatutoriesData } from "../components/StatutoriesHub";
+import ConstructionQsHub, { ConstructionQsData } from "../components/ConstructionQsHub";
+import ConstructionSiteHub, { ConstructionSiteData } from "../components/ConstructionSiteHub";
+import ConstructionPmHub, { ConstructionPmData } from "../components/ConstructionPmHub";
 import { useDialog } from "../useDialog";
 import { Link, router, useForm, usePage } from "@inertiajs/react";
 import {
@@ -63,6 +66,8 @@ import {
     Megaphone,
     QrCode,
     Scale,
+    Compass,
+    HardHat,
 } from "lucide-react";
 type Branch = {
     id: number;
@@ -111,6 +116,9 @@ type Props = InventoryProps &
         assets_data?: FixedAssetsData;
         campaigns_data?: CampaignsData;
         statutories_data?: StatutoriesData;
+        construction_qs_data?: ConstructionQsData;
+        construction_site_data?: ConstructionSiteData;
+        construction_pm_data?: ConstructionPmData;
         user: { id: number; name: string };
         role: string;
         permissions: string[];
@@ -187,6 +195,9 @@ const nav = [
     { key: "campaigns", label: "Campaigns", icon: Megaphone, permission: "campaigns.view" },
     { key: "fiscalisation", label: "Fiscalisation (VFD)", icon: QrCode, permission: "fiscalisation.view" },
     { key: "statutories", label: "Tax & Statutories", icon: Scale, permission: "statutories.view" },
+    { key: "construction_qs", label: "QS, BOQs & IPCs", icon: Compass, permission: "construction.view" },
+    { key: "construction_site", label: "Site Stores & BOQ", icon: Boxes, permission: "construction.view" },
+    { key: "construction_pm", label: "Gantt, QA/QC & SHEQ", icon: HardHat, permission: "construction.view" },
     { key: "manufacturing", label: "Manufacturing", icon: Factory, permission: "manufacturing.view" },
     {
         key: "sales",
@@ -284,6 +295,9 @@ const navigationOrder = [
     "campaigns",
     "fiscalisation",
     "statutories",
+    "construction_qs",
+    "construction_site",
+    "construction_pm",
     "inventory",
     "manufacturing",
     "loyalty",
@@ -1293,6 +1307,46 @@ export default function Workspace(p: Props) {
                     )}
                     {p.section === "modules" && (
                         <>
+                            <section className="panel" style={{ background: "#f0fdf4", borderColor: "#86efac" }}>
+                                <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+                                    <div>
+                                        <div style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: "#145e4b" }}>
+                                            SMART SECTOR MODULE ADVISOR
+                                        </div>
+                                        <h2 style={{ margin: "4px 0 4px" }}>
+                                            Recommended for {(p.templates?.[p.company.industry] as any)?.label ?? p.company.industry}
+                                        </h2>
+                                        <p className="muted" style={{ margin: 0 }}>
+                                            {(p.templates?.[p.company.industry] as any)?.tagline ?? "Pick your organization type to auto-enable the ideal module bundle. You can still toggle any individual module below."}
+                                        </p>
+                                    </div>
+                                    {can("modules.configure") && (
+                                        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                                            <select
+                                                defaultValue={p.company.industry}
+                                                onChange={(e) =>
+                                                    router.post("/modules/apply-preset", { industry: e.target.value })
+                                                }
+                                            >
+                                                {Object.entries(p.templates ?? {}).map(([k, v]: [string, any]) => (
+                                                    <option key={k} value={k}>
+                                                        Switch &amp; Apply: {v.label}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                            <button
+                                                type="button"
+                                                className="primary"
+                                                onClick={() =>
+                                                    router.post("/modules/apply-preset", { industry: p.company.industry })
+                                                }
+                                            >
+                                                Enable Recommended Bundle
+                                            </button>
+                                        </div>
+                                    )}
+                                </div>
+                            </section>
                             <section className="panel">
                                 <h2>Your foundation</h2>
                                 <p className="muted">
@@ -1494,6 +1548,24 @@ export default function Workspace(p: Props) {
                         <StatutoriesHub
                             initialData={p.statutories_data}
                             canManage={can("statutories.manage")}
+                        />
+                    )}
+                    {p.section === "construction_qs" && (
+                        <ConstructionQsHub
+                            initialData={p.construction_qs_data}
+                            canManage={can("construction.manage")}
+                        />
+                    )}
+                    {p.section === "construction_site" && (
+                        <ConstructionSiteHub
+                            initialData={p.construction_site_data}
+                            canManage={can("construction.manage")}
+                        />
+                    )}
+                    {p.section === "construction_pm" && (
+                        <ConstructionPmHub
+                            initialData={p.construction_pm_data}
+                            canManage={can("construction.manage")}
                         />
                     )}
                     {p.section === "audit" && (

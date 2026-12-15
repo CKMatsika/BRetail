@@ -2,36 +2,62 @@ import React, { useState } from "react";
 import { Link, useForm } from "@inertiajs/react";
 import { ArrowRight, Check } from "lucide-react";
 import { BrandMark } from "../components/BrandMark";
+type TemplateInfo = {
+    label: string;
+    tagline?: string;
+    recommended_modules?: string[];
+};
 type Props = {
     mode: string;
-    templates?: Record<string, { label: string }>;
+    templates?: Record<string, TemplateInfo>;
+    availableModules?: Array<{ key: string; name: string }>;
 };
-export default function Auth({ mode, templates = {} }: Props) {
+export default function Auth({ mode, templates = {}, availableModules = [] }: Props) {
     const register = mode === "register";
     const [step, setStep] = useState(0);
+    const defaultIndustry = templates.construction ? "construction" : (Object.keys(templates)[0] || "general");
     const f = useForm({
         name: "",
         email: "",
         password: "",
         password_confirmation: "",
         company_name: "",
-        industry: "general",
+        industry: defaultIndustry,
         base_currency: "USD",
         accepted_currencies: [] as string[],
         branch_name: "Main branch",
         branch_code: "MAIN",
-        warehouse_name: "Main warehouse",
+        warehouse_name: "Main Store",
         registration: "",
         tax_id: "",
         contact_email: "",
         phone: "",
         address: "",
         financial_year_start: "01-01",
-        tax_label: "Tax",
-        tax_rate: "0",
-        receipt_footer: "Thank you for shopping with us.",
+        tax_label: "VAT",
+        tax_rate: "15.5",
+        receipt_footer: "Thank you for your business.",
         invoice_prefix: "INV",
+        preferred_modules: (templates[defaultIndustry]?.recommended_modules ?? []) as string[],
     });
+    const activeTemplate = templates[f.data.industry];
+    const recommendedSet = new Set(activeTemplate?.recommended_modules ?? []);
+    const handleIndustryChange = (nextIndustry: string) => {
+        f.setData((prev) => ({
+            ...prev,
+            industry: nextIndustry,
+            preferred_modules: [...(templates[nextIndustry]?.recommended_modules ?? [])],
+        }));
+    };
+    const togglePreferredModule = (key: string) => {
+        const exists = f.data.preferred_modules.includes(key);
+        f.setData(
+            "preferred_modules",
+            exists
+                ? f.data.preferred_modules.filter((m) => m !== key)
+                : [...f.data.preferred_modules, key],
+        );
+    };
     const field = (key: keyof typeof f.data, label: string, type = "text") => (
         <label className="field" key={key}>
             {label}
@@ -133,12 +159,11 @@ export default function Auth({ mode, templates = {} }: Props) {
                                 <div className="form-grid">
                                     {field("company_name", "Business name")}
                                     <label className="field">
-                                        Business type
+                                        Organization type / sector
                                         <select
                                             value={f.data.industry}
                                             onChange={(e) =>
-                                                f.setData(
-                                                    "industry",
+                                                handleIndustryChange(
                                                     e.target.value,
                                                 )
                                             }
@@ -208,6 +233,51 @@ export default function Auth({ mode, templates = {} }: Props) {
                                 </div>
                                 {field("address", "Business address")}
                                 {field("receipt_footer", "Receipt footer")}
+                                {availableModules.length > 0 && (
+                                    <div style={{ marginTop: 12, padding: 12, borderRadius: 8, background: "#f8fafc", border: "1px solid #e2e8f0" }}>
+                                        <div style={{ fontWeight: 700, fontSize: 13, color: "#145e4b", marginBottom: 4 }}>
+                                            Recommended Modules for {activeTemplate?.label ?? "Your Organization"}
+                                        </div>
+                                        {activeTemplate?.tagline && (
+                                            <p className="muted" style={{ fontSize: 12, margin: "0 0 8px" }}>
+                                                {activeTemplate.tagline}
+                                            </p>
+                                        )}
+                                        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, maxHeight: 150, overflowY: "auto" }}>
+                                            {availableModules.map((m) => {
+                                                const checked = f.data.preferred_modules.includes(m.key);
+                                                const isRec = recommendedSet.has(m.key);
+                                                return (
+                                                    <label
+                                                        key={m.key}
+                                                        style={{
+                                                            display: "inline-flex",
+                                                            alignItems: "center",
+                                                            gap: 5,
+                                                            padding: "4px 8px",
+                                                            borderRadius: 999,
+                                                            fontSize: 11,
+                                                            cursor: "pointer",
+                                                            background: checked ? "#e6f4ef" : "#fff",
+                                                            border: `1px solid ${checked ? "#145e4b" : "#cbd5e1"}`,
+                                                            color: checked ? "#0f4739" : "#475569",
+                                                        }}
+                                                    >
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={checked}
+                                                            onChange={() => togglePreferredModule(m.key)}
+                                                        />
+                                                        <span>{m.name}{isRec ? " ★" : ""}</span>
+                                                    </label>
+                                                );
+                                            })}
+                                        </div>
+                                        <small className="muted" style={{ display: "block", marginTop: 6 }}>
+                                            ★ Pre-selected for your sector. You can add or remove any module now or later in Modules.
+                                        </small>
+                                    </div>
+                                )}
                             </>
                         )}
                         {Object.keys(f.errors).length > 0 && (

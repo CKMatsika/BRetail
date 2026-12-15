@@ -43,10 +43,55 @@ final class Onboarding
             $branch = Branch::create(['name' => $data['branch_name'], 'code' => $data['branch_code'], 'address' => $data['address'] ?? null]);
             Warehouse::create(['branch_id' => $branch->id, 'name' => $data['warehouse_name']]);
             $user->branches()->attach($branch->id, ['tenant_id' => $tenant->id]);
-            foreach (config('modules') as $key => $module) {
-                TenantModule::create(['key' => $key, 'enabled' => $module['phase'] === 1, 'settings' => ['preferred' => in_array($key, $data['preferred_modules'] ?? [], true)]]);
+            $template = config('retail.templates.'.$data['industry'], []);
+            $requestedModules = ! empty($data['preferred_modules'])
+                ? $data['preferred_modules']
+                : ($template['recommended_modules'] ?? []);
+
+            // Resolve transitive module dependencies so recommended bundles work seamlessly
+            $allModules = config('modules');
+            $enabledSet = [];
+            $addWithDeps = function (string $key) use (&$addWithDeps, &$enabledSet, $allModules): void {
+                if (isset($enabledSet[$key]) || ! isset($allModules[$key])) {
+                    return;
+                }
+                $enabledSet[$key] = true;
+                foreach ($allModules[$key]['depends'] ?? [] as $dep) {
+                    $addWithDeps($dep);
+                }
+            };
+            foreach ($allModules as $k => $m) {
+                if (($m['phase'] ?? 0) === 1) {
+                    $addWithDeps($k);
+                }
             }
-            Audit::record('company.onboarded', (string) $tenant->id, ['owner_id' => $user->id]);
+            foreach ($requestedModules as $reqKey) {
+                $addWithDeps($reqKey);
+            }
+
+            foreach ($allModules as $key => $module) {
+                $isPreferred = in_array($key, $requestedModules, true);
+                TenantModule::create([
+                    'key' => $key,
+                    'enabled' => isset($enabledSet[$key]),
+                    'settings' => ['preferred' => $isPreferred],
+                ]);
+            }
+
+            // Seed Statutory Profile with the sector's Zimbabwe statutory defaults
+            $statSector = $template['statutory_sector'] ?? 'retail';
+            $sectorPreset = \App\Services\Suite\StatutoriesService::SECTORS[$statSector] ?? ['wcif' => 1.50, 'corp_tax' => 25.00, 'nec_hint' => null];
+            if (\Illuminate\Support\Facades\Schema::hasTable('statutory_profiles')) {
+                \App\Models\StatutoryProfile::create([
+                    'tenant_id' => $tenant->id,
+                    'sector' => $statSector,
+                    'wcif_rate' => $sectorPreset['wcif'],
+                    'corporate_tax_rate' => $sectorPreset['corp_tax'],
+                    'nec_name' => $sectorPreset['nec_hint'] ?? null,
+                ]);
+            }
+
+            Audit::record('company.onboarded', (string) $tenant->id, ['owner_id' => $user->id, 'industry' => $data['industry']]);
 
             return $user;
         });

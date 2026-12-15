@@ -13,8 +13,117 @@ return [
     ],
     'company_wide_roles' => ['System Administrator', 'Business Owner', 'General Manager', 'Accountant', 'Auditor', 'HR Officer'],
     'templates' => [
-        'general' => ['label' => 'General retail', 'attributes' => ['Brand', 'Unit']],
-        'apparel' => ['label' => 'Baby clothing & fashion', 'attributes' => ['Size', 'Colour', 'Brand', 'Age group', 'Season']],
-        'electronics' => ['label' => 'Computers & accessories', 'attributes' => ['Brand', 'Model', 'Processor', 'RAM', 'Storage', 'Warranty months', 'Serial number']],
+        'construction' => [
+            'label' => 'Construction & Civil Engineering',
+            'tagline' => 'Surveys, BOQs, Measured Work & IPCs, Site Stores, Gantt Charts, Delays, QA/QC, SHEQ/HIRA & Handovers.',
+            'statutory_sector' => 'construction',
+            'attributes' => ['Trade', 'Specification', 'Unit', 'Grade'],
+            'recommended_modules' => [
+                'accounting', 'inventory', 'purchasing', 'projects',
+                'construction_qs', 'construction_site', 'construction_pm',
+                'assets', 'tenders', 'compliance', 'documents', 'signatures',
+                'hr', 'payroll', 'statutories', 'reports', 'currencies', 'backoffice',
+            ],
+        ],
+        'general' => [
+            'label' => 'General Retail & Wholesale',
+            'tagline' => 'POS counter sales, inventory control, purchasing, loyalty, accounting & ZIMRA fiscalisation.',
+            'statutory_sector' => 'retail',
+            'attributes' => ['Brand', 'Unit'],
+            'recommended_modules' => [
+                'inventory', 'pos', 'sales', 'purchasing', 'accounting',
+                'backoffice', 'loyalty', 'fiscalisation', 'statutories', 'reports', 'currencies',
+            ],
+        ],
+        'manufacturing' => [
+            'label' => 'Manufacturing & Industrial',
+            'tagline' => 'Bills of materials, production orders, raw material stores, costing, accounting & statutories.',
+            'statutory_sector' => 'manufacturing',
+            'attributes' => ['Grade', 'Batch', 'Unit', 'Specification'],
+            'recommended_modules' => [
+                'inventory', 'manufacturing', 'purchasing', 'sales', 'accounting',
+                'assets', 'hr', 'payroll', 'statutories', 'compliance', 'reports', 'currencies',
+            ],
+        ],
+        'transport_logistics' => [
+            'label' => 'Transport, Fleet & Logistics',
+            'tagline' => 'Fleet & GPS tracking, fuel/tyres/maintenance, job costing, invoicing & statutory compliance.',
+            'statutory_sector' => 'transport_logistics',
+            'attributes' => ['Fleet Class', 'Capacity', 'Unit'],
+            'recommended_modules' => [
+                'assets', 'projects', 'accounting', 'sales', 'purchasing',
+                'hr', 'payroll', 'statutories', 'compliance', 'documents', 'reports', 'currencies',
+            ],
+        ],
+        'mining' => [
+            'label' => 'Mining & Quarrying',
+            'tagline' => 'Plant & fleet, site stores, capital redemption (SIA 100%), SHEQ, payroll & procurement.',
+            'statutory_sector' => 'mining',
+            'attributes' => ['Grade', 'Site', 'Unit'],
+            'recommended_modules' => [
+                'inventory', 'purchasing', 'assets', 'projects', 'construction_site', 'construction_pm',
+                'accounting', 'hr', 'payroll', 'statutories', 'compliance', 'documents', 'reports', 'currencies',
+            ],
+        ],
+        'agriculture' => [
+            'label' => 'Agriculture & Agro-Processing',
+            'tagline' => 'Farm inputs, stock control, fleet/machinery, seasonal payroll, accounting & ZIMRA SIA.',
+            'statutory_sector' => 'agriculture',
+            'attributes' => ['Variety', 'Season', 'Grade', 'Unit'],
+            'recommended_modules' => [
+                'inventory', 'purchasing', 'sales', 'assets', 'manufacturing',
+                'accounting', 'hr', 'payroll', 'statutories', 'reports', 'currencies',
+            ],
+        ],
+        'ict_services' => [
+            'label' => 'ICT, Software & Professional Services',
+            'tagline' => 'Projects, tenders, recurring billing, CRM, service desk, e-signatures, payroll & ZIMRA.',
+            'statutory_sector' => 'ict_services',
+            'attributes' => ['Service Tier', 'SLA', 'Unit'],
+            'recommended_modules' => [
+                'projects', 'crm', 'tenders', 'compliance', 'documents', 'signatures',
+                'recurring', 'servicedesk', 'accounting', 'sales', 'hr', 'payroll', 'statutories', 'reports',
+            ],
+        ],
+        'hospitality' => [
+            'label' => 'Hospitality & Tourism',
+            'tagline' => 'POS, inventory & recipes, accounting, payroll, loyalty & fiscalisation.',
+            'statutory_sector' => 'hospitality',
+            'attributes' => ['Category', 'Unit'],
+            'recommended_modules' => [
+                'inventory', 'pos', 'sales', 'purchasing', 'accounting',
+                'hr', 'payroll', 'loyalty', 'fiscalisation', 'statutories', 'reports', 'currencies',
+            ],
+        ],
+        'ngo_public' => [
+            'label' => 'NGO, Education & Public Sector',
+            'tagline' => 'Projects & grants, procurement, compliance vault, document management, HR & payroll.',
+            'statutory_sector' => 'ngo_public',
+            'attributes' => ['Programme', 'Grant Code', 'Unit'],
+            'recommended_modules' => [
+                'projects', 'purchasing', 'accounting', 'assets', 'compliance',
+                'documents', 'signatures', 'hr', 'payroll', 'statutories', 'reports',
+            ],
+        ],
+        'apparel' => [
+            'label' => 'Apparel, Fashion & Lifestyle Retail',
+            'tagline' => 'Size/colour variants, POS, loyalty, multi-branch retail & fiscalisation.',
+            'statutory_sector' => 'retail',
+            'attributes' => ['Size', 'Colour', 'Brand', 'Age group', 'Season'],
+            'recommended_modules' => [
+                'inventory', 'pos', 'sales', 'purchasing', 'accounting',
+                'loyalty', 'fiscalisation', 'statutories', 'reports',
+            ],
+        ],
+        'electronics' => [
+            'label' => 'Electronics, Computers & Hardware',
+            'tagline' => 'Serialised stock, warranty service desk, POS, B2B sales, tenders & fiscalisation.',
+            'statutory_sector' => 'retail',
+            'attributes' => ['Brand', 'Model', 'Processor', 'RAM', 'Storage', 'Warranty months', 'Serial number'],
+            'recommended_modules' => [
+                'inventory', 'pos', 'sales', 'purchasing', 'servicedesk',
+                'tenders', 'accounting', 'fiscalisation', 'statutories', 'reports',
+            ],
+        ],
     ],
 ];

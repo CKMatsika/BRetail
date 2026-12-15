@@ -30,4 +30,7 @@ return [
     'campaigns' => ['name' => 'WhatsApp & email campaigns', 'phase' => 13, 'available' => true, 'depends' => ['sales']],
     'fiscalisation' => ['name' => 'Virtual fiscal device (ZIMRA VFD)', 'phase' => 14, 'available' => true, 'depends' => ['administration']],
     'statutories' => ['name' => 'Tax & Statutories (ZIMRA)', 'phase' => 15, 'available' => true, 'depends' => ['administration']],
+    'construction_qs' => ['name' => 'Construction QS, Surveys, BOQs & IPCs', 'phase' => 16, 'available' => true, 'depends' => ['projects']],
+    'construction_site' => ['name' => 'Site Stores, Materials & BOQ Reconciliation', 'phase' => 16, 'available' => true, 'depends' => ['projects', 'inventory']],
+    'construction_pm' => ['name' => 'Construction PM (Gantt, Delays, Risks, QA/QC, SHEQ & Handover)', 'phase' => 16, 'available' => true, 'depends' => ['projects']],
 ];

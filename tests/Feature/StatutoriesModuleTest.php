@@ -271,8 +271,8 @@ class StatutoriesModuleTest extends TestCase
 
         // PAYE + AIDS Levy = 2,060
         $this->assertEquals(2060.00, (float) $filings['paye_p2']['total_payable']);
-        // NSSA POBS (630) + WCIF (1.5% of 10,000 = 150) = 780
-        $this->assertEquals(780.00, (float) $filings['nssa_p4']['total_payable']);
+        // NSSA POBS (630) + Retail WCIF (1.25% of 10,000 = 125) = 755
+        $this->assertEquals(755.00, (float) $filings['nssa_p4']['total_payable']);
         // ZIMDEF (1% of 10,000) = 100
         $this->assertEquals(100.00, (float) $filings['zimdef']['total_payable']);
         // SDF (0.5% of 10,000) = 50

@@ -46,7 +46,7 @@ class WorkspaceController
     public function page(Request $r, string $section = 'dashboard')
     {
         $permission = match ($section) {
-            'team' => 'users.view','devices' => 'devices.manage','company' => 'company.view','modules' => 'modules.view','audit' => 'audit.view','tenders' => 'tenders.view','compliance' => 'compliance.view','documents' => 'documents.view','projects' => 'projects.view','crm' => 'crm.view','signatures' => 'signatures.view','recurring' => 'recurring.view','servicedesk' => 'servicedesk.view','assets' => 'assets.view','campaigns' => 'campaigns.view','statutories' => 'statutories.view',default => "$section.view"
+            'team' => 'users.view','devices' => 'devices.manage','company' => 'company.view','modules' => 'modules.view','audit' => 'audit.view','tenders' => 'tenders.view','compliance' => 'compliance.view','documents' => 'documents.view','projects' => 'projects.view','crm' => 'crm.view','signatures' => 'signatures.view','recurring' => 'recurring.view','servicedesk' => 'servicedesk.view','assets' => 'assets.view','campaigns' => 'campaigns.view','statutories' => 'statutories.view','construction_qs' => 'construction.view','construction_site' => 'construction.view','construction_pm' => 'construction.view',default => "$section.view"
         };
         $this->permit($r, $permission);
         $company = Company::firstOrFail();
@@ -84,6 +84,15 @@ class WorkspaceController
         }
         if ($section === 'statutories' && $r->user()->canDo('statutories.view')) {
             $data['statutories_data'] = app(\App\Services\Suite\StatutoriesService::class)->dashboard($r->user());
+        }
+        if ($section === 'construction_qs' && $r->user()->canDo('construction.view')) {
+            $data['construction_qs_data'] = app(\App\Services\Suite\ConstructionService::class)->qsDashboard($r->user());
+        }
+        if ($section === 'construction_site' && $r->user()->canDo('construction.view')) {
+            $data['construction_site_data'] = app(\App\Services\Suite\ConstructionService::class)->siteDashboard($r->user());
+        }
+        if ($section === 'construction_pm' && $r->user()->canDo('construction.view')) {
+            $data['construction_pm_data'] = app(\App\Services\Suite\ConstructionService::class)->pmDashboard($r->user());
         }
         if ($section === 'team') {
             $data['users'] = User::where('tenant_id', $r->user()->tenant_id)->with('role', 'branches')->get()->map(fn ($u) => [...$u->only('id', 'name', 'email', 'active'), 'role' => $u->role?->name, 'role_id' => $u->role_id, 'branch_ids' => $u->branches->pluck('id')]);
@@ -186,6 +195,59 @@ class WorkspaceController
         $registry->configure($key, $data['enabled'], ['preferred' => $data['preferred']]);
 
         return back()->with('success', 'Module preference saved.');
+    }
+
+    public function applyIndustryPreset(Request $r)
+    {
+        $this->permit($r, 'modules.configure');
+        $data = $r->validate([
+            'industry' => ['required', Rule::in(array_keys(config('retail.templates')))],
+        ]);
+        $template = config('retail.templates.'.$data['industry']);
+        $company = Company::firstOrFail();
+        $company->update(['industry' => $data['industry']]);
+
+        $allModules = config('modules');
+        $toEnable = [];
+        $addWithDeps = function (string $key) use (&$addWithDeps, &$toEnable, $allModules): void {
+            if (isset($toEnable[$key]) || ! isset($allModules[$key])) {
+                return;
+            }
+            $toEnable[$key] = true;
+            foreach ($allModules[$key]['depends'] ?? [] as $dep) {
+                $addWithDeps($dep);
+            }
+        };
+        foreach ($template['recommended_modules'] ?? [] as $mKey) {
+            $addWithDeps($mKey);
+        }
+
+        foreach (array_keys($toEnable) as $mKey) {
+            TenantModule::updateOrCreate(
+                ['key' => $mKey],
+                ['enabled' => true, 'settings' => ['preferred' => true]]
+            );
+        }
+
+        $statSector = $template['statutory_sector'] ?? null;
+        if ($statSector && \Illuminate\Support\Facades\Schema::hasTable('statutory_profiles')) {
+            $preset = \App\Services\Suite\StatutoriesService::SECTORS[$statSector] ?? null;
+            if ($preset) {
+                \App\Models\StatutoryProfile::updateOrCreate(
+                    ['tenant_id' => $r->user()->tenant_id],
+                    [
+                        'sector' => $statSector,
+                        'wcif_rate' => $preset['wcif'],
+                        'corporate_tax_rate' => $preset['corp_tax'],
+                        'nec_name' => $preset['nec_hint'] ?? null,
+                    ]
+                );
+            }
+        }
+
+        Audit::record('company.industry_preset_applied', $data['industry'], ['enabled_count' => count($toEnable)]);
+
+        return back()->with('success', 'Applied recommended modules for '.$template['label'].'. You can still enable or disable any individual module.');
     }
 
     public function company(Request $r)
