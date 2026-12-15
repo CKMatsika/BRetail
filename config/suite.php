@@ -15,6 +15,7 @@ return [
             'construction.view', 'construction.manage',
             'legal.view', 'legal.manage',
             'governance.view', 'governance.manage',
+            'strategy.view', 'strategy.checkin', 'strategy.manage',
         ],
         'Branch Manager' => [
             'projects.view', 'projects.manage',
@@ -29,6 +30,7 @@ return [
             'construction.view', 'construction.manage',
             'legal.view', 'legal.manage',
             'governance.view', 'governance.manage',
+            'strategy.view', 'strategy.checkin',
         ],
         'Accountant' => [
             'projects.view', 'projects.manage',
@@ -42,6 +44,7 @@ return [
             'construction.view', 'construction.manage',
             'legal.view', 'legal.manage',
             'governance.view', 'governance.manage',
+            'strategy.view', 'strategy.checkin',
         ],
         'Sales Assistant' => [
             'crm.view', 'crm.manage',
@@ -56,10 +59,11 @@ return [
             'signatures.view',
             'assets.view', 'assets.manage',
             'construction.view', 'construction.manage',
+            'strategy.view', 'strategy.checkin',
         ],
         'Auditor' => [
             'projects.view', 'crm.view', 'signatures.view', 'recurring.view',
-            'servicedesk.view', 'assets.view', 'campaigns.view', 'fiscalisation.view', 'statutories.view', 'construction.view', 'legal.view', 'governance.view',
+            'servicedesk.view', 'assets.view', 'campaigns.view', 'fiscalisation.view', 'statutories.view', 'construction.view', 'legal.view', 'governance.view', 'strategy.view',
         ],
     ],
 ];

@@ -46,7 +46,7 @@ class WorkspaceController
     public function page(Request $r, string $section = 'dashboard')
     {
         $permission = match ($section) {
-            'team' => 'users.view','devices' => 'devices.manage','company' => 'company.view','modules' => 'modules.view','audit' => 'audit.view','tenders' => 'tenders.view','compliance' => 'compliance.view','documents' => 'documents.view','projects' => 'projects.view','crm' => 'crm.view','signatures' => 'signatures.view','recurring' => 'recurring.view','servicedesk' => 'servicedesk.view','assets' => 'assets.view','campaigns' => 'campaigns.view','statutories' => 'statutories.view','construction_qs' => 'construction.view','construction_site' => 'construction.view','construction_pm' => 'construction.view','legal_practice' => 'legal.view','legal_ai' => 'legal.view','corporate_governance' => 'governance.view',default => "$section.view"
+            'team' => 'users.view','devices' => 'devices.manage','company' => 'company.view','modules' => 'modules.view','audit' => 'audit.view','tenders' => 'tenders.view','compliance' => 'compliance.view','documents' => 'documents.view','projects' => 'projects.view','crm' => 'crm.view','signatures' => 'signatures.view','recurring' => 'recurring.view','servicedesk' => 'servicedesk.view','assets' => 'assets.view','campaigns' => 'campaigns.view','statutories' => 'statutories.view','construction_qs' => 'construction.view','construction_site' => 'construction.view','construction_pm' => 'construction.view','legal_practice' => 'legal.view','legal_ai' => 'legal.view','corporate_governance' => 'governance.view','strategy' => 'strategy.view',default => "$section.view"
         };
         $this->permit($r, $permission);
         $company = Company::firstOrFail();
@@ -102,6 +102,9 @@ class WorkspaceController
         }
         if ($section === 'corporate_governance' && $r->user()->canDo('governance.view')) {
             $data['governance_data'] = app(\App\Services\Suite\CorporateGovernanceService::class)->dashboard($r->user());
+        }
+        if ($section === 'strategy' && $r->user()->canDo('strategy.view')) {
+            $data['strategy_data'] = app(\App\Services\Suite\StrategyService::class)->dashboard($r->user());
         }
         if ($section === 'team') {
             $data['users'] = User::where('tenant_id', $r->user()->tenant_id)->with('role', 'branches')->get()->map(fn ($u) => [...$u->only('id', 'name', 'email', 'active'), 'role' => $u->role?->name, 'role_id' => $u->role_id, 'branch_ids' => $u->branches->pluck('id')]);

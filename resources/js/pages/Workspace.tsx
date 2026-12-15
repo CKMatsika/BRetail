@@ -29,6 +29,7 @@ import ConstructionPmHub, { ConstructionPmData } from "../components/Constructio
 import LegalPracticeHub, { LegalPracticeData } from "../components/LegalPracticeHub";
 import LegalAiHub, { LegalAiData } from "../components/LegalAiHub";
 import CorporateGovernanceHub, { GovernanceData } from "../components/CorporateGovernanceHub";
+import StrategyHub, { StrategyData } from "../components/StrategyHub";
 import { useDialog } from "../useDialog";
 import { Link, router, useForm, usePage } from "@inertiajs/react";
 import {
@@ -128,6 +129,7 @@ type Props = InventoryProps &
         legal_practice_data?: LegalPracticeData;
         legal_ai_data?: LegalAiData;
         governance_data?: GovernanceData;
+        strategy_data?: StrategyData;
         user: { id: number; name: string };
         role: string;
         permissions: string[];
@@ -210,6 +212,7 @@ const nav = [
     { key: "legal_practice", label: "Legal Practice & Trust", icon: Briefcase, permission: "legal.view" },
     { key: "legal_ai", label: "Legal AI Vault", icon: Sparkles, permission: "legal.view" },
     { key: "corporate_governance", label: "CoSec & Governance", icon: Gavel, permission: "governance.view" },
+    { key: "strategy", label: "Strategy & OKRs", icon: Target, permission: "strategy.view" },
     { key: "manufacturing", label: "Manufacturing", icon: Factory, permission: "manufacturing.view" },
     {
         key: "sales",
@@ -313,6 +316,7 @@ const navigationOrder = [
     "legal_practice",
     "legal_ai",
     "corporate_governance",
+    "strategy",
     "inventory",
     "manufacturing",
     "loyalty",
@@ -1600,6 +1604,9 @@ export default function Workspace(p: Props) {
                             initialData={p.governance_data}
                             canManage={can("governance.manage")}
                         />
+                    )}
+                    {p.section === "strategy" && (
+                        <StrategyHub initialData={p.strategy_data} />
                     )}
                     {p.section === "audit" && (
                         <section className="panel">

@@ -36,4 +36,5 @@ return [
     'legal_practice' => ['name' => 'Legal Practice (Matters, Court Diary, Billing & LSZ Trust)', 'phase' => 17, 'available' => true, 'depends' => ['administration']],
     'legal_ai' => ['name' => 'Betterlink Legal AI (Vault, Contract Review & Drafting)', 'phase' => 17, 'available' => true, 'depends' => ['legal_practice']],
     'corporate_governance' => ['name' => 'Company Secretary & In-House Legal (COBE & CLM)', 'phase' => 17, 'available' => true, 'depends' => ['administration']],
+    'strategy' => ['name' => 'Strategy & Balanced Scorecard (OKRs)', 'phase' => 18, 'available' => true, 'depends' => ['administration']],
 ];
