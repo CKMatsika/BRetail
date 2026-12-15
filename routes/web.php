@@ -145,7 +145,13 @@ Route::middleware(['auth', 'tenant'])->controller(\App\Http\Controllers\LegalCon
     Route::patch('/legal/time-entries/{id}', 'updateTimeEntry')->whereNumber('id')->middleware('module:legal_practice');
     Route::delete('/legal/time-entries/{id}', 'destroyTimeEntry')->whereNumber('id')->middleware('module:legal_practice');
     Route::post('/legal/matters/{id}/bill-wip', 'billMatterWip')->whereNumber('id')->middleware('module:legal_practice');
+    Route::post('/legal/matters/{id}/statement-delivered', 'markStatementDelivered')->whereNumber('id')->middleware('module:legal_practice');
     Route::post('/legal/trust-transactions', 'storeTrustTransaction')->middleware('module:legal_practice');
+    Route::post('/legal/trust-transactions/{id}/approve', 'approveTrustTransaction')->whereNumber('id')->middleware('module:legal_practice');
+    Route::post('/legal/trust-transactions/{id}/reject', 'rejectTrustTransaction')->whereNumber('id')->middleware('module:legal_practice');
+    Route::post('/legal/trust-reconciliations', 'saveTrustReconciliation')->middleware('module:legal_practice');
+    Route::post('/legal/tariff-calculate', 'calculateTariff')->middleware('module:legal_practice');
+    Route::get('/legal/audit-pack', 'auditPackView')->middleware('module:legal_practice');
     Route::get('/legal/matters/{id}/statement', 'matterStatementView')->whereNumber('id')->middleware('module:legal_practice');
 
     Route::get('/legal/ai/data', 'aiData')->middleware('module:legal_ai');

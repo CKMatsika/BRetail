@@ -217,4 +217,89 @@ class LegalSuiteTest extends TestCase
         $this->patchJson("/legal/ai/drafts/{$draft['id']}", ['content' => 'Updated partner-edited letter of demand.', 'status' => 'partner_reviewed'])->assertOk();
         $this->deleteJson("/legal/ai/drafts/{$draft['id']}")->assertOk();
     }
+
+    public function test_lsz_dual_signatory_3way_reconciliation_tariff_bylaw_70e_and_audit_pack(): void
+    {
+        $partner1 = $this->onboardLawFirm(true);
+        $partner2 = new \App\Models\User([
+            'name' => 'Senior Partner Two',
+            'email' => 'partner2@lawfirm.test',
+            'password' => 'SecurePassword123',
+            'active' => true,
+        ]);
+        $partner2->tenant_id = $partner1->tenant_id;
+        $partner2->role_id = $partner1->role_id;
+        $partner2->save();
+        $branchId = $partner1->branches()->value('branches.id');
+        $partner2->branches()->attach($branchId, ['tenant_id' => $partner1->tenant_id]);
+
+        $this->actingAs($partner1);
+
+        $matter = $this->postJson('/legal/matters', [
+            'title' => 'Stand 888 Conveyancing Transfer',
+            'practice_area' => 'conveyancing',
+            'client_name' => 'Harare Estates Ltd',
+            'hourly_rate' => 250,
+            'is_confidential' => true,
+        ])->assertCreated()->json('matter');
+
+        // Deposit $10,000 into LSZ Trust
+        $this->postJson('/legal/trust-transactions', [
+            'matter_id' => $matter['id'],
+            'transaction_type' => 'deposit',
+            'transaction_date' => now()->toDateString(),
+            'payee_or_payer' => 'Harare Estates Ltd',
+            'description' => 'Conveyancing purchase escrow',
+            'amount' => 10000.00,
+        ])->assertCreated();
+
+        // Multi-user firm -> outgoing disbursement automatically queues for 2nd signatory approval!
+        $pending = $this->postJson('/legal/trust-transactions', [
+            'matter_id' => $matter['id'],
+            'transaction_type' => 'disbursement',
+            'transaction_date' => now()->toDateString(),
+            'payee_or_payer' => 'ZIMRA Capital Gains Tax',
+            'description' => 'CGT Clearance Payment',
+            'amount' => 2500.00,
+        ])->assertCreated()->json('transaction');
+        $this->assertSame('pending_approval', $pending['approval_status']);
+
+        // Maker (partner1) CANNOT approve their own trust payout (422)
+        $this->postJson("/legal/trust-transactions/{$pending['id']}/approve")->assertStatus(422);
+
+        // Second signatory (partner2) approves -> posts to GL & balance drops to $7,500
+        $this->actingAs($partner2);
+        $approved = $this->postJson("/legal/trust-transactions/{$pending['id']}/approve")->assertOk()->json('transaction');
+        $this->assertSame('approved', $approved['approval_status']);
+        $this->assertEquals(7500.00, (float) $approved['running_balance']);
+
+        // Monthly 3-Way Trust Reconciliation (Bank $7,500 = GL 1090 $7,500 = Client Sub-Ledger $7,500)
+        $recon = $this->postJson('/legal/trust-reconciliations', [
+            'reconciliation_month' => now()->format('Y-m'),
+            'statement_date' => now()->toDateString(),
+            'bank_statement_balance' => 7500.00,
+            'deposits_in_transit' => 0,
+            'unpresented_payments' => 0,
+        ])->assertCreated()->json('reconciliation');
+        $this->assertTrue($recon['is_balanced']);
+        $this->assertSame('certified', $recon['status']);
+
+        // LSZ Conveyancing Tariff Calculator (S.I. 104 of 2024) on $100,000 property
+        // 4% on $50k ($2,000) + 3% on $50k ($1,500) = $3,500 fee + 15.5% VAT ($542.50)
+        $tariff = $this->postJson('/legal/tariff-calculate', [
+            'tariff_type' => 'conveyancing_transfer',
+            'property_value' => 100000,
+        ])->assertOk()->json();
+        $this->assertEquals(3500.00, (float) $tariff['professional_fee']);
+        $this->assertEquals(542.50, (float) $tariff['vat_amount']);
+
+        // By-Law 70E Client Statement Delivery Log
+        $this->postJson("/legal/matters/{$matter['id']}/statement-delivered")->assertOk();
+
+        // One-Click Printable LSZ Section 81 / By-Law 71C Audit Pack
+        $this->get('/legal/audit-pack')
+            ->assertOk()
+            ->assertSee('LAW SOCIETY OF ZIMBABWE (LSZ) — TRUST AUDIT PACK')
+            ->assertSee('7,500.00');
+    }
 }

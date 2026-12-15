@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { AlertTriangle, Briefcase, CalendarClock, CheckCircle2, Clock, Landmark, Pencil, Printer, Receipt, RefreshCw, Search, ShieldCheck, Trash2 } from "lucide-react";
+import { AlertTriangle, Briefcase, Calculator, CalendarClock, CheckCircle2, Clock, FileCheck, Landmark, Lock, Pencil, Printer, Receipt, RefreshCw, Search, ShieldCheck, Trash2 } from "lucide-react";
 
 export type LegalPracticeData = {
     currency: string;
@@ -20,6 +20,8 @@ export type LegalPracticeData = {
         opened_on: string;
         trust_balance: number;
         unbilled_wip: number;
+        last_statement_sent_at?: string | null;
+        is_confidential?: boolean;
     }>;
     court_dates: Array<{
         id: number;
@@ -37,7 +39,16 @@ export type LegalPracticeData = {
         urgency: string;
     }>;
     time_entries: Array<{ id: number; entry_type: string; entry_date: string; attorney_name: string; description: string; hours: string | number; rate: string | number; amount: string | number; billed: boolean; reference: string | null }>;
-    trust_transactions: Array<{ id: number; transaction_type: string; transaction_date: string; reference: string | null; payee_or_payer: string; description: string; amount: string | number; running_balance: string | number }>;
+    trust_transactions: Array<{ id: number; transaction_type: string; transaction_date: string; reference: string | null; payee_or_payer: string; description: string; amount: string | number; running_balance: string | number; approval_status?: string }>;
+    pending_trust_approvals?: Array<{ id: number; matter_number: string | null; client_name: string | null; transaction_type: string; transaction_date: string; payee_or_payer: string; description: string; amount: string | number }>;
+    trust_reconciliations?: Array<{ id: number; reconciliation_month: string; statement_date: string; bank_statement_balance: string | number; adjusted_bank_balance: string | number; trust_cashbook_balance: string | number; client_subledger_total: string | number; is_balanced: boolean; status: string }>;
+    partner_radar?: {
+        pending_trust_approvals_count: number;
+        dormant_trust_count: number;
+        bylaw_70e_overdue_count: number;
+        prev_month: string;
+        prev_month_reconciled: boolean;
+    };
     trust_reconciliation?: {
         live_accounting_enabled: boolean;
         sub_ledger_total: number;
@@ -90,6 +101,9 @@ export default function LegalPracticeHub({ initialData, canManage }: { initialDa
     const [timeForm, setTimeForm] = useState(blankTime);
 
     const [trustForm, setTrustForm] = useState({ transaction_type: "deposit", transaction_date: today, reference: "", payee_or_payer: "", description: "", amount: "" });
+    const [reconForm, setReconForm] = useState({ reconciliation_month: today.slice(0, 7), statement_date: today, bank_statement_balance: "", deposits_in_transit: "0", unpresented_payments: "0", notes: "" });
+    const [tariffForm, setTariffForm] = useState({ tariff_type: "conveyancing_transfer", property_value: "120000", hours: "2", practitioner_tier: "partner" });
+    const [tariffResult, setTariffResult] = useState<{ professional_fee: number; vat_amount: number; disbursements: number; total_estimate: number; breakdown: Array<{ label: string; amount: number; taxable: boolean }> } | null>(null);
 
     const reload = async (matterId?: number | null) => {
         const mid = matterId ?? data?.active_matter_id;
@@ -145,13 +159,34 @@ export default function LegalPracticeHub({ initialData, canManage }: { initialDa
                         </select>
                     )}
                     {mid && (
-                        <a href={`/legal/matters/${mid}/statement`} target="_blank" rel="noreferrer" className="secondary button-link" style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-                            <Printer size={14} /> Fee Note &amp; Trust Statement
-                        </a>
+                        <>
+                            <a href={`/legal/matters/${mid}/statement`} target="_blank" rel="noreferrer" className="secondary button-link" style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                                <Printer size={14} /> By-Law 70E Statement
+                            </a>
+                            {canManage && (
+                                <button type="button" className="secondary" disabled={busy} onClick={() => runAction(() => apiJson(`/legal/matters/${mid}/statement-delivered`, "POST"))} style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                                    <FileCheck size={14} /> Log Statement Sent
+                                </button>
+                            )}
+                        </>
                     )}
+                    <a href="/legal/audit-pack" target="_blank" rel="noreferrer" className="primary button-link" style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                        <ShieldCheck size={14} /> LSZ s.81 Audit Pack
+                    </a>
                     <button className="secondary" disabled={busy} onClick={() => reload()}><RefreshCw size={14} /> Refresh</button>
                 </div>
             </div>
+
+            {/* Partner Supervision & LSZ Compliance Radar */}
+            {data.partner_radar && (
+                <div className="panel" style={{ background: "#fffbeb", borderColor: "#fcd34d", padding: "10px 14px", fontSize: 12 }}>
+                    <strong style={{ color: "#92400e" }}>Partner Supervision &amp; LSZ Compliance Radar:</strong>{" "}
+                    Pending Dual-Signatory Payouts: <strong>{data.partner_radar.pending_trust_approvals_count}</strong> ·{" "}
+                    By-Law 70E Statements Pending: <strong>{data.partner_radar.bylaw_70e_overdue_count}</strong> ·{" "}
+                    Dormant Trust (&gt;90d): <strong>{data.partner_radar.dormant_trust_count}</strong> ·{" "}
+                    3-Way Recon ({data.partner_radar.prev_month}): <strong>{data.partner_radar.prev_month_reconciled ? "CERTIFIED ✓" : "PENDING"}</strong>
+                </div>
+            )}
 
             {/* 5-Step Guided Legal Workflow Strip */}
             <div className="panel" style={{ background: "#f0fdf4", borderColor: "#86efac", padding: "10px 14px", fontSize: 12 }}>
@@ -276,7 +311,10 @@ export default function LegalPracticeHub({ initialData, canManage }: { initialDa
                             <tbody>
                                 {data.matters.map((m) => (
                                     <tr key={m.id} style={{ background: m.id === mid ? "#f0fdf4" : undefined }}>
-                                        <td onClick={() => reload(m.id)} style={{ cursor: "pointer" }}><strong>{m.matter_number}</strong></td>
+                                        <td onClick={() => reload(m.id)} style={{ cursor: "pointer" }}>
+                                            <strong>{m.matter_number}</strong>
+                                            {m.is_confidential && <span title="Ethical Wall Active" style={{ marginLeft: 4 }}><Lock size={12} color="#b45309" /></span>}
+                                        </td>
                                         <td onClick={() => reload(m.id)} style={{ cursor: "pointer" }}><strong>{m.title}</strong>{m.court_forum ? <small className="muted" style={{ display: "block" }}>{m.court_forum}</small> : null}</td>
                                         <td>{data.practice_areas[m.practice_area] ?? m.practice_area}</td>
                                         <td>{m.client_name}{m.opposing_party ? <small className="muted" style={{ display: "block" }}>vs {m.opposing_party}</small> : null}</td>
@@ -440,6 +478,77 @@ export default function LegalPracticeHub({ initialData, canManage }: { initialDa
                             </div>
                         </form>
                     )}
+                    {/* LSZ Conveyancing & General Tariff Calculator (S.I. 104 of 2024) */}
+                    {canManage && mid && (
+                        <div className="panel" style={{ background: "#f8fafc" }}>
+                            <h3 style={{ marginTop: 0, display: "flex", alignItems: "center", gap: 6 }}>
+                                <Calculator size={16} color="#145e4b" /> LSZ General Tariff &amp; Conveyancing Fee Calculator (S.I. 104 of 2024)
+                            </h3>
+                            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 8, alignItems: "end" }}>
+                                <label className="field">Tariff Schedule
+                                    <select value={tariffForm.tariff_type} onChange={(e) => setTariffForm({ ...tariffForm, tariff_type: e.target.value })}>
+                                        <option value="conveyancing_transfer">Conveyancing Transfer (Sliding Scale)</option>
+                                        <option value="mortgage_bond">Mortgage Bond Registration (2%)</option>
+                                        <option value="general_hourly">LSZ General Hourly Tariff</option>
+                                    </select>
+                                </label>
+                                {tariffForm.tariff_type !== "general_hourly" ? (
+                                    <label className="field">Property / Bond Value ({cur})
+                                        <input type="number" step="0.01" value={tariffForm.property_value} onChange={(e) => setTariffForm({ ...tariffForm, property_value: e.target.value })} />
+                                    </label>
+                                ) : (
+                                    <>
+                                        <label className="field">Practitioner Band
+                                            <select value={tariffForm.practitioner_tier} onChange={(e) => setTariffForm({ ...tariffForm, practitioner_tier: e.target.value })}>
+                                                <option value="senior_partner">Senior Partner ($300/hr)</option>
+                                                <option value="partner">Partner ($220/hr)</option>
+                                                <option value="associate">Associate ($150/hr)</option>
+                                                <option value="articled_clerk">Articled Clerk ($80/hr)</option>
+                                            </select>
+                                        </label>
+                                        <label className="field">Hours<input type="number" step="0.25" value={tariffForm.hours} onChange={(e) => setTariffForm({ ...tariffForm, hours: e.target.value })} /></label>
+                                    </>
+                                )}
+                                <button type="button" className="secondary" disabled={busy} onClick={async () => {
+                                    setBusy(true);
+                                    try {
+                                        const r = await apiJson("/legal/tariff-calculate", "POST", {
+                                            tariff_type: tariffForm.tariff_type,
+                                            property_value: Number(tariffForm.property_value || 0),
+                                            hours: Number(tariffForm.hours || 0),
+                                            practitioner_tier: tariffForm.practitioner_tier,
+                                        });
+                                        setTariffResult(r);
+                                    } catch (e: any) { setError(e.message); } finally { setBusy(false); }
+                                }}>Calculate LSZ Fee</button>
+                            </div>
+                            {tariffResult && (
+                                <div style={{ marginTop: 10, padding: 10, borderRadius: 8, background: "#fff", border: "1px solid #cbd5e1", fontSize: 13 }}>
+                                    <div><strong>Professional Fee:</strong> {cur} {fmt(tariffResult.professional_fee)} · <strong>VAT (15.5%):</strong> {cur} {fmt(tariffResult.vat_amount)} · <strong>Disbursements (0% VAT):</strong> {cur} {fmt(tariffResult.disbursements)} · <strong>Total: {cur} {fmt(tariffResult.total_estimate)}</strong></div>
+                                    <button type="button" className="primary" style={{ marginTop: 8, fontSize: 12 }} disabled={busy} onClick={() => runAction(async () => {
+                                        await apiJson("/legal/time-entries", "POST", {
+                                            matter_id: mid,
+                                            entry_type: "fixed_tariff",
+                                            entry_date: today,
+                                            description: `LSZ Tariff Fee (${tariffResult.tariff_type.replaceAll("_", " ")})`,
+                                            amount: tariffResult.professional_fee,
+                                        });
+                                        if (tariffResult.disbursements > 0) {
+                                            await apiJson("/legal/time-entries", "POST", {
+                                                matter_id: mid,
+                                                entry_type: "disbursement",
+                                                entry_date: today,
+                                                description: `LSZ Stamp Duty & Deeds Disbursements (${tariffResult.tariff_type.replaceAll("_", " ")})`,
+                                                amount: tariffResult.disbursements,
+                                            });
+                                        }
+                                        return { message: "LSZ tariff fee & disbursements posted to matter WIP." };
+                                    })}>Post Breakdown to Matter Billing</button>
+                                </div>
+                            )}
+                        </div>
+                    )}
+
                     <div className="panel">
                         <h3 style={{ marginTop: 0 }}>Time &amp; Disbursements — {activeMatter?.matter_number ?? "Select a Matter"}</h3>
                         <table className="data-table">
@@ -518,6 +627,57 @@ export default function LegalPracticeHub({ initialData, canManage }: { initialDa
                             <button className="primary" type="submit" disabled={busy}>Post LSZ Trust Entry</button>
                         </form>
                     )}
+                    {/* Dual-Signatory Partner Approval Queue */}
+                    {(data.pending_trust_approvals?.length ?? 0) > 0 && (
+                        <div className="panel" style={{ background: "#fffbeb", borderColor: "#fcd34d" }}>
+                            <h3 style={{ marginTop: 0, color: "#92400e" }}>Pending Dual-Signatory Partner Approvals ({data.pending_trust_approvals!.length})</h3>
+                            <table className="data-table">
+                                <thead><tr><th>Date</th><th>Matter</th><th>Type</th><th>Payee</th><th>Description</th><th style={{ textAlign: "right" }}>Amount</th>{canManage && <th>2nd Signatory Action</th>}</tr></thead>
+                                <tbody>
+                                    {data.pending_trust_approvals!.map((p) => (
+                                        <tr key={p.id}>
+                                            <td>{p.transaction_date}</td>
+                                            <td><strong>{p.matter_number}</strong></td>
+                                            <td>{p.transaction_type.toUpperCase()}</td>
+                                            <td>{p.payee_or_payer}</td>
+                                            <td>{p.description}</td>
+                                            <td style={{ textAlign: "right" }}><strong>{cur} {fmt(p.amount)}</strong></td>
+                                            {canManage && (
+                                                <td style={{ whiteSpace: "nowrap" }}>
+                                                    <button type="button" className="primary" style={{ padding: "3px 8px", fontSize: 12, marginRight: 4 }} disabled={busy} onClick={() => runAction(() => apiJson(`/legal/trust-transactions/${p.id}/approve`, "POST"))}>Approve &amp; Post</button>
+                                                    <button type="button" className="secondary" style={{ padding: "3px 8px", fontSize: 12, color: "#b91c1c" }} disabled={busy} onClick={() => {
+                                                        const reason = prompt("Reason for rejecting trust payout:");
+                                                        if (reason) runAction(() => apiJson(`/legal/trust-transactions/${p.id}/reject`, "POST", { reason }));
+                                                    }}>Reject</button>
+                                                </td>
+                                            )}
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+
+                    {/* Monthly 3-Way Trust Reconciliation (LSZ Section 81 / By-Law 71C) */}
+                    {canManage && (
+                        <form className="panel" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(155px, 1fr))", gap: 8, alignItems: "end" }} onSubmit={(e) => {
+                            e.preventDefault();
+                            runAction(() => apiJson("/legal/trust-reconciliations", "POST", {
+                                ...reconForm,
+                                bank_statement_balance: Number(reconForm.bank_statement_balance || 0),
+                                deposits_in_transit: Number(reconForm.deposits_in_transit || 0),
+                                unpresented_payments: Number(reconForm.unpresented_payments || 0),
+                            }));
+                        }}>
+                            <div style={{ gridColumn: "1 / -1", fontWeight: 700, fontSize: 13, color: "#145e4b" }}>Monthly 3-Way Trust Reconciliation (Bank Statement = GL 1090 Cashbook = Client Sub-Ledgers)</div>
+                            <label className="field">Month<input type="month" required value={reconForm.reconciliation_month} onChange={(e) => setReconForm({ ...reconForm, reconciliation_month: e.target.value })} /></label>
+                            <label className="field">Bank Statement Closing ({cur})<input type="number" step="0.01" required value={reconForm.bank_statement_balance} onChange={(e) => setReconForm({ ...reconForm, bank_statement_balance: e.target.value })} /></label>
+                            <label className="field">+ Deposits in Transit<input type="number" step="0.01" value={reconForm.deposits_in_transit} onChange={(e) => setReconForm({ ...reconForm, deposits_in_transit: e.target.value })} /></label>
+                            <label className="field">- Unpresented EFTs<input type="number" step="0.01" value={reconForm.unpresented_payments} onChange={(e) => setReconForm({ ...reconForm, unpresented_payments: e.target.value })} /></label>
+                            <button className="primary" type="submit" disabled={busy}>Run &amp; Certify 3-Way Recon</button>
+                        </form>
+                    )}
+
                     <div className="panel">
                         <h3 style={{ marginTop: 0 }}>LSZ Client Trust Ledger — {activeMatter?.matter_number ?? ""} (Balance: {cur} {fmt(activeMatter?.trust_balance ?? 0)})</h3>
                         <table className="data-table">

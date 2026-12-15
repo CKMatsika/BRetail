@@ -12,6 +12,7 @@ use App\Models\LegalAiDraft;
 use App\Models\LegalCourtDate;
 use App\Models\LegalMatter;
 use App\Models\LegalTimeEntry;
+use App\Models\LegalTrustReconciliation;
 use App\Models\LegalTrustTransaction;
 use App\Models\LegalVaultDocument;
 use App\Models\User;
@@ -149,14 +150,32 @@ final class LegalService
     {
         $this->permit($user, 'legal.view');
         $currency = Company::where('tenant_id', $user->tenant_id)->value('base_currency') ?: 'USD';
-        $matters = LegalMatter::where('tenant_id', $user->tenant_id)->orderByDesc('id')->get();
+        $isSuperUser = in_array('*', $user->role?->permissions ?? [], true);
+        $matters = LegalMatter::where('tenant_id', $user->tenant_id)
+            ->orderByDesc('id')
+            ->get()
+            ->filter(function ($m) use ($user, $isSuperUser) {
+                if (! $m->is_confidential || $isSuperUser) {
+                    return true;
+                }
+                $allowed = is_array($m->ethical_wall_user_ids) ? $m->ethical_wall_user_ids : [];
+
+                return in_array($user->id, array_map('intval', $allowed), true);
+            })
+            ->values();
         $activeMatterId = $matterId && $matters->contains('id', $matterId) ? $matterId : $matters->first()?->id;
 
-        $trustByMatter = LegalTrustTransaction::where('tenant_id', $user->tenant_id)
-            ->orderBy('id')
-            ->get()
+        $allTrustTxs = LegalTrustTransaction::where('tenant_id', $user->tenant_id)->orderBy('id')->get();
+        $approvedTrustTxs = $allTrustTxs->where('approval_status', 'approved');
+        $pendingTrustTxs = $allTrustTxs->where('approval_status', 'pending_approval')->values();
+
+        $trustByMatter = $approvedTrustTxs
             ->groupBy('matter_id')
             ->map(fn ($txs) => round((float) $txs->last()->running_balance, 2));
+
+        $lastTrustDateByMatter = $approvedTrustTxs
+            ->groupBy('matter_id')
+            ->map(fn ($txs) => $txs->last()->transaction_date);
 
         $wipByMatter = LegalTimeEntry::where('tenant_id', $user->tenant_id)
             ->where('billable', true)
@@ -219,6 +238,46 @@ final class LegalService
             }
         }
 
+        $reconciliations = LegalTrustReconciliation::where('tenant_id', $user->tenant_id)
+            ->orderByDesc('reconciliation_month')
+            ->limit(12)
+            ->get();
+
+        // Partner Supervision & LSZ Compliance Radar
+        $dormantTrustMatters = [];
+        $bylaw70eOverdue = [];
+        $ninetyDaysAgo = now()->subDays(90)->startOfDay();
+        foreach ($matters as $m) {
+            $bal = (float) ($trustByMatter[$m->id] ?? 0);
+            $lastTxDate = $lastTrustDateByMatter[$m->id] ?? null;
+            if ($bal > 0 && $lastTxDate && Carbon::parse($lastTxDate)->lt($ninetyDaysAgo)) {
+                $dormantTrustMatters[] = [
+                    'matter_id' => $m->id,
+                    'matter_number' => $m->matter_number,
+                    'client_name' => $m->client_name,
+                    'balance' => $bal,
+                    'last_movement' => $lastTxDate instanceof \DateTimeInterface ? $lastTxDate->format('Y-m-d') : (string) $lastTxDate,
+                ];
+            }
+            if ($lastTxDate && (! $m->last_statement_sent_at || Carbon::parse($m->last_statement_sent_at)->lt(Carbon::parse($lastTxDate)))) {
+                $bylaw70eOverdue[] = [
+                    'matter_id' => $m->id,
+                    'matter_number' => $m->matter_number,
+                    'client_name' => $m->client_name,
+                    'balance' => $bal,
+                ];
+            }
+        }
+        $prevMonth = now()->subMonthNoOverflow()->format('Y-m');
+        $prevMonthReconciled = $reconciliations->contains(fn ($r) => $r->reconciliation_month === $prevMonth && $r->is_balanced);
+
+        $matterLookup = $matters->keyBy('id');
+        $pendingApprovals = $pendingTrustTxs->map(fn ($t) => [
+            ...$t->toArray(),
+            'matter_number' => $matterLookup->get($t->matter_id)?->matter_number,
+            'client_name' => $matterLookup->get($t->matter_id)?->client_name,
+        ])->values()->all();
+
         return [
             'currency' => $currency,
             'practice_areas' => self::PRACTICE_AREAS,
@@ -227,12 +286,23 @@ final class LegalService
             'court_dates' => $courtDates,
             'time_entries' => $timeEntries,
             'trust_transactions' => $trustTransactions,
+            'pending_trust_approvals' => $pendingApprovals,
+            'trust_reconciliations' => $reconciliations->all(),
             'trust_reconciliation' => [
                 'live_accounting_enabled' => $liveAccounting,
                 'sub_ledger_total' => $subLedgerTotal,
                 'gl_trust_bank_1090' => $glTrustBank,
                 'gl_trust_creditors_2090' => $glTrustCreditors,
                 'is_reconciled' => ! $liveAccounting || (abs($glTrustBank - $glTrustCreditors) < 0.01 && abs($glTrustBank - $subLedgerTotal) < 0.01),
+            ],
+            'partner_radar' => [
+                'pending_trust_approvals_count' => count($pendingApprovals),
+                'dormant_trust_count' => count($dormantTrustMatters),
+                'dormant_trust_matters' => $dormantTrustMatters,
+                'bylaw_70e_overdue_count' => count($bylaw70eOverdue),
+                'bylaw_70e_overdue' => $bylaw70eOverdue,
+                'prev_month' => $prevMonth,
+                'prev_month_reconciled' => $prevMonthReconciled,
             ],
             'summary' => [
                 'active_matters' => $matters->whereIn('status', ['open', 'active'])->count(),
@@ -345,6 +415,8 @@ final class LegalService
             'status' => $data['status'] ?? 'active',
             'opened_on' => $data['opened_on'] ?? now()->toDateString(),
             'conflict_checked_at' => now(),
+            'is_confidential' => (bool) ($data['is_confidential'] ?? false),
+            'ethical_wall_user_ids' => $data['ethical_wall_user_ids'] ?? ($data['is_confidential'] ?? false ? [$user->id] : null),
             'notes' => $data['notes'] ?? null,
         ]);
 
@@ -360,6 +432,7 @@ final class LegalService
         $matter->fill(collect($data)->only([
             'title', 'practice_area', 'client_name', 'opposing_party', 'opposing_counsel',
             'court_forum', 'case_reference', 'lead_attorney', 'billing_type', 'hourly_rate', 'status', 'notes',
+            'is_confidential', 'ethical_wall_user_ids',
         ])->all());
         $matter->save();
         Audit::record('legal.matter_updated', (string) $matter->id, ['status' => $matter->status]);
@@ -569,28 +642,45 @@ final class LegalService
             $matter = LegalMatter::where('tenant_id', $user->tenant_id)->lockForUpdate()->findOrFail($data['matter_id']);
             $latest = LegalTrustTransaction::where('tenant_id', $user->tenant_id)
                 ->where('matter_id', $matter->id)
+                ->where('approval_status', 'approved')
                 ->orderByDesc('id')
                 ->first();
             $currentBalance = $latest ? (float) $latest->running_balance : 0.0;
 
+            // Include pending outgoing trust requests so funds cannot be double-committed
+            $pendingOutgoing = (float) LegalTrustTransaction::where('tenant_id', $user->tenant_id)
+                ->where('matter_id', $matter->id)
+                ->where('approval_status', 'pending_approval')
+                ->whereIn('transaction_type', ['disbursement', 'fee_transfer', 'refund'])
+                ->sum('amount');
+
             $type = $data['transaction_type'];
             $amount = round((float) $data['amount'], 2);
             $isCredit = $type === 'deposit';
-            $nextBalance = $isCredit
-                ? round($currentBalance + $amount, 2)
-                : round($currentBalance - $amount, 2);
 
-            if ($nextBalance < 0) {
+            if (! $isCredit && ($currentBalance - $pendingOutgoing - $amount) < -0.001) {
                 throw ValidationException::withMessages([
                     'amount' => sprintf(
-                        'LSZ Trust Account Guard: Insufficient client trust balance (%s %s available; cannot disburse %s %s).',
+                        'LSZ Trust Account Guard: Insufficient cleared client trust balance (%s %s available after pending approvals; cannot disburse %s %s).',
                         $matter->currency,
-                        number_format($currentBalance, 2),
+                        number_format(max(0, $currentBalance - $pendingOutgoing), 2),
                         $matter->currency,
                         number_format($amount, 2)
                     ),
                 ]);
             }
+
+            // Dual-signatory (Maker-Checker) approval applies automatically to outgoing payouts in multi-user firms (or when explicitly requested)
+            $activeUserCount = User::where('tenant_id', $user->tenant_id)->where('active', true)->count();
+            $needsDualApproval = ! $isCredit && (
+                array_key_exists('require_dual_approval', $data)
+                    ? (bool) $data['require_dual_approval']
+                    : $activeUserCount > 1
+            );
+
+            $nextBalance = $needsDualApproval
+                ? $currentBalance
+                : ($isCredit ? round($currentBalance + $amount, 2) : round($currentBalance - $amount, 2));
 
             $tx = LegalTrustTransaction::create([
                 'tenant_id' => $user->tenant_id,
@@ -603,63 +693,281 @@ final class LegalService
                 'amount' => $amount,
                 'currency' => $matter->currency,
                 'running_balance' => $nextBalance,
+                'approval_status' => $needsDualApproval ? 'pending_approval' : 'approved',
+                'approved_by' => $needsDualApproval ? null : $user->id,
+                'approved_at' => $needsDualApproval ? null : now(),
                 'recorded_by' => $user->id,
             ]);
 
-            // Post LSZ-compliant double-entry journal to live General Ledger
-            $gl = $this->ensureLegalGlAccounts($user->tenant_id);
-            $amtStr = number_format($amount, 4, '.', '');
-            $ref = $tx->reference ?: ('LSZ-TR-'.$tx->id);
+            if ($needsDualApproval) {
+                Audit::record('legal.trust_pending_dual_approval', (string) $tx->id, [
+                    'matter_id' => $matter->id,
+                    'type' => $type,
+                    'amount' => $amount,
+                ]);
 
-            if ($type === 'deposit') {
-                // Dr 1090 Trust Bank / Cr 2090 Trust Creditors
-                $lines = [
-                    ['account_id' => $gl['trust_bank']->id, 'debit' => $amtStr, 'credit' => '0.0000', 'description' => "LSZ Trust Deposit — {$matter->matter_number} ({$tx->payee_or_payer})"],
-                    ['account_id' => $gl['trust_creditors']->id, 'debit' => '0.0000', 'credit' => $amtStr, 'description' => "Client Trust Liability — {$matter->matter_number}"],
-                ];
-            } elseif ($type === 'fee_transfer') {
-                // 4-line LSZ Trust-to-Business Transfer:
-                // 1) Dr 2090 Trust Creditors / Cr 1090 Trust Bank (leaves Trust)
-                // 2) Dr Business Operating Bank / Cr 1150 Legal Debtors (settles Fee Note)
-                $lines = [
-                    ['account_id' => $gl['trust_creditors']->id, 'debit' => $amtStr, 'credit' => '0.0000', 'description' => "LSZ Trust Fee Transfer — {$matter->matter_number}"],
-                    ['account_id' => $gl['trust_bank']->id, 'debit' => '0.0000', 'credit' => $amtStr, 'description' => "Trust Bank Transfer to Business — {$matter->matter_number}"],
-                    ['account_id' => $gl['business_bank']->id, 'debit' => $amtStr, 'credit' => '0.0000', 'description' => "Fees Received from LSZ Trust — {$matter->matter_number}"],
-                    ['account_id' => $gl['legal_debtors']->id, 'debit' => '0.0000', 'credit' => $amtStr, 'description' => "Client Fee Account Settled — {$matter->client_name}"],
-                ];
-            } else {
-                // Disbursement or Refund: Dr 2090 Trust Creditors / Cr 1090 Trust Bank
-                $lines = [
-                    ['account_id' => $gl['trust_creditors']->id, 'debit' => $amtStr, 'credit' => '0.0000', 'description' => "LSZ Trust {$type} — {$matter->matter_number} ({$tx->payee_or_payer})"],
-                    ['account_id' => $gl['trust_bank']->id, 'debit' => '0.0000', 'credit' => $amtStr, 'description' => "Trust Bank Payment — {$tx->description}"],
-                ];
+                return $tx->fresh();
             }
 
-            $journalNo = $this->postGlIfLive(
-                $user,
-                'legal_trust_tx',
-                (string) $tx->id,
-                $tx->transaction_date instanceof \DateTimeInterface ? $tx->transaction_date->format('Y-m-d') : (string) $tx->transaction_date,
-                $ref,
-                "LSZ Trust ({$type}) — {$matter->matter_number}: {$tx->description}",
-                'operating',
-                $lines
-            );
+            return $this->finalizeAndPostTrustTransaction($user, $matter, $tx);
+        });
+    }
 
-            if ($journalNo && ! $tx->reference) {
-                $tx->update(['reference' => $journalNo]);
+    /**
+     * Second-Signatory Partner Approval for outgoing LSZ Trust Disbursements / Fee Transfers.
+     */
+    public function approveTrustTransaction(User $approver, int $txId): LegalTrustTransaction
+    {
+        $this->permit($approver, 'legal.manage');
+
+        return DB::transaction(function () use ($approver, $txId) {
+            $tx = LegalTrustTransaction::where('tenant_id', $approver->tenant_id)->lockForUpdate()->findOrFail($txId);
+            if ($tx->approval_status !== 'pending_approval') {
+                throw ValidationException::withMessages(['trust' => 'This trust transaction is not awaiting approval.']);
+            }
+            if ((int) $tx->recorded_by === (int) $approver->id) {
+                throw ValidationException::withMessages(['trust' => 'LSZ Dual-Signatory Rule: The maker who initiated this trust payout cannot be the same person who approves it. A second signatory/partner must approve.']);
             }
 
-            Audit::record('legal.trust_transaction', (string) $tx->id, [
-                'matter_id' => $matter->id,
-                'type' => $type,
-                'amount' => $amount,
-                'balance' => $nextBalance,
-                'journal' => $journalNo,
+            $matter = LegalMatter::where('tenant_id', $approver->tenant_id)->lockForUpdate()->findOrFail($tx->matter_id);
+            $latest = LegalTrustTransaction::where('tenant_id', $approver->tenant_id)
+                ->where('matter_id', $matter->id)
+                ->where('approval_status', 'approved')
+                ->orderByDesc('id')
+                ->first();
+            $currentBalance = $latest ? (float) $latest->running_balance : 0.0;
+            $nextBalance = round($currentBalance - (float) $tx->amount, 2);
+
+            if ($nextBalance < 0) {
+                throw ValidationException::withMessages(['amount' => 'LSZ Trust Account Guard: Cleared balance is no longer sufficient to approve this disbursement.']);
+            }
+
+            $tx->update([
+                'running_balance' => $nextBalance,
+                'approval_status' => 'approved',
+                'approved_by' => $approver->id,
+                'approved_at' => now(),
             ]);
 
-            return $tx->fresh();
+            return $this->finalizeAndPostTrustTransaction($approver, $matter, $tx->fresh());
         });
+    }
+
+    public function rejectTrustTransaction(User $approver, int $txId, string $reason): LegalTrustTransaction
+    {
+        $this->permit($approver, 'legal.manage');
+        $tx = LegalTrustTransaction::where('tenant_id', $approver->tenant_id)->findOrFail($txId);
+        if ($tx->approval_status !== 'pending_approval') {
+            throw ValidationException::withMessages(['trust' => 'Only pending trust payouts can be rejected.']);
+        }
+        $tx->update([
+            'approval_status' => 'rejected',
+            'approved_by' => $approver->id,
+            'approved_at' => now(),
+            'rejection_reason' => $reason,
+        ]);
+        Audit::record('legal.trust_rejected', (string) $tx->id, ['reason' => $reason]);
+
+        return $tx->fresh();
+    }
+
+    private function finalizeAndPostTrustTransaction(User $user, LegalMatter $matter, LegalTrustTransaction $tx): LegalTrustTransaction
+    {
+        $gl = $this->ensureLegalGlAccounts($user->tenant_id);
+        $amtStr = number_format((float) $tx->amount, 4, '.', '');
+        $ref = $tx->reference ?: ('LSZ-TR-'.$tx->id);
+        $type = $tx->transaction_type;
+
+        if ($type === 'deposit') {
+            $lines = [
+                ['account_id' => $gl['trust_bank']->id, 'debit' => $amtStr, 'credit' => '0.0000', 'description' => "LSZ Trust Deposit — {$matter->matter_number} ({$tx->payee_or_payer})"],
+                ['account_id' => $gl['trust_creditors']->id, 'debit' => '0.0000', 'credit' => $amtStr, 'description' => "Client Trust Liability — {$matter->matter_number}"],
+            ];
+        } elseif ($type === 'fee_transfer') {
+            $lines = [
+                ['account_id' => $gl['trust_creditors']->id, 'debit' => $amtStr, 'credit' => '0.0000', 'description' => "LSZ Trust Fee Transfer — {$matter->matter_number}"],
+                ['account_id' => $gl['trust_bank']->id, 'debit' => '0.0000', 'credit' => $amtStr, 'description' => "Trust Bank Transfer to Business — {$matter->matter_number}"],
+                ['account_id' => $gl['business_bank']->id, 'debit' => $amtStr, 'credit' => '0.0000', 'description' => "Fees Received from LSZ Trust — {$matter->matter_number}"],
+                ['account_id' => $gl['legal_debtors']->id, 'debit' => '0.0000', 'credit' => $amtStr, 'description' => "Client Fee Account Settled — {$matter->client_name}"],
+            ];
+        } else {
+            $lines = [
+                ['account_id' => $gl['trust_creditors']->id, 'debit' => $amtStr, 'credit' => '0.0000', 'description' => "LSZ Trust {$type} — {$matter->matter_number} ({$tx->payee_or_payer})"],
+                ['account_id' => $gl['trust_bank']->id, 'debit' => '0.0000', 'credit' => $amtStr, 'description' => "Trust Bank Payment — {$tx->description}"],
+            ];
+        }
+
+        $journalNo = $this->postGlIfLive(
+            $user,
+            'legal_trust_tx',
+            (string) $tx->id,
+            $tx->transaction_date instanceof \DateTimeInterface ? $tx->transaction_date->format('Y-m-d') : (string) $tx->transaction_date,
+            $ref,
+            "LSZ Trust ({$type}) — {$matter->matter_number}: {$tx->description}",
+            'operating',
+            $lines
+        );
+
+        if ($journalNo && ! $tx->reference) {
+            $tx->update(['reference' => $journalNo]);
+        }
+
+        Audit::record('legal.trust_transaction', (string) $tx->id, [
+            'matter_id' => $matter->id,
+            'type' => $type,
+            'amount' => $tx->amount,
+            'balance' => $tx->running_balance,
+            'journal' => $journalNo,
+        ]);
+
+        return $tx->fresh();
+    }
+
+    /**
+     * Save & certify a Monthly 3-Way Trust Reconciliation (LSZ Section 81 / By-Law 71C):
+     * Adjusted Trust Bank Statement === Trust Cashbook GL (1090) === Sum of Individual Client Matter Ledgers.
+     */
+    public function saveTrustReconciliation(User $user, array $data): LegalTrustReconciliation
+    {
+        $this->permit($user, 'legal.manage');
+        $currency = Company::where('tenant_id', $user->tenant_id)->value('base_currency') ?: 'USD';
+
+        $approvedTxs = LegalTrustTransaction::where('tenant_id', $user->tenant_id)
+            ->where('approval_status', 'approved')
+            ->orderBy('id')
+            ->get();
+        $matterBalances = $approvedTxs->groupBy('matter_id')->map(fn ($g) => round((float) $g->last()->running_balance, 2));
+        $subLedgerTotal = round((float) $matterBalances->sum(), 2);
+        $zeroNegative = $matterBalances->every(fn ($b) => $b >= 0);
+
+        $liveAccounting = (bool) AccountingSetting::where('tenant_id', $user->tenant_id)->value('live_enabled');
+        $cashbookBalance = $subLedgerTotal;
+        if ($liveAccounting) {
+            $trustBankAcc = ChartAccount::where('tenant_id', $user->tenant_id)->where('code', '1090')->first();
+            if ($trustBankAcc) {
+                $cashbookBalance = round((float) app(AccountingLedger::class)->balance($trustBankAcc->id, 'live'), 2);
+            }
+        }
+
+        $bankStmt = round((float) $data['bank_statement_balance'], 2);
+        $inTransit = round((float) ($data['deposits_in_transit'] ?? 0), 2);
+        $unpresented = round((float) ($data['unpresented_payments'] ?? 0), 2);
+        $adjustedBank = round($bankStmt + $inTransit - $unpresented, 2);
+
+        $varBankCash = round($adjustedBank - $cashbookBalance, 2);
+        $varCashClients = round($cashbookBalance - $subLedgerTotal, 2);
+        $isBalanced = abs($varBankCash) < 0.01 && abs($varCashClients) < 0.01 && $zeroNegative;
+
+        $recon = LegalTrustReconciliation::updateOrCreate(
+            ['tenant_id' => $user->tenant_id, 'reconciliation_month' => $data['reconciliation_month']],
+            [
+                'statement_date' => $data['statement_date'] ?? now()->toDateString(),
+                'currency' => $currency,
+                'bank_statement_balance' => $bankStmt,
+                'deposits_in_transit' => $inTransit,
+                'unpresented_payments' => $unpresented,
+                'adjusted_bank_balance' => $adjustedBank,
+                'trust_cashbook_balance' => $cashbookBalance,
+                'client_subledger_total' => $subLedgerTotal,
+                'variance_bank_vs_cashbook' => $varBankCash,
+                'variance_cashbook_vs_clients' => $varCashClients,
+                'is_balanced' => $isBalanced,
+                'zero_negative_ledgers' => $zeroNegative,
+                'status' => $isBalanced ? 'certified' : 'draft',
+                'prepared_by' => $user->id,
+                'certified_by' => $isBalanced ? $user->id : null,
+                'certified_at' => $isBalanced ? now() : null,
+                'notes' => $data['notes'] ?? null,
+            ]
+        );
+
+        Audit::record('legal.trust_3way_reconciled', $recon->reconciliation_month, [
+            'is_balanced' => $isBalanced,
+            'adjusted_bank' => $adjustedBank,
+            'sub_ledger' => $subLedgerTotal,
+        ]);
+
+        return $recon->fresh();
+    }
+
+    /**
+     * Record By-Law 70E Client Trust Statement Delivery.
+     */
+    public function markStatementDelivered(User $user, int $matterId): LegalMatter
+    {
+        $this->permit($user, 'legal.manage');
+        $matter = LegalMatter::where('tenant_id', $user->tenant_id)->findOrFail($matterId);
+        $matter->update(['last_statement_sent_at' => now()]);
+        Audit::record('legal.bylaw_70e_statement_delivered', (string) $matter->id, ['matter_number' => $matter->matter_number]);
+
+        return $matter->fresh();
+    }
+
+    /**
+     * Built-in Zimbabwe LSZ General Tariff & Conveyancing Fee Calculator (S.I. 104 of 2024 aligned).
+     */
+    public function calculateLszTariff(array $data): array
+    {
+        $tariffType = $data['tariff_type'] ?? 'conveyancing_transfer';
+        $propertyValue = max(0, (float) ($data['property_value'] ?? 0));
+        $hours = max(0, (float) ($data['hours'] ?? 0));
+        $vatRate = isset($data['vat_rate']) ? (float) $data['vat_rate'] : 15.5;
+
+        $professionalFee = 0.0;
+        $disbursements = 0.0;
+        $breakdown = [];
+
+        if ($tariffType === 'conveyancing_transfer') {
+            // Sliding scale (S.I. 104 of 2024 aligned): 4% up to $50k, 3% ($50k-$250k), 2% ($250k-$500k), 1.5% above $500k
+            $t1 = min($propertyValue, 50000);
+            $t2 = min(max(0, $propertyValue - 50000), 200000);
+            $t3 = min(max(0, $propertyValue - 250000), 250000);
+            $t4 = max(0, $propertyValue - 500000);
+            $professionalFee = max(500.0, round(($t1 * 0.04) + ($t2 * 0.03) + ($t3 * 0.02) + ($t4 * 0.015), 2));
+            // Estimated Zimbabwe Deeds Office Stamp Duty (sliding scale ~1% to 4% simplified estimate)
+            $stampDuty = round(($t1 * 0.01) + (min(max(0, $propertyValue - 50000), 100000) * 0.02) + (max(0, $propertyValue - 150000) * 0.04), 2);
+            $deedsSearch = 50.00;
+            $disbursements = round($stampDuty + $deedsSearch, 2);
+            $breakdown = [
+                ['label' => 'Conveyancing Transfer Fee (LSZ S.I. 104/2024 Scale)', 'amount' => $professionalFee, 'taxable' => true],
+                ['label' => 'Estimated ZIMRA / Deeds Stamp Duty (Disbursement · 0% VAT)', 'amount' => $stampDuty, 'taxable' => false],
+                ['label' => 'Deeds Office Lodgement & Search Fees (0% VAT)', 'amount' => $deedsSearch, 'taxable' => false],
+            ];
+        } elseif ($tariffType === 'mortgage_bond') {
+            $professionalFee = max(400.0, round($propertyValue * 0.02, 2));
+            $stampDuty = round($propertyValue * 0.004, 2);
+            $disbursements = round($stampDuty + 40.0, 2);
+            $breakdown = [
+                ['label' => 'Mortgage Bond Registration Fee (LSZ Scale 2%)', 'amount' => $professionalFee, 'taxable' => true],
+                ['label' => 'Bond Stamp Duty & Deeds Fee (0% VAT)', 'amount' => $disbursements, 'taxable' => false],
+            ];
+        } else {
+            // LSZ General Tariff Hourly Practitioner Bands
+            $rates = [
+                'senior_partner' => ['label' => 'Senior Partner (15+ yrs)', 'rate' => 300.00],
+                'partner' => ['label' => 'Partner (7–14 yrs)', 'rate' => 220.00],
+                'associate' => ['label' => 'Professional Assistant / Associate', 'rate' => 150.00],
+                'articled_clerk' => ['label' => 'Articled Clerk / Candidate Attorney', 'rate' => 80.00],
+            ];
+            $tier = $rates[$data['practitioner_tier'] ?? 'partner'] ?? $rates['partner'];
+            $professionalFee = round($hours * $tier['rate'], 2);
+            $breakdown = [
+                ['label' => "{$tier['label']} ({$hours} hrs @ {$tier['rate']}/hr)", 'amount' => $professionalFee, 'taxable' => true],
+            ];
+        }
+
+        $vat = round($professionalFee * ($vatRate / 100), 2);
+        $total = round($professionalFee + $vat + $disbursements, 2);
+
+        return [
+            'tariff_type' => $tariffType,
+            'professional_fee' => $professionalFee,
+            'vat_rate' => $vatRate,
+            'vat_amount' => $vat,
+            'disbursements' => $disbursements,
+            'total_estimate' => $total,
+            'breakdown' => $breakdown,
+        ];
     }
 
     // ---- BETTERLINK LEGAL AI VAULT & DRAFTING ----

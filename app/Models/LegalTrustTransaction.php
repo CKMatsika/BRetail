@@ -8,5 +8,6 @@ class LegalTrustTransaction extends TenantRecord
         'transaction_date' => 'date:Y-m-d',
         'amount' => 'decimal:2',
         'running_balance' => 'decimal:2',
+        'approved_at' => 'datetime',
     ];
 }

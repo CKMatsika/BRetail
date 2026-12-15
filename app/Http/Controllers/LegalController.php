@@ -171,9 +171,81 @@ class LegalController
             'payee_or_payer' => 'required|string|max:160',
             'description' => 'required|string|max:255',
             'amount' => 'required|numeric|gt:0',
+            'require_dual_approval' => 'nullable|boolean',
         ]);
 
-        return response()->json(['transaction' => $svc->recordTrustTransaction($r->user(), $data), 'message' => 'LSZ client trust transaction recorded & posted to General Ledger.'], 201);
+        $tx = $svc->recordTrustTransaction($r->user(), $data);
+        $msg = $tx->approval_status === 'pending_approval'
+            ? 'Trust payout queued for Dual-Signatory Partner Approval (LSZ Maker-Checker).'
+            : 'LSZ client trust transaction recorded & posted to General Ledger.';
+
+        return response()->json(['transaction' => $tx, 'message' => $msg], 201);
+    }
+
+    public function approveTrustTransaction(Request $r, int $id, LegalService $svc)
+    {
+        $tx = $svc->approveTrustTransaction($r->user(), $id);
+
+        return response()->json(['transaction' => $tx, 'message' => 'Trust payout approved by 2nd signatory & posted to General Ledger.']);
+    }
+
+    public function rejectTrustTransaction(Request $r, int $id, LegalService $svc)
+    {
+        $data = $r->validate(['reason' => 'required|string|max:255']);
+        $tx = $svc->rejectTrustTransaction($r->user(), $id, $data['reason']);
+
+        return response()->json(['transaction' => $tx, 'message' => 'Trust payout request rejected.']);
+    }
+
+    public function saveTrustReconciliation(Request $r, LegalService $svc)
+    {
+        $data = $r->validate([
+            'reconciliation_month' => ['required', 'regex:/^\d{4}-\d{2}$/'],
+            'statement_date' => 'required|date',
+            'bank_statement_balance' => 'required|numeric',
+            'deposits_in_transit' => 'nullable|numeric|min:0',
+            'unpresented_payments' => 'nullable|numeric|min:0',
+            'notes' => 'nullable|string|max:2000',
+        ]);
+
+        $recon = $svc->saveTrustReconciliation($r->user(), $data);
+        $msg = $recon->is_balanced
+            ? "3-Way Trust Reconciliation for {$recon->reconciliation_month} CERTIFIED (Balanced ✓)."
+            : "3-Way Trust Reconciliation saved as Draft — variance detected, resolve before certifying.";
+
+        return response()->json(['reconciliation' => $recon, 'message' => $msg], 201);
+    }
+
+    public function markStatementDelivered(Request $r, int $id, LegalService $svc)
+    {
+        $matter = $svc->markStatementDelivered($r->user(), $id);
+
+        return response()->json(['matter' => $matter, 'message' => 'By-Law 70E client statement delivery logged.']);
+    }
+
+    public function calculateTariff(Request $r, LegalService $svc)
+    {
+        $data = $r->validate([
+            'tariff_type' => 'required|in:conveyancing_transfer,mortgage_bond,general_hourly',
+            'property_value' => 'nullable|numeric|min:0',
+            'hours' => 'nullable|numeric|min:0',
+            'practitioner_tier' => 'nullable|in:senior_partner,partner,associate,articled_clerk',
+            'vat_rate' => 'nullable|numeric|min:0|max:50',
+        ]);
+
+        return response()->json($svc->calculateLszTariff($data));
+    }
+
+    public function auditPackView(Request $r, LegalService $svc)
+    {
+        abort_unless($r->user()->canDo('legal.view'), 403);
+        $dash = $svc->practiceDashboard($r->user());
+        $company = Company::where('tenant_id', $r->user()->tenant_id)->first();
+
+        return view('legal.audit-pack', [
+            'company' => $company,
+            'dash' => $dash,
+        ]);
     }
 
     public function matterStatementView(Request $r, int $id)
