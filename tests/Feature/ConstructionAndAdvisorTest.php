@@ -68,10 +68,15 @@ class ConstructionAndAdvisorTest extends TestCase
             'tenant_id' => $user->tenant_id,
             'code' => 'PRJ-001',
             'name' => 'Borrowdale 20-House Cluster',
-            'client_name' => 'ZimHousing Trust',
-            'budget' => 500000,
-            'status' => 'active',
+            'budget_revenue' => 500000,
+            'budget_cost' => 420000,
+            'status' => 'in_progress',
         ]);
+
+        // Verify all 3 Construction module pages render cleanly
+        $this->get('/construction_qs')->assertOk();
+        $this->get('/construction_site')->assertOk();
+        $this->get('/construction_pm')->assertOk();
 
         // 1. Unit, Survey, BOQ & IPC
         $unit = $this->postJson('/construction/units', [

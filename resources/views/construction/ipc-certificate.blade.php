@@ -33,7 +33,7 @@
 
     <div class="grid">
         <div><small>Project</small><strong>{{ $project->name ?? '—' }} ({{ $project->code ?? '' }})</strong></div>
-        <div><small>Client</small><strong>{{ $project->client_name ?? '—' }}</strong></div>
+        <div><small>Client / Rep</small><strong>{{ $ipc->client_rep ?: ($project->manager_name ?? '—') }}</strong></div>
         <div><small>Valuation Date</small><strong>{{ $ipc->valuation_date?->toDateString() }}</strong></div>
         <div><small>Currency</small><strong>{{ $ipc->currency }}</strong></div>
     </div>

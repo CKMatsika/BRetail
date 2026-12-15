@@ -41,7 +41,7 @@ final class ConstructionService
     public function qsDashboard(User $user, ?int $projectId = null): array
     {
         $this->permit($user, 'construction.view');
-        $projects = Project::where('tenant_id', $user->tenant_id)->orderByDesc('id')->get(['id', 'code', 'name', 'client_name', 'budget', 'status']);
+        $projects = Project::where('tenant_id', $user->tenant_id)->orderByDesc('id')->get(['id', 'code', 'name', 'budget_revenue', 'budget_cost', 'currency', 'status']);
         $activeProjectId = $this->resolveProjectId($user->tenant_id, $projectId);
         $currency = Company::where('tenant_id', $user->tenant_id)->value('base_currency') ?: 'USD';
 
