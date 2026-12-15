@@ -681,7 +681,7 @@ table.footer-table td:last-child {
         <div style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;">
             <div>
                 <div style="font-weight:700;font-size:13px;color:#0f172a;">{{ $document['signature']['signer_name'] }}@if(!empty($document['signature']['signer_title'])) · {{ $document['signature']['signer_title'] }}@endif</div>
-                <div style="font-size:11px;color:#475569;margin-top:2px;">Signed on {{ $dateLabel($document['signature']['signed_at'] ?? null) }} via BRetail Sign</div>
+                <div style="font-size:11px;color:#475569;margin-top:2px;">Signed on {{ $dateLabel($document['signature']['signed_at'] ?? null) }} via Betterlink One Sign</div>
             </div>
             <div>
                 @if(($document['signature']['signature_type'] ?? '') === 'drawn' && !empty($document['signature']['signature_data']))

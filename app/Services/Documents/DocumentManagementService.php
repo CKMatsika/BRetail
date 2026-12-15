@@ -471,7 +471,7 @@ final class DocumentManagementService
             return null;
         }
 
-        $tmpPath = tempnam(sys_get_temp_dir(), 'bretail_doc_');
+        $tmpPath = tempnam(sys_get_temp_dir(), 'betterlink_one_doc_');
         if (! $tmpPath) {
             return null;
         }

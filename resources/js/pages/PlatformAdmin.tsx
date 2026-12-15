@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Link, router, usePage } from "@inertiajs/react";
 import { Building2, LogOut, Search, ShieldCheck } from "lucide-react";
+import { BrandMark } from "../components/BrandMark";
 
 type Organization = {
     tenant_id: number;
@@ -104,7 +105,7 @@ export default function PlatformAdmin(p: Props) {
     return (
         <div className="platform-shell">
             <header className="platform-topbar">
-                <Link href="/platform/organizations" className="platform-brand"><span className="brand-icon"><Building2 size={19} /></span> BRetail <span className="brand-dot">· Platform</span></Link>
+                <Link href="/platform/organizations" className="platform-brand"><BrandMark size={24} /> Betterlink One <span className="brand-dot">· Platform</span></Link>
                 <div className="platform-user"><Link href="/dashboard">Business workspace</Link><span>{p.user.name}</span><button className="icon-button" aria-label="Sign out" onClick={() => router.post("/logout")}><LogOut size={17} /></button></div>
             </header>
             <main className="platform-content">

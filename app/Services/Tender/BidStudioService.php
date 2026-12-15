@@ -96,7 +96,7 @@ class BidStudioService
             'bidder_address' => 'Harare, Zimbabwe',
             'lead_author_id' => $userId,
             'status' => 'draft',
-            'overall_notes' => 'Draft proposal generated via BRetail AI Bid Studio conforming to PPDPA statutory procurement standards.',
+            'overall_notes' => 'Draft proposal generated via Betterlink One AI Bid Studio conforming to PPDPA statutory procurement standards.',
         ]);
 
         // Generate standard sections

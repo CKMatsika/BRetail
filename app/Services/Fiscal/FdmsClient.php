@@ -252,7 +252,7 @@ class FdmsClient
     private function headers(FiscalDevice $device): array
     {
         return [
-            'DeviceModelName' => $device->model_name ?: 'BRetail-VFD',
+            'DeviceModelName' => $device->model_name ?: 'BetterlinkOne-VFD',
             'DeviceModelVersionNo' => $device->model_version ?: '1.0',
             'Accept' => 'application/json',
             'Content-Type' => 'application/json',

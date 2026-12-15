@@ -44,7 +44,7 @@ class FiscalisationController extends Controller
             ? $this->service->computeDayCounters($activeDevice, $activeDevice->current_fiscal_day_no)
             : [];
 
-        // Optionally fetch recent BRetail invoices if TradeDocument table has rows for this tenant
+        // Optionally fetch recent Betterlink One invoices if TradeDocument table has rows for this tenant
         $unfiscalisedInvoices = [];
         try {
             $fiscalisedDocIds = FiscalReceipt::whereNotNull('trade_document_id')

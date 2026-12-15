@@ -148,7 +148,7 @@ export default function FiscalisationHub({ canManage }: { canManage: boolean }) 
     // Device registration form
     const [devForm, setDevForm] = useState({
         device_id: "10001",
-        serial_no: "BRETAIL-VFD-001",
+        serial_no: "BLONE-VFD-001",
         activation_key: "SIMKEY01",
         environment: "simulator",
         taxpayer_name: "",
@@ -540,10 +540,10 @@ export default function FiscalisationHub({ canManage }: { canManage: boolean }) 
                         </section>
                     )}
 
-                    {/* Optional BRetail Trade Invoices Bridge */}
+                    {/* Optional Betterlink One Trade Invoices Bridge */}
                     {data && data.unfiscalised_invoices.length > 0 && (
                         <section className="panel">
-                            <h3>Unfiscalised BRetail Invoices</h3>
+                            <h3>Unfiscalised Betterlink One Invoices</h3>
                             <p className="muted">Click Fiscalise to submit directly to ZIMRA FDMS using this device.</p>
                             <div className="table-wrap">
                                 <table>

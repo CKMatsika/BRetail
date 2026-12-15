@@ -141,6 +141,6 @@ final class ReportsController
                 fputcsv($output, $safe, ',', '"', '');
             }
             fclose($output);
-        }, 'bretail-'.$report.'-'.$data['filters']['to'].'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }, 'betterlink-one-'.$report.'-'.$data['filters']['to'].'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 }

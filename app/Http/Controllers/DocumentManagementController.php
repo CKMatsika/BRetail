@@ -140,7 +140,7 @@ class DocumentManagementController
 
     public function mobileCaptureForm(Request $request)
     {
-        abort_unless($request->hasValidSignature(), 403, 'This mobile scan link has expired. Please generate a new QR code from BRetail.');
+        abort_unless($request->hasValidSignature(), 403, 'This mobile scan link has expired. Please generate a new QR code from Betterlink One.');
 
         $tenantId = (int) $request->query('tenant');
         $userId = (int) $request->query('user');

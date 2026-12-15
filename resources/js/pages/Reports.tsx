@@ -416,7 +416,7 @@ export default function Reports({
                     <header className="report-heading">
                         <div>
                             <p className="report-company">
-                                {d.company_name ?? "BRetail"}
+                                {d.company_name ?? "Betterlink One"}
                             </p>
                             <h2>{titles[view]}</h2>
                             <p>

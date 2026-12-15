@@ -68,7 +68,7 @@ Artisan::command('platform:staff {email} {--revoke}', function (string $email) {
     ]);
 
     return 0;
-})->purpose('Grant or revoke access to the BRetail platform administration console');
+})->purpose('Grant or revoke access to the Betterlink One platform administration console');
 
 Artisan::command('tenders:check-deadlines {--tenant=}', function () {
     $tenantId = $this->option('tenant') ? (int) $this->option('tenant') : null;

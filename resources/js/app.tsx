@@ -23,7 +23,7 @@ function OfflineNotice() {
     }, []);
     return online ? null : (
         <div className="offline-notice" role="status" aria-live="polite">
-            Offline · changes and transactions need a connection. BRetail does
+            Offline · changes and transactions need a connection. Betterlink One does
             not store private business data on this device.
         </div>
     );
@@ -74,8 +74,8 @@ function InstallAppNotice() {
 
     return (
         <>
-            <aside className="pwa-install-notice" aria-label="Install BRetail">
-                <span><strong>Use BRetail like an app</strong><small>Add it to your home screen for quick access.</small></span>
+            <aside className="pwa-install-notice" aria-label="Install Betterlink One">
+                <span><strong>Use Betterlink One like an app</strong><small>Add it to your home screen for quick access.</small></span>
                 <button type="button" onClick={install}>{isIos ? "How to add" : "Install"}</button>
                 <button type="button" className="pwa-install-dismiss" aria-label="Dismiss install suggestion" onClick={() => setDismissed(true)}>×</button>
             </aside>
@@ -83,9 +83,9 @@ function InstallAppNotice() {
                 <div className="pwa-help-backdrop" role="presentation" onClick={() => setShowIosHelp(false)}>
                     <section className="pwa-help-dialog" role="dialog" aria-modal="true" aria-labelledby="pwa-help-title" onClick={event => event.stopPropagation()}>
                         <button type="button" className="pwa-help-close" aria-label="Close" onClick={() => setShowIosHelp(false)}>×</button>
-                        <h2 id="pwa-help-title">Add BRetail to your Home Screen</h2>
+                        <h2 id="pwa-help-title">Add Betterlink One to your Home Screen</h2>
                         <ol><li>Tap the <strong>Share</strong> button in Safari.</li><li>Scroll down and tap <strong>Add to Home Screen</strong>.</li><li>Tap <strong>Add</strong> to finish.</li></ol>
-                        <p>This option is available when BRetail is open in Safari.</p>
+                        <p>This option is available when Betterlink One is open in Safari.</p>
                     </section>
                 </div>
             )}

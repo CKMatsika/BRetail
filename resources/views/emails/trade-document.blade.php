@@ -117,7 +117,7 @@
                         @if(!empty($companyDetails['contact_email']))<br>Email: {{ $companyDetails['contact_email'] }}@endif
                     </td>
                     <td align="right" style="vertical-align:bottom;font-size:11px;color:#94a3b8;">
-                        Powered by BRetail
+                        Powered by Betterlink One
                     </td>
                 </tr>
             </table>

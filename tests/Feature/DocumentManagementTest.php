@@ -166,7 +166,7 @@ class DocumentManagementTest extends TestCase
         $this->assertNotEmpty($mobileUrl);
 
         // Smartphone guest opens signed mobile capture page & uploads ZIMRA certificate
-        $this->get($mobileUrl)->assertOk()->assertSee('BRetail Mobile Document Scanner');
+        $this->get($mobileUrl)->assertOk()->assertSee('Betterlink One Mobile Document Scanner');
 
         $certFile = UploadedFile::fake()->createWithContent(
             'ZIMRA_ITF263_Tax_Clearance.pdf',

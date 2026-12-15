@@ -31,7 +31,7 @@
 <body>
 <div class="card">
     <div class="header">
-        <small>{{ $company->name }} · BRetail Sign</small>
+        <small>{{ $company->name }} · Betterlink One Sign</small>
         <h1>{{ $signature->title }}</h1>
         <div style="font-size:12.5px;opacity:0.9;">Electronic Signature Request</div>
     </div>

@@ -63,7 +63,7 @@ final class PaynowService
         $formattedAmount = number_format((float) $amount, 2, '.', '');
         $reference = 'PAY-' . $doc->id . '-' . strtoupper(Str::random(6));
 
-        $email = $options['email'] ?? $presented['customer_email'] ?? $company->settings['contact_email'] ?? 'billing@bretail.local';
+        $email = $options['email'] ?? $presented['customer_email'] ?? $company->settings['contact_email'] ?? 'billing@betterlinkone.local';
         $phone = $options['phone'] ?? $presented['customer_phone'] ?? null;
 
         $returnUrl = URL::temporarySignedRoute('portal.document.public', now()->addDays(7), [

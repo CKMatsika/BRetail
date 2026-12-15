@@ -49,7 +49,7 @@ class FiscalisationService
                 'branch_id' => $data['branch_id'] ?? null,
                 'serial_no' => $serialNo,
                 'activation_key' => $data['activation_key'] ?? 'SIMKEY01',
-                'model_name' => $data['model_name'] ?? 'BRetail-VFD',
+                'model_name' => $data['model_name'] ?? 'BetterlinkOne-VFD',
                 'model_version' => $data['model_version'] ?? '1.0',
                 'environment' => $environment,
                 'operating_mode' => $data['operating_mode'] ?? 'Online',
@@ -686,7 +686,7 @@ class FiscalisationService
     }
 
     /**
-     * Fiscalise an existing BRetail TradeDocument (Invoice or Credit Note).
+     * Fiscalise an existing Betterlink One TradeDocument (Invoice or Credit Note).
      */
     public function fiscaliseTradeDocument(FiscalDevice $device, TradeDocument $doc, string $defaultHsCode = '99000000'): FiscalReceipt
     {

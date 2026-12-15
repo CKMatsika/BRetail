@@ -102,14 +102,14 @@
 <body>
 <div class="card">
     <div class="header">
-        <small>BRetail Mobile Document Scanner</small>
+        <small>Betterlink One Mobile Document Scanner</small>
         <h1>{{ $company->name }}</h1>
         <p>Uploading to {{ $user->name }}'s Document Inbox</p>
     </div>
     <div class="body">
         @if(session('captured'))
             <div class="alert-success">
-                <strong>Document sent to BRetail!</strong><br>
+                <strong>Document sent to Betterlink One!</strong><br>
                 Detected: <strong>{{ session('captured.detected_type') }}</strong> ({{ number_format((float) session('captured.confidence'), 0) }}% confidence)<br>
                 Title: {{ session('captured.title') }}
             </div>
@@ -133,7 +133,7 @@
         </form>
 
         <p class="hint">
-            Once uploaded, return to your desktop BRetail Document Inbox to review and approve posting.
+            Once uploaded, return to your desktop Betterlink One Document Inbox to review and approve posting.
         </p>
     </div>
 </div>

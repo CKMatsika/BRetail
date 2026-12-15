@@ -121,7 +121,7 @@ class FiscalApiController extends Controller
             $device = $device->fresh();
         }
 
-        // Accept both Fiscal Harmony camelCase and BRetail snake_case payloads
+        // Accept both Fiscal Harmony camelCase and Betterlink One snake_case payloads
         $linesInput = $request->input('lines', $request->input('lineItems', []));
         $normalizedLines = [];
         foreach ($linesInput as $line) {

@@ -607,7 +607,7 @@ class TradeTest extends TestCase
         $this->assertCount(1, $report['business']['aging']['aging']);
         $this->actingAs($this->u)->get('/reports?'.http_build_query($filters))->assertOk();
         foreach (['debtors', 'creditors', 'profit_loss', 'balance_sheet', 'trial_balance', 'general_ledger', 'cash_flow', 'sales', 'procurement'] as $name) {
-            $this->get('/reports/export?'.http_build_query([...$filters, 'report' => $name]))->assertOk()->assertDownload('bretail-'.$name.'-'.$filters['to'].'.csv');
+            $this->get('/reports/export?'.http_build_query([...$filters, 'report' => $name]))->assertOk()->assertDownload('betterlink-one-'.$name.'-'.$filters['to'].'.csv');
         }
         app(TenantContext::class)->id = $this->u->tenant_id;
         $this->v->product->update(['item_type' => 'stock']);

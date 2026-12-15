@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Link, useForm } from "@inertiajs/react";
-import { ArrowRight, Check, ShoppingBag } from "lucide-react";
+import { ArrowRight, Check } from "lucide-react";
+import { BrandMark } from "../components/BrandMark";
 type Props = {
     mode: string;
     templates?: Record<string, { label: string }>;
@@ -46,7 +47,7 @@ export default function Auth({ mode, templates = {} }: Props) {
         <div className="auth-layout">
             <aside className="auth-story">
                 <div className="brand">
-                    <ShoppingBag /> BRetail.
+                    <BrandMark size={28} /> Betterlink One.
                 </div>
                 <div>
                     <span className="eyebrow">YOUR BUSINESS, CONNECTED</span>
@@ -80,7 +81,7 @@ export default function Auth({ mode, templates = {} }: Props) {
                     <p className="muted">
                         {register
                             ? "Set up your workspace in three simple steps."
-                            : "Sign in to your BRetail workspace."}
+                            : "Sign in to your Betterlink One workspace."}
                     </p>
                     {register && (
                         <div className="steps">
@@ -246,7 +247,7 @@ export default function Auth({ mode, templates = {} }: Props) {
                     <p className="auth-switch">
                         {register
                             ? "Already have a workspace?"
-                            : "New to BRetail?"}{" "}
+                            : "New to Betterlink One?"}{" "}
                         <Link href={register ? "/login" : "/register"}>
                             {register ? "Sign in" : "Set up your business"}
                         </Link>

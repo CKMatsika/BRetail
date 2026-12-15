@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "BRetail Retail Operations",
-  "short_name": "BRetail",
-  "description": "Retail operations workspace for BRetail teams.",
+  "name": "Betterlink One Enterprise ERP",
+  "short_name": "Betterlink One",
+  "description": "Unified enterprise operations workspace by Betterlink Industries.",
   "lang": "en",
   "start_url": "/",
   "scope": "/",
@@ -12,8 +12,8 @@
   "background_color": "#f6f8f7",
   "theme_color": "#145e4b",
   "icons": [
-    { "src": "/icons/bretail-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/icons/bretail-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },
-    { "src": "/icons/bretail.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+    { "src": "/icons/betterlink-one-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/betterlink-one-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icons/betterlink-one.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
   ]
 }

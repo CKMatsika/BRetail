@@ -45,7 +45,7 @@ export default function SignaturesHub({ initialData, canManage }: { initialData?
         <div style={{ maxWidth: 1360 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12, marginBottom: 18 }}>
                 <div>
-                    <div style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: "#0f766e" }}>BRetail Sign</div>
+                    <div style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: "#0f766e" }}>Betterlink One Sign</div>
                     <h2 style={{ margin: "4px 0 4px", fontSize: 25, fontWeight: 700, color: "#0f172a" }}>Digital Signatures</h2>
                     <p style={{ margin: 0, fontSize: 13, color: "#64748b" }}>Send Quotations, Invoices, or Contracts for online electronic signature. Signed records automatically embed on the official PDF.</p>
                 </div>

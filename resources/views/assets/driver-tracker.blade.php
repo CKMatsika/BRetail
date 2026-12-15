@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BRetail Fleet Tracker — {{ $asset->asset_tag }}</title>
+<title>Betterlink One Fleet Tracker — {{ $asset->asset_tag }}</title>
 <style>
   body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; background: #0f172a; color: #f8fafc; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
   .card { width: 100%; max-width: 420px; background: #1e293b; border-radius: 16px; padding: 22px; box-shadow: 0 20px 40px rgba(0,0,0,0.4); }

@@ -338,7 +338,7 @@ export default function DocumentHub({
                         Document Management
                     </h2>
                     <p style={{ margin: 0, fontSize: 13.5, color: "#64748b" }}>
-                        Scan from camera, phone QR, or upload PDFs. BRetail identifies each document and routes it into Accounting, Purchasing, Tenders, or Compliance once approved.
+                        Scan from camera, phone QR, or upload PDFs. Betterlink One identifies each document and routes it into Accounting, Purchasing, Tenders, or Compliance once approved.
                     </p>
                 </div>
 
@@ -1311,7 +1311,7 @@ export default function DocumentHub({
                             </button>
                         </div>
                         <p style={{ fontSize: 13, color: "#64748b", margin: "0 0 16px" }}>
-                            Point your smartphone camera at this QR code to snap photos of paper invoices, receipts, or tenders straight into your BRetail inbox.
+                            Point your smartphone camera at this QR code to snap photos of paper invoices, receipts, or tenders straight into your Betterlink One inbox.
                         </p>
                         {qrImageUrl && (
                             <img

@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { BrandMark } from "../components/BrandMark";
 import CompanyLogo from "./CompanyLogo";
 import Inventory, { InventoryProps } from "./Inventory";
 import Pos, { PosProps } from "./Pos";
@@ -690,7 +691,9 @@ function CompanyForm({
 export default function Workspace(p: Props) {
     const [menu, setMenu] = useState(false);
     const [dark, setDark] = useState(
-        () => localStorage.getItem("bretail-theme") === "dark",
+        () =>
+            (localStorage.getItem("betterlink-one-theme") ??
+                localStorage.getItem("bretail-theme")) === "dark",
     );
     const [bm, setBm] = useState<Branch | true | null>(null);
     const [tm, setTm] = useState<Person | true | null>(null);
@@ -704,10 +707,8 @@ export default function Workspace(p: Props) {
         <div className={"workspace " + (dark ? "dark" : "")}>
             <aside className={"sidebar " + (menu ? "open" : "")}>
                 <Link href="/dashboard" className="brand">
-                    <span className="brand-icon">
-                        <ShoppingBag size={21} />
-                    </span>
-                    BRetail<span className="brand-dot">.</span>
+                    <BrandMark size={26} />
+                    Betterlink One<span className="brand-dot">.</span>
                 </Link>
                 <div className="company-switch">
                     <span className="company-avatar">
@@ -837,7 +838,7 @@ export default function Workspace(p: Props) {
                             aria-label="Toggle colour theme"
                             onClick={() => {
                                 localStorage.setItem(
-                                    "bretail-theme",
+                                    "betterlink-one-theme",
                                     dark ? "light" : "dark",
                                 );
                                 setDark(!dark);

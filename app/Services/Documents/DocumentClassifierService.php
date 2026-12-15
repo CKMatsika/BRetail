@@ -49,7 +49,7 @@ final class DocumentClassifierService
         }
 
         $prompt = <<<PROMPT
-You are a document classification and data extraction engine for BRetail ERP (a Zimbabwean business ERP).
+You are a document classification and data extraction engine for Betterlink One ERP (a Zimbabwean enterprise ERP).
 Inspect the attached document (image or PDF) and/or extracted text, and return ONLY valid JSON with these keys:
 {
   "detected_type": "supplier_invoice | expense_receipt | tender_rfp | compliance_certificate | general",
