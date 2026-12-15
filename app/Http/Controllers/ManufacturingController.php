@@ -4,9 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\Branch;
 use App\Models\Company;
+use App\Models\ConstructionBoqItem;
+use App\Models\ConstructionUnit;
 use App\Models\ProductionOrder;
 use App\Models\ProductionRecipe;
 use App\Models\ProductVariant;
+use App\Models\Project;
 use App\Models\StockBalance;
 use App\Models\TenantModule;
 use App\Services\InventoryAccess;
@@ -32,6 +35,9 @@ class ManufacturingController
                 'canManage' => $r->user()->canDo('manufacturing.manage'),
                 'canProduce' => $r->user()->canDo('manufacturing.produce'),
                 'baseCurrency' => $company->base_currency,
+                'projects' => Project::where('tenant_id', $r->user()->tenant_id)->orderByDesc('id')->get(['id', 'code', 'name']),
+                'units' => ConstructionUnit::where('tenant_id', $r->user()->tenant_id)->orderBy('code')->get(['id', 'project_id', 'code', 'name']),
+                'boqItems' => ConstructionBoqItem::where('tenant_id', $r->user()->tenant_id)->orderBy('item_code')->get(['id', 'project_id', 'unit_id', 'item_code', 'description', 'budget_qty', 'unit_of_measure']),
             ],
             'user' => $r->user()->only('id','name','email'), 'role' => $r->user()->role->name,
             'permissions' => $r->user()->role->permissions,

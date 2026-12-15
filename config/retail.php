@@ -19,7 +19,7 @@ return [
             'statutory_sector' => 'construction',
             'attributes' => ['Trade', 'Specification', 'Unit', 'Grade'],
             'recommended_modules' => [
-                'accounting', 'inventory', 'purchasing', 'projects',
+                'accounting', 'inventory', 'purchasing', 'projects', 'manufacturing',
                 'construction_qs', 'construction_site', 'construction_pm',
                 'assets', 'tenders', 'compliance', 'documents', 'signatures',
                 'hr', 'payroll', 'statutories', 'reports', 'currencies', 'backoffice',
