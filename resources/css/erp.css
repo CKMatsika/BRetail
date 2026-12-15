@@ -105,9 +105,11 @@ input[type="radio"] {
     min-width: 0;
 }
 .workspace .brand {
-    font-size: 24px;
-    letter-spacing: -0.8px;
-    padding: 0 12px;
+    font-size: 18px;
+    letter-spacing: -0.4px;
+    padding: 0 10px;
+    white-space: nowrap;
+    gap: 9px;
 }
 .workspace .brand-icon {
     background: var(--erp-accent);

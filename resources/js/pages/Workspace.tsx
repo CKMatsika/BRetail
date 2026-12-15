@@ -708,7 +708,9 @@ export default function Workspace(p: Props) {
             <aside className={"sidebar " + (menu ? "open" : "")}>
                 <Link href="/dashboard" className="brand">
                     <BrandMark size={26} />
-                    Betterlink One<span className="brand-dot">.</span>
+                    <span>
+                        Betterlink One<span className="brand-dot">.</span>
+                    </span>
                 </Link>
                 <div className="company-switch">
                     <span className="company-avatar">
