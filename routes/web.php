@@ -14,6 +14,35 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', fn () => auth()->check()
     ? redirect(auth()->user()->isPlatformStaff() ? '/platform/organizations' : '/dashboard')
     : \Inertia\Inertia::render('Landing'));
+
+Route::get('/sitemap.xml', function () {
+    $base = rtrim((string) config('app.url', 'https://betterlinkone.com'), '/');
+    $today = now()->format('Y-m-d');
+    $urls = [
+        ['loc' => $base.'/', 'priority' => '1.0', 'changefreq' => 'weekly'],
+        ['loc' => $base.'/register', 'priority' => '0.9', 'changefreq' => 'monthly'],
+        ['loc' => $base.'/login', 'priority' => '0.7', 'changefreq' => 'monthly'],
+        ['loc' => $base.'/register?industry=construction', 'priority' => '0.8', 'changefreq' => 'monthly'],
+        ['loc' => $base.'/register?industry=microfinance', 'priority' => '0.8', 'changefreq' => 'monthly'],
+        ['loc' => $base.'/register?industry=law_firm', 'priority' => '0.8', 'changefreq' => 'monthly'],
+        ['loc' => $base.'/register?industry=tobacco_contract', 'priority' => '0.8', 'changefreq' => 'monthly'],
+        ['loc' => $base.'/register?industry=seed_company', 'priority' => '0.8', 'changefreq' => 'monthly'],
+    ];
+
+    $xml = '<?xml version="1.0" encoding="UTF-8"?>'."\n";
+    $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'."\n";
+    foreach ($urls as $u) {
+        $xml .= "  <url>\n";
+        $xml .= '    <loc>'.e($u['loc'])."</loc>\n";
+        $xml .= "    <lastmod>{$today}</lastmod>\n";
+        $xml .= "    <changefreq>{$u['changefreq']}</changefreq>\n";
+        $xml .= "    <priority>{$u['priority']}</priority>\n";
+        $xml .= "  </url>\n";
+    }
+    $xml .= '</urlset>';
+
+    return response($xml, 200, ['Content-Type' => 'application/xml; charset=utf-8']);
+});
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'loginPage'])->name('login');
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');

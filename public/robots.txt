@@ -1,2 +1,16 @@
 User-agent: *
-Disallow:
+Allow: /
+Allow: /login
+Allow: /register
+Disallow: /dashboard
+Disallow: /accounting
+Disallow: /inventory
+Disallow: /pos
+Disallow: /sales
+Disallow: /purchasing
+Disallow: /backoffice
+Disallow: /platform
+Disallow: /api
+Disallow: /mfi-app
+
+Sitemap: https://betterlinkone.com/sitemap.xml
