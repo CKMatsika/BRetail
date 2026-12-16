@@ -16,6 +16,8 @@ import {
     Mail,
     Sparkles,
     Globe,
+    MessageCircle,
+    Send,
 } from "lucide-react";
 import { BrandMark } from "../components/BrandMark";
 
@@ -184,16 +186,87 @@ const PLANS = [
             "Board Strategy & OKRs + Dedicated Onboarding",
         ],
         ctaLabel: "Contact Sales",
-        href: "mailto:sales@betterlinkone.com?subject=Betterlink%20One%20Enterprise%20Inquiry",
+        href: "#contact",
         secondaryHref: "/register?plan=enterprise",
         highlighted: false,
     },
 ];
 
-export default function Landing() {
+export default function Landing({
+    whatsappNumber = "",
+    contactEmails = [
+        "sales@betterlinkone.com",
+        "support@betterlinkone.com",
+        "clemence@betterlinkone.com",
+    ],
+}: {
+    whatsappNumber?: string;
+    contactEmails?: string[];
+}) {
     const [activeIndustry, setActiveIndustry] = useState(INDUSTRIES[0].key);
     const current = INDUSTRIES.find((i) => i.key === activeIndustry) ?? INDUSTRIES[0];
     const CurrentIcon = current.icon;
+
+    const [contact, setContact] = useState({
+        name: "",
+        company: "",
+        email: "",
+        phone: "",
+        industry: "General Enterprise",
+        topic: "demo",
+        message: "",
+        website: "",
+    });
+    const [sending, setSending] = useState(false);
+    const [contactOk, setContactOk] = useState<string | null>(null);
+    const [contactErr, setContactErr] = useState<string | null>(null);
+
+    const submitContact = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setSending(true);
+        setContactOk(null);
+        setContactErr(null);
+        try {
+            const csrf =
+                (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement)
+                    ?.content || "";
+            const res = await fetch("/contact", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Accept: "application/json",
+                    "X-CSRF-TOKEN": csrf,
+                },
+                body: JSON.stringify(contact),
+            });
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                setContactErr(json.message || "Please check all required fields and try again.");
+                return;
+            }
+            setContactOk(json.message || "Thank you! Your message has been sent.");
+            setContact({
+                name: "",
+                company: "",
+                email: "",
+                phone: "",
+                industry: "General Enterprise",
+                topic: "demo",
+                message: "",
+                website: "",
+            });
+        } catch {
+            setContactErr("Network error. Please email sales@betterlinkone.com directly.");
+        } finally {
+            setSending(false);
+        }
+    };
+
+    const whatsappHref = whatsappNumber
+        ? `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(
+              "Hi Betterlink One team, I would like to learn more about your ERP platform.",
+          )}`
+        : "#contact";
 
     return (
         <div className="landing-page">
@@ -208,7 +281,7 @@ export default function Landing() {
                         <a href="#industries">Industries</a>
                         <a href="#capabilities">Platform</a>
                         <a href="#pricing">Pricing</a>
-                        <a href="#apps">Desktop &amp; Mobile</a>
+                        <a href="#contact">Contact</a>
                     </nav>
                     <div className="landing-nav-actions">
                         <Link href="/login" className="landing-btn-ghost">
@@ -397,7 +470,7 @@ export default function Landing() {
                                     ))}
                                 </ul>
                                 <div className="landing-price-actions">
-                                    {plan.href.startsWith("mailto:") ? (
+                                    {plan.href.startsWith("mailto:") || plan.href.startsWith("#") ? (
                                         <a href={plan.href} className="landing-btn-primary wide-btn">
                                             <Mail size={15} /> {plan.ctaLabel}
                                         </a>
@@ -439,6 +512,140 @@ export default function Landing() {
                 </div>
             </section>
 
+            {/* CONTACT & DEMO FORM */}
+            <section id="contact" className="landing-section">
+                <div className="landing-container landing-contact-grid">
+                    <div>
+                        <span className="eyebrow">TALK TO OUR TEAM</span>
+                        <h2>Request a live demo or enterprise quote.</h2>
+                        <p className="muted">
+                            Tell us about your organisation and our Harare team will reach out
+                            with a tailored walkthrough. Every inquiry is routed straight to our
+                            sales, support, and executive desk.
+                        </p>
+                        <div className="landing-contact-emails">
+                            {contactEmails.map((em) => (
+                                <a key={em} href={`mailto:${em}`}>
+                                    <Mail size={15} /> {em}
+                                </a>
+                            ))}
+                        </div>
+                        {whatsappNumber && (
+                            <a
+                                href={whatsappHref}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="landing-wa-inline"
+                            >
+                                <MessageCircle size={17} /> Quick Chat on WhatsApp
+                            </a>
+                        )}
+                    </div>
+
+                    <form className="landing-contact-form" onSubmit={submitContact}>
+                        {/* Honeypot */}
+                        <input
+                            type="text"
+                            name="website"
+                            value={contact.website}
+                            onChange={(e) => setContact({ ...contact, website: e.target.value })}
+                            style={{ display: "none" }}
+                            tabIndex={-1}
+                            autoComplete="off"
+                        />
+                        <div className="landing-form-row">
+                            <label className="field">
+                                Full Name *
+                                <input
+                                    required
+                                    value={contact.name}
+                                    onChange={(e) => setContact({ ...contact, name: e.target.value })}
+                                    placeholder="e.g. Tatenda Moyo"
+                                />
+                            </label>
+                            <label className="field">
+                                Company / Organisation
+                                <input
+                                    value={contact.company}
+                                    onChange={(e) => setContact({ ...contact, company: e.target.value })}
+                                    placeholder="e.g. Horizon Construction Pvt Ltd"
+                                />
+                            </label>
+                        </div>
+                        <div className="landing-form-row">
+                            <label className="field">
+                                Work Email *
+                                <input
+                                    type="email"
+                                    required
+                                    value={contact.email}
+                                    onChange={(e) => setContact({ ...contact, email: e.target.value })}
+                                    placeholder="you@company.co.zw"
+                                />
+                            </label>
+                            <label className="field">
+                                Phone / WhatsApp
+                                <input
+                                    value={contact.phone}
+                                    onChange={(e) => setContact({ ...contact, phone: e.target.value })}
+                                    placeholder="+263 77..."
+                                />
+                            </label>
+                        </div>
+                        <div className="landing-form-row">
+                            <label className="field">
+                                Industry Sector
+                                <select
+                                    value={contact.industry}
+                                    onChange={(e) => setContact({ ...contact, industry: e.target.value })}
+                                >
+                                    <option>General Enterprise</option>
+                                    <option>Construction &amp; Civil Engineering</option>
+                                    <option>Microfinance Institution (RBZ)</option>
+                                    <option>Law Firm / Company Secretary</option>
+                                    <option>Tobacco Contracting / Agriculture</option>
+                                    <option>Fertiliser / Seed / Agro-Inputs</option>
+                                    <option>Manufacturing &amp; Retail</option>
+                                </select>
+                            </label>
+                            <label className="field">
+                                Inquiry Type
+                                <select
+                                    value={contact.topic}
+                                    onChange={(e) => setContact({ ...contact, topic: e.target.value })}
+                                >
+                                    <option value="demo">Book a Product Demo</option>
+                                    <option value="sales">Sales &amp; Plan Pricing</option>
+                                    <option value="enterprise">Enterprise / Custom Deployment</option>
+                                    <option value="support">Technical Support</option>
+                                    <option value="general">General Question</option>
+                                </select>
+                            </label>
+                        </div>
+                        <label className="field">
+                            How can we help? *
+                            <textarea
+                                rows={4}
+                                required
+                                value={contact.message}
+                                onChange={(e) => setContact({ ...contact, message: e.target.value })}
+                                placeholder="Tell us your number of branches, modules of interest, or questions…"
+                            />
+                        </label>
+                        {contactErr && <div className="notice error">{contactErr}</div>}
+                        {contactOk && <div className="notice success">{contactOk}</div>}
+                        <button
+                            type="submit"
+                            className="landing-btn-primary wide-btn"
+                            disabled={sending}
+                            style={{ marginTop: 10, cursor: "pointer" }}
+                        >
+                            <Send size={15} /> {sending ? "Sending…" : "Send Message to Betterlink One"}
+                        </button>
+                    </form>
+                </div>
+            </section>
+
             {/* FOOTER */}
             <footer className="landing-footer">
                 <div className="landing-container landing-footer-inner">
@@ -454,8 +661,9 @@ export default function Landing() {
                     <div className="landing-footer-links">
                         <div>
                             <strong>Contact</strong>
-                            <a href="mailto:sales@betterlinkone.com">sales@betterlinkone.com</a>
-                            <a href="mailto:support@betterlinkone.com">support@betterlinkone.com</a>
+                            {contactEmails.map((em) => (
+                                <a key={em} href={`mailto:${em}`}>{em}</a>
+                            ))}
                         </div>
                         <div>
                             <strong>Workspace</strong>
@@ -468,6 +676,18 @@ export default function Landing() {
                     © {new Date().getFullYear()} Betterlink Industries Private Limited. All rights reserved.
                 </div>
             </footer>
+
+            {/* FLOATING WHATSAPP QUICK-CHAT */}
+            <a
+                href={whatsappHref}
+                target={whatsappNumber ? "_blank" : undefined}
+                rel={whatsappNumber ? "noreferrer" : undefined}
+                className="landing-whatsapp-fab"
+                aria-label="Chat with Betterlink One on WhatsApp"
+            >
+                <MessageCircle size={20} />
+                <span>WhatsApp Chat</span>
+            </a>
         </div>
     );
 }

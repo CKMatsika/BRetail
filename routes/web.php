@@ -13,7 +13,16 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => auth()->check()
     ? redirect(auth()->user()->isPlatformStaff() ? '/platform/organizations' : '/dashboard')
-    : \Inertia\Inertia::render('Landing'));
+    : \Inertia\Inertia::render('Landing', [
+        'whatsappNumber' => preg_replace('/\D+/', '', (string) config('services.betterlink.whatsapp', '')),
+        'contactEmails' => config('services.betterlink.contact_recipients', [
+            'sales@betterlinkone.com',
+            'support@betterlinkone.com',
+            'clemence@betterlinkone.com',
+        ]),
+    ]));
+
+Route::post('/contact', [\App\Http\Controllers\PublicContactController::class, 'store'])->middleware('throttle:10,1');
 
 Route::get('/sitemap.xml', function () {
     $base = rtrim((string) config('app.url', 'https://betterlinkone.com'), '/');

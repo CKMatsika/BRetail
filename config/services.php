@@ -59,4 +59,12 @@ return [
         'return_url' => env('PAYNOW_RETURN_URL'),
     ],
 
+    'betterlink' => [
+        'whatsapp' => env('BETTERLINK_WHATSAPP_NUMBER', ''),
+        'contact_recipients' => array_values(array_filter(array_map(
+            'trim',
+            explode(',', (string) env('BETTERLINK_CONTACT_EMAILS', 'sales@betterlinkone.com,support@betterlinkone.com,clemence@betterlinkone.com'))
+        ))),
+    ],
+
 ];
