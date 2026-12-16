@@ -1,8 +1,13 @@
 import React, { useState } from "react";
 import { router, useForm } from "@inertiajs/react";
-import { Package, Plus, X, Download } from "lucide-react";
+import { Package, Plus, X, Download, BarChart3, Layers } from "lucide-react";
 import { useDialog } from "../useDialog";
 import AttributeEditor from "./AttributeEditor";
+import {
+    InventoryProfile,
+    ProductDossierModal,
+    VarietyComparatorModal,
+} from "../components/ProductDossierModal";
 type Variant = {
     id: number;
     product_id: number;
@@ -32,6 +37,8 @@ type Product = {
     subcategory_id: number | null;
     active: boolean;
     attributes: Record<string, string> | [];
+    technical_specs?: Record<string, string> | null;
+    image_path?: string | null;
     variants: Variant[];
 };
 type Classification = {
@@ -55,6 +62,7 @@ type Count = {
 };
 export type InventoryProps = {
     products?: Product[];
+    inventoryProfile?: InventoryProfile;
     taxRates?: TaxRate[];
     defaultTax?: { name: string; rate: string | number };
     classifications?: Classification[];
@@ -128,12 +136,14 @@ function ProductForm({
     classes,
     taxRates,
     defaultTax,
+    profile,
     close,
 }: {
     product?: Product;
     classes: Classification[];
     taxRates: TaxRate[];
     defaultTax: { name: string; rate: string | number };
+    profile?: InventoryProfile;
     close: () => void;
 }) {
     const f = useForm({
@@ -148,6 +158,7 @@ function ProductForm({
         category_id: product?.category_id ?? "",
         subcategory_id: product?.subcategory_id ?? "",
         attributes: attributesForForm(product?.attributes),
+        technical_specs: attributesForForm(product?.technical_specs),
         active: product?.active ?? true,
     });
     return (
@@ -282,6 +293,48 @@ function ProductForm({
                         />
                     </label>
                 </div>
+                {profile && profile.fields.length > 0 && (
+                    <div style={{ margin: "12px 0", padding: 12, borderRadius: 8, background: "#f0fdf4", border: "1px solid #bbf7d0" }}>
+                        <strong style={{ display: "block", fontSize: 13, color: "#065f46", marginBottom: 8 }}>
+                            {profile.label}
+                        </strong>
+                        <div className="form-grid">
+                            {profile.fields.map((fld) => (
+                                <label className="field" key={fld.key}>
+                                    {fld.label}
+                                    {fld.type === "select" ? (
+                                        <select
+                                            value={f.data.technical_specs[fld.key] ?? ""}
+                                            onChange={(e) =>
+                                                f.setData("technical_specs", {
+                                                    ...f.data.technical_specs,
+                                                    [fld.key]: e.target.value,
+                                                })
+                                            }
+                                        >
+                                            <option value="">Select…</option>
+                                            {(fld.options ?? []).map((opt) => (
+                                                <option key={opt} value={opt}>{opt}</option>
+                                            ))}
+                                        </select>
+                                    ) : (
+                                        <input
+                                            type={fld.type === "date" ? "date" : "text"}
+                                            placeholder={fld.placeholder}
+                                            value={f.data.technical_specs[fld.key] ?? ""}
+                                            onChange={(e) =>
+                                                f.setData("technical_specs", {
+                                                    ...f.data.technical_specs,
+                                                    [fld.key]: e.target.value,
+                                                })
+                                            }
+                                        />
+                                    )}
+                                </label>
+                            ))}
+                        </div>
+                    </div>
+                )}
                 <AttributeEditor
                     initial={attributesForForm(product?.attributes)}
                     onChange={(value) => f.setData("attributes", value)}
@@ -839,6 +892,8 @@ export default function Inventory(
     } | null>(null);
     const [movement, setMovement] = useState(false);
     const [count, setCount] = useState<Count | null>(null);
+    const [dossierProductId, setDossierProductId] = useState<number | null>(null);
+    const [showCompare, setShowCompare] = useState(false);
     const start = useForm({
         warehouse_id: p.warehouses?.[0]?.id ?? "",
         reference: "",
@@ -912,6 +967,15 @@ export default function Inventory(
                             </p>
                         </div>
                         <div className="inventory-actions">
+                            {products.length > 1 && (
+                                <button
+                                    className="secondary"
+                                    onClick={() => setShowCompare(true)}
+                                >
+                                    <Layers size={15} />{" "}
+                                    {p.inventoryProfile?.comparator_label ?? "Compare Products"}
+                                </button>
+                            )}
                             {can("inventory.export") && (
                                 <a
                                     className="secondary"
@@ -1011,26 +1075,34 @@ export default function Inventory(
                                             · {product.unit}
                                         </p>
                                     </div>
-                                    {can("inventory.configure") && (
-                                        <div className="inventory-actions">
-                                            <button
-                                                className="secondary"
-                                                onClick={() =>
-                                                    setProduct(product)
-                                                }
-                                            >
-                                                Edit product
-                                            </button>
-                                            <button
-                                                className="secondary"
-                                                onClick={() =>
-                                                    setVariant({ product })
-                                                }
-                                            >
-                                                Add variant
-                                            </button>
-                                        </div>
-                                    )}
+                                    <div className="inventory-actions">
+                                        <button
+                                            className="secondary"
+                                            onClick={() => setDossierProductId(product.id)}
+                                        >
+                                            <BarChart3 size={14} /> 360° Dossier
+                                        </button>
+                                        {can("inventory.configure") && (
+                                            <>
+                                                <button
+                                                    className="secondary"
+                                                    onClick={() =>
+                                                        setProduct(product)
+                                                    }
+                                                >
+                                                    Edit product
+                                                </button>
+                                                <button
+                                                    className="secondary"
+                                                    onClick={() =>
+                                                        setVariant({ product })
+                                                    }
+                                                >
+                                                    Add variant
+                                                </button>
+                                            </>
+                                        )}
+                                    </div>
                                 </div>
                                 {product.variants.length ? (
                                     <div className="table-wrap">
@@ -1495,9 +1567,24 @@ export default function Inventory(
                     classes={classes}
                     taxRates={p.taxRates ?? []}
                     defaultTax={p.defaultTax ?? { name: "Tax", rate: 0 }}
+                    profile={p.inventoryProfile}
                     close={() => setProduct(null)}
                 />
             )}{" "}
+            {dossierProductId && (
+                <ProductDossierModal
+                    productId={dossierProductId}
+                    canConfigure={can("inventory.configure")}
+                    onClose={() => setDossierProductId(null)}
+                />
+            )}
+            {showCompare && (
+                <VarietyComparatorModal
+                    products={products}
+                    profile={p.inventoryProfile}
+                    onClose={() => setShowCompare(false)}
+                />
+            )}
             {variant && (
                 <VariantForm {...variant} close={() => setVariant(null)} />
             )}{" "}

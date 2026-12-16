@@ -107,6 +107,36 @@ return [
                 'hr', 'payroll', 'statutories', 'strategy', 'reports',
             ],
         ],
+        'seed_company' => [
+            'label' => 'Seed Company & Variety Distribution (Seed Co / K2)',
+            'tagline' => 'Seed agronomy dossiers (yield, Natural Regions I–V, water regime, germination %), production batches, depot stock & top distributors.',
+            'statutory_sector' => 'agriculture',
+            'attributes' => ['Pack Size', 'Variety', 'Lot Number'],
+            'recommended_modules' => [
+                'inventory', 'manufacturing', 'sales', 'purchasing', 'accounting', 'currencies',
+                'assets', 'tenders', 'crm', 'compliance', 'documents', 'hr', 'payroll', 'statutories', 'strategy', 'reports',
+            ],
+        ],
+        'agro_chemicals' => [
+            'label' => 'Agro-Chemicals & Crop Protection',
+            'tagline' => 'Active ingredients, Zimbabwe toxicity colour bands, PHI intervals, batch expiry, depot distribution & agro-dealer sales.',
+            'statutory_sector' => 'manufacturing',
+            'attributes' => ['Pack Size', 'Formulation', 'Batch'],
+            'recommended_modules' => [
+                'inventory', 'manufacturing', 'sales', 'purchasing', 'accounting', 'currencies',
+                'assets', 'tenders', 'crm', 'compliance', 'documents', 'hr', 'payroll', 'statutories', 'strategy', 'reports',
+            ],
+        ],
+        'stockfeeds' => [
+            'label' => 'Stockfeeds & Animal Nutrition Manufacturing',
+            'tagline' => 'Feed formulations, crude protein/energy specs, mill batches, multi-depot distribution, POS & agro-dealer credit.',
+            'statutory_sector' => 'manufacturing',
+            'attributes' => ['Bag Size', 'Feed Form', 'Mill Batch'],
+            'recommended_modules' => [
+                'inventory', 'manufacturing', 'sales', 'pos', 'purchasing', 'accounting', 'currencies',
+                'assets', 'crm', 'compliance', 'hr', 'payroll', 'statutories', 'strategy', 'reports',
+            ],
+        ],
         'agriculture' => [
             'label' => 'Agriculture & Agro-Processing',
             'tagline' => 'Farm inputs, stock control, fleet/machinery, seasonal payroll, accounting & ZIMRA SIA.',

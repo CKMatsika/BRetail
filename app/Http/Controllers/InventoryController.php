@@ -14,9 +14,11 @@ use App\Models\TenantModule;
 use App\Services\Catalog;
 use App\Services\CatalogCsv;
 use App\Services\InventoryAccess;
+use App\Services\ProductIntelligenceService;
 use App\Services\StockCounting;
 use App\Services\StockLedger;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 
 class InventoryController
@@ -31,7 +33,8 @@ class InventoryController
 
         $settings = Company::firstOrFail()->settings;
         $taxRates = $settings['tax_rates'] ?? [];
-        return ['products' => Product::with('variants')->orderBy('name')->get(), 'taxRates' => $taxRates, 'defaultTax' => ['name' => $settings['tax_label'] ?? 'Tax', 'rate' => $settings['tax_rate'] ?? '0'], 'classifications' => Classification::orderBy('name')->get(), 'warehouses' => $warehouses, 'balances' => StockBalance::whereIn('warehouse_id', $warehouseIds)->get(), 'movements' => StockMovement::whereIn('warehouse_id', $warehouseIds)->when($filters['before_id'] ?? null, fn ($q, $id) => $q->where('id', '<', $id))->with('variant', 'document')->latest('id')->limit(100)->get(), 'counts' => StockCount::whereIn('warehouse_id', $warehouseIds)->where(fn ($q) => $q->whereIn('id', $recentCountIds)->orWhere('status', 'draft'))->with('lines.variant')->latest('id')->get()];
+        $profile = app(ProductIntelligenceService::class)->profileForTenant($r->user()->tenant_id);
+        return ['products' => Product::with('variants')->orderBy('name')->get(), 'inventoryProfile' => $profile, 'taxRates' => $taxRates, 'defaultTax' => ['name' => $settings['tax_label'] ?? 'Tax', 'rate' => $settings['tax_rate'] ?? '0'], 'classifications' => Classification::orderBy('name')->get(), 'warehouses' => $warehouses, 'balances' => StockBalance::whereIn('warehouse_id', $warehouseIds)->get(), 'movements' => StockMovement::whereIn('warehouse_id', $warehouseIds)->when($filters['before_id'] ?? null, fn ($q, $id) => $q->where('id', '<', $id))->with('variant', 'document')->latest('id')->limit(100)->get(), 'counts' => StockCount::whereIn('warehouse_id', $warehouseIds)->where(fn ($q) => $q->whereIn('id', $recentCountIds)->orWhere('status', 'draft'))->with('lines.variant')->latest('id')->get()];
     }
 
     public function page(Request $r)
@@ -123,5 +126,47 @@ class InventoryController
     public function template(Request $r, CatalogCsv $csv)
     {
         return $csv->export($r->user(), true);
+    }
+
+    public function dossier(Request $r, ProductIntelligenceService $intel, int $id)
+    {
+        InventoryAccess::permit($r->user(), 'inventory.view');
+
+        return response()->json($intel->dossier($r->user(), $id));
+    }
+
+    public function compare(Request $r, ProductIntelligenceService $intel)
+    {
+        InventoryAccess::permit($r->user(), 'inventory.view');
+        $raw = (string) $r->query('ids', '');
+        $ids = array_filter(explode(',', $raw));
+
+        return response()->json($intel->compare($r->user(), $ids));
+    }
+
+    public function uploadImage(Request $r, int $id)
+    {
+        InventoryAccess::permit($r->user(), 'inventory.configure');
+        $product = Product::findOrFail($id);
+        $r->validate(['image' => 'required|image|max:4096']);
+        $path = $r->file('image')->store("tenants/{$r->user()->tenant_id}/products", 'local');
+        if ($product->image_path && Storage::disk('local')->exists($product->image_path)) {
+            Storage::disk('local')->delete($product->image_path);
+        }
+        $product->update(['image_path' => $path]);
+
+        return response()->json([
+            'image_url' => "/inventory/products/{$product->id}/image?v=".md5($path),
+            'message' => 'Product image updated.',
+        ]);
+    }
+
+    public function showImage(Request $r, int $id)
+    {
+        InventoryAccess::permit($r->user(), 'inventory.view');
+        $product = Product::findOrFail($id);
+        abort_unless($product->image_path && Storage::disk('local')->exists($product->image_path), 404);
+
+        return Storage::disk('local')->response($product->image_path);
     }
 }
