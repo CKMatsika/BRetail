@@ -380,6 +380,10 @@ Route::middleware(['auth', 'tenant', 'module:assets'])->controller(\App\Http\Con
     Route::patch('/assets/tyres/{tyreId}', 'updateTyre')->whereNumber('tyreId');
     Route::get('/assets/{id}/report-pdf', 'maintenanceReportPdf')->whereNumber('id');
     Route::post('/assets/{id}/depreciate', 'depreciate')->whereNumber('id');
+    Route::get('/assets/intelligence', 'intelligence');
+    Route::post('/assets/intelligence/ai-advisory', 'aiAdvisory');
+    Route::post('/assets/bonuses/calculate', 'calculateBonuses');
+    Route::post('/assets/bonuses/{bonusId}/sync-payroll', 'syncBonusToPayroll')->whereNumber('bonusId');
 });
 
 Route::middleware(['auth', 'tenant', 'module:campaigns'])->controller(\App\Http\Controllers\CampaignController::class)->group(function () {

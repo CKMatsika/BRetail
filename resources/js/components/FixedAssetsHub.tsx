@@ -12,7 +12,9 @@ import {
     Trash2,
     Wrench,
     X,
+    Sparkles,
 } from "lucide-react";
+import FleetIntelligencePanel from "./FleetIntelligencePanel";
 
 export interface FixedAssetsData {
     assets: {
@@ -140,6 +142,7 @@ export default function FixedAssetsHub({ initialData, canManage }: { initialData
         },
     );
     const [showCreate, setShowCreate] = useState(false);
+    const [showIntel, setShowIntel] = useState(false);
     const [activeId, setActiveId] = useState<number | null>(null);
     const [assetTab, setAssetTab] = useState<"fuel" | "tyres" | "service" | "tracking" | "settings">("service");
     const [notice, setNotice] = useState("");
@@ -341,12 +344,19 @@ export default function FixedAssetsHub({ initialData, canManage }: { initialData
                     <h2 style={{ margin: "4px 0 4px", fontSize: 24, fontWeight: 700, color: "#0f172a" }}>Vehicles, Fuel, Tyres, Service &amp; GPS Tracking</h2>
                     <p style={{ margin: 0, fontSize: 13, color: "#64748b" }}>Single-entry fleet expenses linked to Accounting, tyre mileage tracking, service spare-part brands, per-asset reports, and live GPS tracking.</p>
                 </div>
-                {canManage && (
-                    <button type="button" onClick={() => setShowCreate(!showCreate)} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "9px 16px", borderRadius: 8, border: 0, background: "#0f766e", color: "#fff", fontWeight: 600, fontSize: 13, cursor: "pointer" }}>
-                        <Plus size={15} /> Register Asset / Vehicle
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    <button type="button" onClick={() => setShowIntel(!showIntel)} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "9px 14px", borderRadius: 8, border: "1px solid #0f766e", background: showIntel ? "#0f766e" : "#ecfdf5", color: showIntel ? "#fff" : "#0f766e", fontWeight: 600, fontSize: 13, cursor: "pointer" }}>
+                        <Sparkles size={15} /> {showIntel ? "Hide Fleet AI & Bonuses" : "Fleet AI, Tyre & Driver Bonuses"}
                     </button>
-                )}
+                    {canManage && (
+                        <button type="button" onClick={() => setShowCreate(!showCreate)} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "9px 16px", borderRadius: 8, border: 0, background: "#0f766e", color: "#fff", fontWeight: 600, fontSize: 13, cursor: "pointer" }}>
+                            <Plus size={15} /> Register Asset / Vehicle
+                        </button>
+                    )}
+                </div>
             </div>
+
+            {showIntel && <FleetIntelligencePanel canManage={canManage} />}
 
             {notice && <div style={{ marginBottom: 14, padding: "10px 14px", borderRadius: 8, background: "#ecfdf5", border: "1px solid #a7f3d0", color: "#065f46", fontSize: 13 }}>{notice}</div>}
 

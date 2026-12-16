@@ -609,10 +609,10 @@ class LogisticsFuelService
                     continue;
                 }
                 $maint = DB::getSchemaBuilder()->hasTable('asset_maintenance_logs')
-                    ? (float) DB::table('asset_maintenance_logs')->where('fixed_asset_id', $asset->id)->whereBetween('service_date', [$dateFrom, $dateTo])->sum('cost')
+                    ? (float) DB::table('asset_maintenance_logs')->where('asset_id', $asset->id)->whereBetween('service_date', [$dateFrom, $dateTo])->sum('cost')
                     : 0.0;
                 $fuel = DB::getSchemaBuilder()->hasTable('asset_fuel_logs')
-                    ? (float) DB::table('asset_fuel_logs')->where('fixed_asset_id', $asset->id)->whereBetween('fuel_date', [$dateFrom, $dateTo])->sum('total_cost')
+                    ? (float) DB::table('asset_fuel_logs')->where('asset_id', $asset->id)->whereBetween('fill_date', [$dateFrom, $dateTo])->sum('total_cost')
                     : 0.0;
                 $fleetExtraByReg[$reg] = round($maint + $fuel, 2);
             }

@@ -177,4 +177,50 @@ class FixedAssetController
             'recorded_at' => $ping->recorded_at->toIso8601String(),
         ]);
     }
+
+    public function intelligence(Request $r, \App\Services\Suite\FleetIntelligenceService $intel)
+    {
+        abort_unless($r->user()->canDo('assets.view'), 403);
+
+        return response()->json($intel->analytics($r->user(), $r->query('from'), $r->query('to')));
+    }
+
+    public function aiAdvisory(Request $r, \App\Services\Suite\FleetIntelligenceService $intel)
+    {
+        abort_unless($r->user()->canDo('assets.view'), 403);
+
+        return response()->json($intel->generateAiAdvisory($r->user(), $r->input('from'), $r->input('to')));
+    }
+
+    public function calculateBonuses(Request $r, \App\Services\Suite\FleetIntelligenceService $intel)
+    {
+        abort_unless($r->user()->canDo('assets.manage'), 403);
+        $data = $r->validate([
+            'period_label' => 'required|string|max:20',
+            'bonus_per_trip_usd' => 'nullable|numeric|min:0',
+            'fuel_saving_bonus_usd' => 'nullable|numeric|min:0',
+            'target_l100km' => 'nullable|numeric|min:5|max:100',
+            'theft_penalty_usd' => 'nullable|numeric|min:0',
+            'from' => 'nullable|date',
+            'to' => 'nullable|date',
+        ]);
+
+        $bonuses = $intel->calculateBonuses($r->user(), $data);
+
+        return response()->json([
+            'bonuses' => $bonuses,
+            'analytics' => $intel->analytics($r->user(), $data['from'] ?? null, $data['to'] ?? null),
+        ], 201);
+    }
+
+    public function syncBonusToPayroll(Request $r, int $bonusId, \App\Services\Suite\FleetIntelligenceService $intel)
+    {
+        abort_unless($r->user()->canDo('assets.manage'), 403);
+        $bonus = $intel->syncBonusToPayroll($r->user(), $bonusId);
+
+        return response()->json([
+            'bonus' => $bonus,
+            'analytics' => $intel->analytics($r->user()),
+        ]);
+    }
 }
