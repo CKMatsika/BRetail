@@ -306,6 +306,8 @@ Route::middleware(['auth', 'tenant'])->controller(\App\Http\Controllers\Logistic
     Route::get('/freight/payouts/export-csv', 'exportPayoutCsv')->middleware('module:logistics_freight');
     Route::post('/freight/trip-expenses', 'saveTripExpense')->middleware('module:logistics_freight');
     Route::post('/freight/telemetry', 'ingestTelemetry')->middleware('module:logistics_freight');
+    Route::get('/freight/pnl', 'freightPnl')->middleware('module:logistics_freight');
+    Route::get('/freight/pnl/print', 'freightPnlView')->middleware('module:logistics_freight');
 
     Route::get('/fuel/data', 'fuelData')->middleware('module:fuel_forecourt');
     Route::post('/fuel/tanks', 'saveTank')->middleware('module:fuel_forecourt');

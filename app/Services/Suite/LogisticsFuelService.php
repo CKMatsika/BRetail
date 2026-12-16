@@ -200,6 +200,7 @@ class LogisticsFuelService
             'tenant_id' => $user->tenant_id,
             'branch_id' => ! empty($data['branch_id']) ? (int) $data['branch_id'] : (int) Branch::where('tenant_id', $user->tenant_id)->value('id'),
             'load_number' => $loadNo,
+            'client_name' => $data['client_name'] ?? null,
             'cargo_category' => $data['cargo_category'] ?? 'agri_inputs',
             'cargo_description' => $data['cargo_description'],
             'origin' => $data['origin'],
@@ -210,7 +211,11 @@ class LogisticsFuelService
             'loading_date' => $data['loading_date'] ?? now()->format('Y-m-d'),
             'currency' => strtoupper($data['currency'] ?? 'USD'),
             'target_rate_usd' => (float) $data['target_rate_usd'],
-            'status' => 'open_for_bids',
+            'client_billing_rate_usd' => (float) ($data['client_billing_rate_usd'] ?? $data['target_rate_usd']),
+            'is_own_fleet' => (bool) ($data['is_own_fleet'] ?? false),
+            'assigned_truck_reg' => ! empty($data['assigned_truck_reg']) ? strtoupper(trim($data['assigned_truck_reg'])) : null,
+            'assigned_driver_name' => $data['assigned_driver_name'] ?? null,
+            'status' => ! empty($data['is_own_fleet']) ? 'awarded' : 'open_for_bids',
             'notes' => $data['notes'] ?? null,
         ]);
     }
@@ -285,13 +290,16 @@ class LogisticsFuelService
 
         if ($newStatus === 'delivered' && ! $load->delivered_at) {
             $updates['delivered_at'] = now();
+            $branchId = (int) ($load->branch_id ?: Branch::where('tenant_id', $user->tenant_id)->value('id'));
+
+            // 1. Subcontractor Freight Cost Payable (skip for own-fleet trucks since fuel/driver/maintenance are expensed directly)
             $amount = (float) ($load->agreed_rate_usd ?: $load->target_rate_usd);
-            if ($this->isLiveAccountingEnabled($user->tenant_id) && $amount > 0 && ! $load->journal_batch_id) {
+            if (! $load->is_own_fleet && $this->isLiveAccountingEnabled($user->tenant_id) && $amount > 0 && ! $load->journal_batch_id) {
                 $freightExp = $this->ensureAccount($user->tenant_id, '5210', 'Freight & Haulage Expense', 'expense', false);
                 $transPayable = $this->ensureAccount($user->tenant_id, '2170', 'Transporters Payable', 'liability', false);
                 $batch = app(AccountingLedger::class)->system($user, [
                     'book' => 'live',
-                    'branch_id' => (int) ($load->branch_id ?: Branch::where('tenant_id', $user->tenant_id)->value('id')),
+                    'branch_id' => $branchId,
                     'date' => now()->format('Y-m-d'),
                     'source_type' => 'freight_pod',
                     'source_id' => 'load-'.$load->id,
@@ -304,6 +312,28 @@ class LogisticsFuelService
                     ],
                 ]);
                 $updates['journal_batch_id'] = $batch->id;
+            }
+
+            // 2. Client Freight Revenue Receivable (3PL or Own-Fleet billing to client)
+            $clientRev = (float) $load->client_billing_rate_usd;
+            if ($this->isLiveAccountingEnabled($user->tenant_id) && $clientRev > 0 && ! $load->revenue_journal_id) {
+                $tradeRec = $this->ensureAccount($user->tenant_id, '1120', 'Freight Clients Receivable', 'asset', false);
+                $freightRev = $this->ensureAccount($user->tenant_id, '4150', 'Freight & Logistics Revenue', 'revenue', false);
+                $revBatch = app(AccountingLedger::class)->system($user, [
+                    'book' => 'live',
+                    'branch_id' => $branchId,
+                    'date' => now()->format('Y-m-d'),
+                    'source_type' => 'freight_revenue',
+                    'source_id' => 'load-rev-'.$load->id,
+                    'reference' => $load->load_number,
+                    'description' => "Client Freight Revenue {$load->load_number} (".($load->client_name ?: 'Shipper').')',
+                    'cashflow' => 'operating',
+                    'lines' => [
+                        ['account_id' => $tradeRec->id, 'debit' => number_format($clientRev, 2, '.', ''), 'credit' => '0.00'],
+                        ['account_id' => $freightRev->id, 'debit' => '0.00', 'credit' => number_format($clientRev, 2, '.', '')],
+                    ],
+                ]);
+                $updates['revenue_journal_id'] = $revBatch->id;
             }
         }
 
@@ -352,6 +382,31 @@ class LogisticsFuelService
         $demurrage = round($billableDays * $rateDay, 2);
         $stage = $data['paperwork_stage'] ?? 'docs_sent';
         $detained = ! empty($data['zimra_condemned_detained']) || $stage === 'condemned_detained';
+        $duty = (float) ($data['zimra_duty_usd'] ?? 0);
+        $vat = (float) ($data['zimra_import_vat_usd'] ?? 0);
+        $agencyFee = (float) ($data['clearing_agency_fee_usd'] ?? 0);
+        $totalClearCost = round($duty + $vat + $agencyFee + $demurrage, 2);
+
+        $journalId = null;
+        if ($this->isLiveAccountingEnabled($user->tenant_id) && $totalClearCost > 0) {
+            $clearExp = $this->ensureAccount($user->tenant_id, '5220', 'Customs, Clearing & Demurrage Expense', 'expense', false);
+            $clearPayable = $this->ensureAccount($user->tenant_id, '2175', 'Clearing Agencies & ZIMRA Customs Payable', 'liability', false);
+            $batch = app(AccountingLedger::class)->system($user, [
+                'book' => 'live',
+                'branch_id' => (int) ($load->branch_id ?: Branch::where('tenant_id', $user->tenant_id)->value('id')),
+                'date' => now()->format('Y-m-d'),
+                'source_type' => 'freight_clearing',
+                'source_id' => 'clr-'.Str::uuid(),
+                'reference' => $data['asycuda_entry_number'] ?? $load->load_number,
+                'description' => "Border Clearing & Demurrage {$load->load_number} ({$data['clearing_agency_name']})",
+                'cashflow' => 'operating',
+                'lines' => [
+                    ['account_id' => $clearExp->id, 'debit' => number_format($totalClearCost, 2, '.', ''), 'credit' => '0.00'],
+                    ['account_id' => $clearPayable->id, 'debit' => '0.00', 'credit' => number_format($totalClearCost, 2, '.', '')],
+                ],
+            ]);
+            $journalId = $batch->id;
+        }
 
         return FreightClearingRecord::create([
             'tenant_id' => $user->tenant_id,
@@ -363,15 +418,16 @@ class LogisticsFuelService
             'paperwork_stage' => $stage,
             'zimra_physical_inspection' => ! empty($data['zimra_physical_inspection']) || $stage === 'zimra_inspection',
             'zimra_condemned_detained' => $detained,
-            'zimra_duty_usd' => (float) ($data['zimra_duty_usd'] ?? 0),
-            'zimra_import_vat_usd' => (float) ($data['zimra_import_vat_usd'] ?? 0),
-            'clearing_agency_fee_usd' => (float) ($data['clearing_agency_fee_usd'] ?? 0),
+            'zimra_duty_usd' => $duty,
+            'zimra_import_vat_usd' => $vat,
+            'clearing_agency_fee_usd' => $agencyFee,
             'border_arrival_date' => $arr?->format('Y-m-d'),
             'border_exit_date' => ! empty($data['border_exit_date']) ? Carbon::parse($data['border_exit_date'])->format('Y-m-d') : null,
             'free_standing_days' => $freeDays,
             'demurrage_rate_per_day_usd' => $rateDay,
             'billable_demurrage_days' => $billableDays,
             'total_demurrage_usd' => $demurrage,
+            'journal_batch_id' => $journalId,
             'inspection_notes' => $data['inspection_notes'] ?? null,
         ]);
     }
@@ -454,17 +510,148 @@ class LogisticsFuelService
     public function saveTripExpense(User $user, array $data): FreightTripExpense
     {
         $load = FreightLoad::where('tenant_id', $user->tenant_id)->findOrFail((int) $data['load_id']);
+        $amount = round((float) $data['amount_usd'], 2);
+        $expDate = $data['expense_date'] ?? now()->format('Y-m-d');
+        $journalId = null;
+
+        if ($this->isLiveAccountingEnabled($user->tenant_id) && $amount > 0) {
+            $tripExpAcc = $this->ensureAccount($user->tenant_id, '5230', 'Driver & Border Runner Trip Expenses', 'expense', false);
+            $cashAcc = ChartAccount::where('tenant_id', $user->tenant_id)->where('is_cash', true)->first()
+                ?? $this->ensureAccount($user->tenant_id, '1010', 'Cash & Bank', 'asset', true);
+            $batch = app(AccountingLedger::class)->system($user, [
+                'book' => 'live',
+                'branch_id' => (int) ($load->branch_id ?: Branch::where('tenant_id', $user->tenant_id)->value('id')),
+                'date' => $expDate,
+                'source_type' => 'freight_trip_expense',
+                'source_id' => 'exp-'.Str::uuid(),
+                'reference' => $data['receipt_ref'] ?? $load->load_number,
+                'description' => "Trip Expense ({$data['category']}) {$load->load_number}: {$data['description']}",
+                'cashflow' => 'operating',
+                'lines' => [
+                    ['account_id' => $tripExpAcc->id, 'debit' => number_format($amount, 2, '.', ''), 'credit' => '0.00'],
+                    ['account_id' => $cashAcc->id, 'debit' => '0.00', 'credit' => number_format($amount, 2, '.', '')],
+                ],
+            ]);
+            $journalId = $batch->id;
+        }
 
         return FreightTripExpense::create([
             'tenant_id' => $user->tenant_id,
             'load_id' => $load->id,
-            'expense_date' => $data['expense_date'] ?? now()->format('Y-m-d'),
+            'expense_date' => $expDate,
             'category' => $data['category'] ?? 'driver_allowance',
             'description' => $data['description'],
-            'amount_usd' => round((float) $data['amount_usd'], 2),
+            'amount_usd' => $amount,
             'paid_to' => $data['paid_to'] ?? null,
             'receipt_ref' => $data['receipt_ref'] ?? null,
+            'journal_batch_id' => $journalId,
         ]);
+    }
+
+    public function freightPnl(User $user, ?string $from = null, ?string $to = null): array
+    {
+        $tenantId = $user->tenant_id;
+        $dateFrom = $from ?: now()->startOfYear()->format('Y-m-d');
+        $dateTo = $to ?: now()->endOfYear()->format('Y-m-d');
+
+        $loads = FreightLoad::where('tenant_id', $tenantId)
+            ->whereBetween('loading_date', [$dateFrom, $dateTo])
+            ->where('status', '!=', 'cancelled')
+            ->orderByDesc('loading_date')
+            ->get();
+
+        $loadIds = $loads->pluck('id')->all();
+        $clearByLoad = empty($loadIds) ? collect() : FreightClearingRecord::where('tenant_id', $tenantId)->whereIn('load_id', $loadIds)->get()->groupBy('load_id');
+        $expByLoad = empty($loadIds) ? collect() : FreightTripExpense::where('tenant_id', $tenantId)->whereIn('load_id', $loadIds)->get()->groupBy('load_id');
+
+        $perLoad = $loads->map(function (FreightLoad $l) use ($clearByLoad, $expByLoad) {
+            $revenue = round((float) $l->client_billing_rate_usd, 2);
+            $subcontractorCost = $l->is_own_fleet ? 0.0 : round((float) ($l->agreed_rate_usd ?: $l->target_rate_usd), 2);
+            $clearings = $clearByLoad->get($l->id, collect());
+            $clearingCost = round(
+                (float) $clearings->sum('zimra_duty_usd')
+                + (float) $clearings->sum('zimra_import_vat_usd')
+                + (float) $clearings->sum('clearing_agency_fee_usd')
+                + (float) $clearings->sum('total_demurrage_usd'),
+                2
+            );
+            $tripExp = round((float) $expByLoad->get($l->id, collect())->sum('amount_usd'), 2);
+            $totalCost = round($subcontractorCost + $clearingCost + $tripExp, 2);
+            $netProfit = round($revenue - $totalCost, 2);
+            $margin = $revenue > 0 ? round(($netProfit / $revenue) * 100, 1) : 0.0;
+
+            return [
+                'id' => $l->id,
+                'load_number' => $l->load_number,
+                'loading_date' => $l->loading_date?->format('Y-m-d'),
+                'client_name' => $l->client_name ?: 'Direct Shipper',
+                'route' => "{$l->origin} → {$l->destination}",
+                'truck_reg' => $l->assigned_truck_reg ?: 'UNASSIGNED',
+                'is_own_fleet' => (bool) $l->is_own_fleet,
+                'status' => $l->status,
+                'revenue_usd' => $revenue,
+                'subcontractor_cost_usd' => $subcontractorCost,
+                'clearing_demurrage_usd' => $clearingCost,
+                'trip_expenses_usd' => $tripExp,
+                'total_cost_usd' => $totalCost,
+                'net_profit_usd' => $netProfit,
+                'margin_percent' => $margin,
+            ];
+        })->values();
+
+        // Pull matching truck Maintenance & Fuel costs from Fixed Assets / Fleet module for the same period
+        $fleetExtraByReg = [];
+        if (DB::getSchemaBuilder()->hasTable('fixed_assets')) {
+            $assets = DB::table('fixed_assets')->where('tenant_id', $tenantId)->get(['id', 'name', 'registration_number']);
+            foreach ($assets as $asset) {
+                $reg = strtoupper(trim((string) ($asset->registration_number ?: $asset->name)));
+                if ($reg === '') {
+                    continue;
+                }
+                $maint = DB::getSchemaBuilder()->hasTable('asset_maintenance_logs')
+                    ? (float) DB::table('asset_maintenance_logs')->where('fixed_asset_id', $asset->id)->whereBetween('service_date', [$dateFrom, $dateTo])->sum('cost')
+                    : 0.0;
+                $fuel = DB::getSchemaBuilder()->hasTable('asset_fuel_logs')
+                    ? (float) DB::table('asset_fuel_logs')->where('fixed_asset_id', $asset->id)->whereBetween('fuel_date', [$dateFrom, $dateTo])->sum('total_cost')
+                    : 0.0;
+                $fleetExtraByReg[$reg] = round($maint + $fuel, 2);
+            }
+        }
+
+        $perTruck = $perLoad->groupBy('truck_reg')->map(function ($rows, $reg) use ($fleetExtraByReg) {
+            $rev = round((float) $rows->sum('revenue_usd'), 2);
+            $directCosts = round((float) $rows->sum('total_cost_usd'), 2);
+            $fleetOverhead = (float) ($fleetExtraByReg[$reg] ?? 0.0);
+            $totalCost = round($directCosts + $fleetOverhead, 2);
+            $net = round($rev - $totalCost, 2);
+
+            return [
+                'truck_reg' => $reg,
+                'trips_count' => $rows->count(),
+                'revenue_usd' => $rev,
+                'direct_trip_costs_usd' => $directCosts,
+                'fleet_fuel_maint_usd' => $fleetOverhead,
+                'total_cost_usd' => $totalCost,
+                'net_profit_usd' => $net,
+                'margin_percent' => $rev > 0 ? round(($net / $rev) * 100, 1) : 0.0,
+            ];
+        })->sortByDesc('net_profit_usd')->values();
+
+        $totRev = round((float) $perLoad->sum('revenue_usd'), 2);
+        $totCost = round((float) $perTruck->sum('total_cost_usd'), 2);
+        $totNet = round($totRev - $totCost, 2);
+
+        return [
+            'period' => ['from' => $dateFrom, 'to' => $dateTo],
+            'totals' => [
+                'revenue_usd' => $totRev,
+                'total_cost_usd' => $totCost,
+                'net_profit_usd' => $totNet,
+                'margin_percent' => $totRev > 0 ? round(($totNet / $totRev) * 100, 1) : 0.0,
+            ],
+            'per_load' => $perLoad,
+            'per_truck' => $perTruck,
+        ];
     }
 
     public function ingestTelemetryPing(int $tenantId, array $data): FreightTelemetryLog

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Truck, Boxes, CheckCircle2, Plus, Award, ShieldCheck, Download, AlertTriangle } from "lucide-react";
+import { Truck, Boxes, CheckCircle2, Plus, Award, ShieldCheck, Download, AlertTriangle, Printer, BarChart3 } from "lucide-react";
 
 export type FreightData = {
     portal_slug?: string;
@@ -33,12 +33,18 @@ const csrf = () => (document.querySelector('meta[name="csrf-token"]') as HTMLMet
 
 export default function LogisticsFreightHub({ initialData }: { initialData?: FreightData }) {
     const [data, setData] = useState<FreightData | null>(initialData ?? null);
-    const [tab, setTab] = useState<"loads" | "clearing" | "settlements" | "expenses_telemetry" | "transporters" | "storage">("loads");
+    const [tab, setTab] = useState<"loads" | "clearing" | "settlements" | "expenses_telemetry" | "pnl" | "transporters" | "storage">("loads");
+    const [pnlRange, setPnlRange] = useState({
+        from: `${new Date().getFullYear()}-01-01`,
+        to: `${new Date().getFullYear()}-12-31`,
+    });
+    const [pnlData, setPnlData] = useState<any>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
 
     const [loadForm, setLoadForm] = useState({
+        client_name: "",
         cargo_category: "agri_inputs",
         cargo_description: "",
         origin: "Harare Depot",
@@ -47,6 +53,9 @@ export default function LogisticsFreightHub({ initialData }: { initialData?: Fre
         quantity: "30",
         unit: "MT",
         target_rate_usd: "1200",
+        client_billing_rate_usd: "1650",
+        is_own_fleet: false,
+        assigned_truck_reg: "",
     });
 
     const [trnForm, setTrnForm] = useState({
@@ -112,6 +121,18 @@ export default function LogisticsFreightHub({ initialData }: { initialData?: Fre
         expected_refill_litres: "",
     });
 
+    const loadPnl = async (from = pnlRange.from, to = pnlRange.to) => {
+        setBusy(true);
+        try {
+            const res = await fetch(`/freight/pnl?from=${from}&to=${to}`, {
+                headers: { Accept: "application/json" },
+            });
+            if (res.ok) setPnlData(await res.json());
+        } finally {
+            setBusy(false);
+        }
+    };
+
     const post = async (url: string, body: any, okMsg: string) => {
         setBusy(true);
         setError(null);
@@ -167,10 +188,11 @@ export default function LogisticsFreightHub({ initialData }: { initialData?: Fre
                     ["clearing", "2. ZIMRA Clearing & Demurrage"],
                     ["settlements", "3. Split Settlements & Payouts"],
                     ["expenses_telemetry", "4. Trip Expenses & Anti-Theft GPS"],
-                    ["transporters", "5. Verified Transporters"],
-                    ["storage", "6. 3PL Storage"],
+                    ["pnl", "5. Per-Load & Per-Truck P&L"],
+                    ["transporters", "6. Verified Transporters"],
+                    ["storage", "7. 3PL Storage"],
                 ] as const).map(([k, l]) => (
-                    <button key={k} className={tab === k ? "primary" : "secondary"} onClick={() => setTab(k)}>{l}</button>
+                    <button key={k} className={tab === k ? "primary" : "secondary"} onClick={() => { setTab(k); if (k === "pnl") loadPnl(); }}>{l}</button>
                 ))}
             </div>
 
@@ -179,14 +201,16 @@ export default function LogisticsFreightHub({ initialData }: { initialData?: Fre
                     {data.permissions.can_manage && (
                         <section className="panel">
                             <h2>Post New Load to Verified Transporters</h2>
-                            <form onSubmit={(e) => { e.preventDefault(); post("/freight/loads", { ...loadForm, quantity: Number(loadForm.quantity), target_rate_usd: Number(loadForm.target_rate_usd) }, "Load published to Transporter App!"); }} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: "0.75rem", marginTop: "0.75rem", alignItems: "end" }}>
+                            <form onSubmit={(e) => { e.preventDefault(); post("/freight/loads", { ...loadForm, quantity: Number(loadForm.quantity), target_rate_usd: Number(loadForm.target_rate_usd), client_billing_rate_usd: Number(loadForm.client_billing_rate_usd || 0) }, "Load published!"); }} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(155px, 1fr))", gap: "0.75rem", marginTop: "0.75rem", alignItems: "end" }}>
+                                <label className="field">Client / Shipper<input value={loadForm.client_name} onChange={(e) => setLoadForm({ ...loadForm, client_name: e.target.value })} placeholder="e.g. CBZ Agro-Yield" /></label>
                                 <label className="field">Cargo Type<select value={loadForm.cargo_category} onChange={(e) => setLoadForm({ ...loadForm, cargo_category: e.target.value })}>{Object.entries(data.options.cargo_categories).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
                                 <label className="field">Description<input required value={loadForm.cargo_description} onChange={(e) => setLoadForm({ ...loadForm, cargo_description: e.target.value })} placeholder="e.g. 30MT Compound C Fertiliser" /></label>
                                 <label className="field">Origin<input required value={loadForm.origin} onChange={(e) => setLoadForm({ ...loadForm, origin: e.target.value })} /></label>
                                 <label className="field">Destination<input required value={loadForm.destination} onChange={(e) => setLoadForm({ ...loadForm, destination: e.target.value })} /></label>
-                                <label className="field">Truck Type<input value={loadForm.required_truck_type} onChange={(e) => setLoadForm({ ...loadForm, required_truck_type: e.target.value })} /></label>
                                 <label className="field">Qty<input type="number" step="0.1" required value={loadForm.quantity} onChange={(e) => setLoadForm({ ...loadForm, quantity: e.target.value })} /></label>
-                                <label className="field">Target Offer (USD)<input type="number" required value={loadForm.target_rate_usd} onChange={(e) => setLoadForm({ ...loadForm, target_rate_usd: e.target.value })} /></label>
+                                <label className="field">Client Billing ($)<input type="number" value={loadForm.client_billing_rate_usd} onChange={(e) => setLoadForm({ ...loadForm, client_billing_rate_usd: e.target.value })} /></label>
+                                <label className="field">Transporter Offer ($)<input type="number" required value={loadForm.target_rate_usd} onChange={(e) => setLoadForm({ ...loadForm, target_rate_usd: e.target.value })} /></label>
+                                <label className="field">Own Truck Reg (optional)<input value={loadForm.assigned_truck_reg} onChange={(e) => setLoadForm({ ...loadForm, assigned_truck_reg: e.target.value, is_own_fleet: e.target.value.trim() !== "" })} placeholder="Leave blank for bidding" /></label>
                                 <button className="primary" type="submit" disabled={busy}><Plus size={15} /> Post Load</button>
                             </form>
                         </section>
@@ -365,6 +389,77 @@ export default function LogisticsFreightHub({ initialData }: { initialData?: Fre
                         </div>
                     </section>
                 </div>
+            )}
+
+            {tab === "pnl" && (
+                <section className="panel">
+                    <div className="section-heading" style={{ flexWrap: "wrap", gap: 10 }}>
+                        <div>
+                            <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}><BarChart3 size={18} /> Periodic Income Statement (Per Truck &amp; Per Load)</h2>
+                            <p className="muted">Live GL synced: Client Freight Revenue minus Subcontractor Costs, ZIMRA Clearing/Demurrage, Trip Expenses &amp; Fleet Fuel/Maintenance.</p>
+                        </div>
+                        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                            <input type="date" value={pnlRange.from} onChange={(e) => setPnlRange({ ...pnlRange, from: e.target.value })} />
+                            <input type="date" value={pnlRange.to} onChange={(e) => setPnlRange({ ...pnlRange, to: e.target.value })} />
+                            <button className="primary" disabled={busy} onClick={() => loadPnl()}>Run P&amp;L</button>
+                            <a className="secondary" href={`/freight/pnl/print?from=${pnlRange.from}&to=${pnlRange.to}`} target="_blank" rel="noreferrer" style={{ display: "inline-flex", alignItems: "center", gap: 6, textDecoration: "none", padding: "0.45rem 0.85rem", borderRadius: 6 }}>
+                                <Printer size={15} /> Print P&amp;L PDF
+                            </a>
+                        </div>
+                    </div>
+
+                    {pnlData && (
+                        <div style={{ display: "flex", flexDirection: "column", gap: "1rem", marginTop: "1rem" }}>
+                            <div className="stats-grid">
+                                <div className="stat-card"><span>Period Revenue</span><strong>${pnlData.totals.revenue_usd.toLocaleString()}</strong></div>
+                                <div className="stat-card"><span>Total Direct &amp; Fleet Costs</span><strong>${pnlData.totals.total_cost_usd.toLocaleString()}</strong></div>
+                                <div className="stat-card"><span>Net Logistics Profit</span><strong style={{ color: pnlData.totals.net_profit_usd >= 0 ? "#065f46" : "#b91c1c" }}>${pnlData.totals.net_profit_usd.toLocaleString()}</strong></div>
+                                <div className="stat-card"><span>Net Margin</span><strong>{pnlData.totals.margin_percent}%</strong></div>
+                            </div>
+
+                            <h3>1. Income Statement Per Truck</h3>
+                            <div className="table-wrap">
+                                <table>
+                                    <thead><tr><th>Truck Reg</th><th>Trips</th><th>Revenue</th><th>Direct Trip Costs</th><th>Fleet Fuel &amp; Maint</th><th>Net Profit</th><th>Margin %</th></tr></thead>
+                                    <tbody>
+                                        {pnlData.per_truck.map((tr: any) => (
+                                            <tr key={tr.truck_reg}>
+                                                <td><strong>{tr.truck_reg}</strong></td>
+                                                <td>{tr.trips_count}</td>
+                                                <td>${tr.revenue_usd.toLocaleString()}</td>
+                                                <td>${tr.direct_trip_costs_usd.toLocaleString()}</td>
+                                                <td>${tr.fleet_fuel_maint_usd.toLocaleString()}</td>
+                                                <td style={{ color: tr.net_profit_usd >= 0 ? "#065f46" : "#b91c1c", fontWeight: 700 }}>${tr.net_profit_usd.toLocaleString()}</td>
+                                                <td>{tr.margin_percent}%</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <h3>2. Income Statement Per Load</h3>
+                            <div className="table-wrap">
+                                <table>
+                                    <thead><tr><th>Load #</th><th>Client &amp; Route</th><th>Truck</th><th>Revenue</th><th>Subcontract</th><th>Clearing/Demurrage</th><th>Trip Exp</th><th>Net Profit</th></tr></thead>
+                                    <tbody>
+                                        {pnlData.per_load.map((l: any) => (
+                                            <tr key={l.id}>
+                                                <td><strong>{l.load_number}</strong></td>
+                                                <td>{l.client_name} · {l.route}</td>
+                                                <td>{l.truck_reg}</td>
+                                                <td>${l.revenue_usd.toLocaleString()}</td>
+                                                <td>${l.subcontractor_cost_usd.toLocaleString()}</td>
+                                                <td>${l.clearing_demurrage_usd.toLocaleString()}</td>
+                                                <td>${l.trip_expenses_usd.toLocaleString()}</td>
+                                                <td style={{ color: l.net_profit_usd >= 0 ? "#065f46" : "#b91c1c", fontWeight: 700 }}>${l.net_profit_usd.toLocaleString()} ({l.margin_percent}%)</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    )}
+                </section>
             )}
 
             {tab === "transporters" && (

@@ -85,6 +85,7 @@ class LogisticsAndFuelSuiteTest extends TestCase
         $this->actingAs($owner)->postJson("/freight/transporters/{$transporterId}/verify", ['status' => 'verified'])->assertOk();
 
         $loadId = $this->actingAs($owner)->postJson('/freight/loads', [
+            'client_name' => 'CBZ Agro-Yield',
             'cargo_category' => 'agri_inputs',
             'cargo_description' => '30MT Compound C Fertiliser (CBZ Agro-Yield)',
             'origin' => 'Harare Msasa Plant',
@@ -93,6 +94,7 @@ class LogisticsAndFuelSuiteTest extends TestCase
             'quantity' => 30,
             'unit' => 'MT',
             'target_rate_usd' => 1500,
+            'client_billing_rate_usd' => 4500,
         ])->assertCreated()->json('load.id');
 
         // 4. Transporter submits InDrive-style counter-offer bid ($1,420) from Mobile App
@@ -218,6 +220,36 @@ class LogisticsAndFuelSuiteTest extends TestCase
 
         $this->assertEquals('refill_mismatch', $mismatch['alert_type']);
         $this->assertEquals('critical', $mismatch['severity']);
+
+        // 12. Periodic Per-Load & Per-Truck P&L (Revenue $4,500 - Subcontract $1,420 - Clearing/Demurrage $2,700 - Trip Exp $85 = $295 Net Profit)
+        $this->assertNotNull($podRes['revenue_journal_id']);
+        $this->assertNotNull($clr['journal_batch_id']);
+        $pnl = $this->actingAs($owner)->getJson('/freight/pnl')->assertOk()->json();
+        $this->assertEquals(4500.0, (float) $pnl['totals']['revenue_usd']);
+        $this->assertEquals(295.0, (float) $pnl['totals']['net_profit_usd']);
+        $this->assertEquals('AEZ-9981', $pnl['per_truck'][0]['truck_reg']);
+        $this->assertEquals(295.0, (float) $pnl['per_truck'][0]['net_profit_usd']);
+
+        $this->actingAs($owner)->get('/freight/pnl/print')
+            ->assertOk()
+            ->assertSee('Periodic Income Statement')
+            ->assertSee('AEZ-9981');
+
+        // 13. Non-Logistics Organisation Isolation: Law Firm does NOT see Logistics or Fuel Forecourt
+        $lawOwner = app(Onboarding::class)->register([
+            'name' => 'Managing Partner',
+            'email' => 'partner@zimlaw.co.zw',
+            'password' => 'Password123!',
+            'company_name' => 'Moyo & Partners Legal',
+            'industry' => 'law_firm',
+            'base_currency' => 'USD',
+            'branch_name' => 'Harare Chambers',
+            'branch_code' => 'CHM',
+            'warehouse_name' => 'Library',
+        ]);
+        DB::table('tenant_subscriptions')->where('tenant_id', $lawOwner->tenant_id)->update(['status' => 'active']);
+        $this->actingAs($lawOwner)->get('/logistics_freight')->assertStatus(403);
+        $this->actingAs($lawOwner)->get('/fuel_forecourt')->assertStatus(403);
     }
 
     public function test_fuel_forecourt_tanks_delivery_shift_gl_dip_alert_and_fleet_accounts(): void

@@ -53,6 +53,7 @@ class LogisticsFuelController
     {
         abort_unless($r->user()->canDo('freight.manage'), 403);
         $data = $r->validate([
+            'client_name' => 'nullable|string|max:160',
             'cargo_category' => 'required|string|max:40',
             'cargo_description' => 'required|string|max:200',
             'origin' => 'required|string|max:160',
@@ -62,6 +63,10 @@ class LogisticsFuelController
             'unit' => 'nullable|string|max:20',
             'loading_date' => 'nullable|date',
             'target_rate_usd' => 'required|numeric|min:1',
+            'client_billing_rate_usd' => 'nullable|numeric|min:0',
+            'is_own_fleet' => 'nullable|boolean',
+            'assigned_truck_reg' => 'nullable|string|max:40',
+            'assigned_driver_name' => 'nullable|string|max:120',
             'notes' => 'nullable|string|max:1000',
         ]);
 
@@ -208,6 +213,26 @@ class LogisticsFuelController
         $log = $this->service->ingestTelemetryPing($r->user()->tenant_id, $data);
 
         return response()->json(['telemetry' => $log, 'dashboard' => $this->service->freightDashboard($r->user())], 201);
+    }
+
+    public function freightPnl(Request $r)
+    {
+        abort_unless($r->user()->canDo('freight.view'), 403);
+
+        return response()->json($this->service->freightPnl($r->user(), $r->query('from'), $r->query('to')));
+    }
+
+    public function freightPnlView(Request $r)
+    {
+        abort_unless($r->user()->canDo('freight.view'), 403);
+        $pnl = $this->service->freightPnl($r->user(), $r->query('from'), $r->query('to'));
+        $company = \App\Models\Company::where('tenant_id', $r->user()->tenant_id)->first();
+
+        return view('logistics.freight-pnl', [
+            'company' => $company,
+            'pnl' => $pnl,
+            'generatedAt' => now()->format('d M Y H:i'),
+        ]);
     }
 
     // --- FUEL SERVICE STATION & FORECOURT ---
