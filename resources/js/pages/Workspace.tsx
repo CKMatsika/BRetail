@@ -34,6 +34,8 @@ import MicrofinanceLendingHub, { MfiLendingData } from "../components/Microfinan
 import MicrofinancePortfolioHub, { MfiPortfolioData } from "../components/MicrofinancePortfolioHub";
 import TobaccoContractHub, { TobaccoData } from "../components/TobaccoContractHub";
 import FertiliserPlantHub, { FertiliserData } from "../components/FertiliserPlantHub";
+import LogisticsFreightHub, { FreightData } from "../components/LogisticsFreightHub";
+import FuelForecourtHub, { FuelForecourtData } from "../components/FuelForecourtHub";
 import { useDialog } from "../useDialog";
 import { Link, router, useForm, usePage } from "@inertiajs/react";
 import {
@@ -138,6 +140,8 @@ type Props = InventoryProps &
         mfi_portfolio_data?: MfiPortfolioData;
         tobacco_data?: TobaccoData;
         fertiliser_data?: FertiliserData;
+        freight_data?: FreightData;
+        fuel_data?: FuelForecourtData;
         user: { id: number; name: string };
         role: string;
         permissions: string[];
@@ -225,6 +229,8 @@ const nav = [
     { key: "microfinance_portfolio", label: "MFI PAR & RBZ Risk", icon: ShieldCheck, permission: "mfi.view" },
     { key: "agri_tobacco", label: "Tobacco & TIMB", icon: Award, permission: "agri.view" },
     { key: "agri_fertiliser", label: "Fertiliser Plant", icon: Factory, permission: "agri.view" },
+    { key: "logistics_freight", label: "Load Exchange & 3PL", icon: Truck, permission: "freight.view" },
+    { key: "fuel_forecourt", label: "Fuel Forecourt", icon: Activity, permission: "fuel.view" },
     { key: "manufacturing", label: "Manufacturing", icon: Factory, permission: "manufacturing.view" },
     {
         key: "sales",
@@ -333,6 +339,8 @@ const navigationOrder = [
     "microfinance_portfolio",
     "agri_tobacco",
     "agri_fertiliser",
+    "logistics_freight",
+    "fuel_forecourt",
     "inventory",
     "manufacturing",
     "loyalty",
@@ -1635,6 +1643,12 @@ export default function Workspace(p: Props) {
                     )}
                     {p.section === "agri_fertiliser" && (
                         <FertiliserPlantHub initialData={p.fertiliser_data} />
+                    )}
+                    {p.section === "logistics_freight" && (
+                        <LogisticsFreightHub initialData={p.freight_data} />
+                    )}
+                    {p.section === "fuel_forecourt" && (
+                        <FuelForecourtHub initialData={p.fuel_data} />
                     )}
                     {p.section === "audit" && (
                         <section className="panel">

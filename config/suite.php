@@ -18,6 +18,7 @@ return [
             'strategy.view', 'strategy.checkin', 'strategy.manage',
             'mfi.view', 'mfi.originate', 'mfi.approve', 'mfi.manage',
             'agri.view', 'agri.field', 'agri.manage',
+            'freight.view', 'freight.manage', 'fuel.view', 'fuel.shift', 'fuel.manage',
         ],
         'Branch Manager' => [
             'projects.view', 'projects.manage',
@@ -35,6 +36,7 @@ return [
             'strategy.view', 'strategy.checkin',
             'mfi.view', 'mfi.originate', 'mfi.approve',
             'agri.view', 'agri.field', 'agri.manage',
+            'freight.view', 'freight.manage', 'fuel.view', 'fuel.shift', 'fuel.manage',
         ],
         'Accountant' => [
             'projects.view', 'projects.manage',
@@ -51,6 +53,7 @@ return [
             'strategy.view', 'strategy.checkin',
             'mfi.view', 'mfi.originate', 'mfi.approve', 'mfi.manage',
             'agri.view', 'agri.manage',
+            'freight.view', 'freight.manage', 'fuel.view', 'fuel.manage',
         ],
         'Sales Assistant' => [
             'crm.view', 'crm.manage',
@@ -61,6 +64,7 @@ return [
             'campaigns.view', 'campaigns.manage',
             'mfi.view', 'mfi.originate',
             'agri.view', 'agri.field',
+            'freight.view', 'fuel.view', 'fuel.shift',
         ],
         'Purchasing Officer' => [
             'projects.view', 'projects.manage',
@@ -72,7 +76,7 @@ return [
         ],
         'Auditor' => [
             'projects.view', 'crm.view', 'signatures.view', 'recurring.view',
-            'servicedesk.view', 'assets.view', 'campaigns.view', 'fiscalisation.view', 'statutories.view', 'construction.view', 'legal.view', 'governance.view', 'strategy.view', 'mfi.view', 'agri.view',
+            'servicedesk.view', 'assets.view', 'campaigns.view', 'fiscalisation.view', 'statutories.view', 'construction.view', 'legal.view', 'governance.view', 'strategy.view', 'mfi.view', 'agri.view', 'freight.view', 'fuel.view',
         ],
     ],
 ];

@@ -84,6 +84,17 @@ Route::controller(\App\Http\Controllers\MfiBorrowerPortalController::class)->pre
     Route::post('/repay', 'repay')->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class, \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class]);
 });
 
+// White-label Multi-Tenant Transporter Direct Load Exchange Mobile App (Installable PWA + API)
+Route::controller(\App\Http\Controllers\FreightTransporterPortalController::class)->prefix('freight-app/{slug}')->group(function () {
+    Route::get('/', 'show');
+    Route::get('/manifest.json', 'manifest');
+    Route::post('/register', 'register')->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class, \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class]);
+    Route::post('/login', 'login')->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class, \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class]);
+    Route::get('/board', 'board');
+    Route::post('/bid', 'bid')->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class, \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class]);
+    Route::post('/trips/{loadId}', 'updateTrip')->whereNumber('loadId')->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class, \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class]);
+});
+
 Route::middleware(['auth', 'platform'])->prefix('platform')->group(function () {
     Route::get('/organizations', [\App\Http\Controllers\PlatformOrganizationController::class, 'index']);
     Route::patch('/organizations/{tenantId}/subscription', [\App\Http\Controllers\PlatformOrganizationController::class, 'updateSubscription']);
@@ -121,7 +132,7 @@ Route::middleware(['auth', 'tenant', 'module:manufacturing', 'module:inventory']
 Route::middleware(['auth', 'tenant'])->controller(WorkspaceController::class)->group(function () {
     Route::post('/company/logo', [CompanyLogoController::class, 'store'])->middleware('module:administration');
     Route::get('/company/logo', [CompanyLogoController::class, 'show']);
-    foreach (['dashboard' => 'dashboard', 'branches' => 'branches', 'team' => 'access', 'company' => 'administration', 'modules' => 'administration', 'audit' => 'administration', 'tenders' => 'tenders', 'compliance' => 'compliance', 'documents' => 'documents', 'projects' => 'projects', 'crm' => 'crm', 'signatures' => 'signatures', 'recurring' => 'recurring', 'servicedesk' => 'servicedesk', 'assets' => 'assets', 'campaigns' => 'campaigns', 'fiscalisation' => 'fiscalisation', 'statutories' => 'statutories', 'construction_qs' => 'construction_qs', 'construction_site' => 'construction_site', 'construction_pm' => 'construction_pm', 'legal_practice' => 'legal_practice', 'legal_ai' => 'legal_ai', 'corporate_governance' => 'corporate_governance', 'strategy' => 'strategy', 'microfinance_lending' => 'microfinance_lending', 'microfinance_portfolio' => 'microfinance_portfolio', 'agri_tobacco' => 'agri_tobacco', 'agri_fertiliser' => 'agri_fertiliser'] as $section => $module) {
+    foreach (['dashboard' => 'dashboard', 'branches' => 'branches', 'team' => 'access', 'company' => 'administration', 'modules' => 'administration', 'audit' => 'administration', 'tenders' => 'tenders', 'compliance' => 'compliance', 'documents' => 'documents', 'projects' => 'projects', 'crm' => 'crm', 'signatures' => 'signatures', 'recurring' => 'recurring', 'servicedesk' => 'servicedesk', 'assets' => 'assets', 'campaigns' => 'campaigns', 'fiscalisation' => 'fiscalisation', 'statutories' => 'statutories', 'construction_qs' => 'construction_qs', 'construction_site' => 'construction_site', 'construction_pm' => 'construction_pm', 'legal_practice' => 'legal_practice', 'legal_ai' => 'legal_ai', 'corporate_governance' => 'corporate_governance', 'strategy' => 'strategy', 'microfinance_lending' => 'microfinance_lending', 'microfinance_portfolio' => 'microfinance_portfolio', 'agri_tobacco' => 'agri_tobacco', 'agri_fertiliser' => 'agri_fertiliser', 'logistics_freight' => 'logistics_freight', 'fuel_forecourt' => 'fuel_forecourt'] as $section => $module) {
         Route::get('/'.$section, 'page')->defaults('section', $section)->middleware('module:'.$module);
     }
     Route::post('/branches', 'storeBranch')->middleware('module:branches');
@@ -279,6 +290,23 @@ Route::middleware(['auth', 'tenant'])->controller(\App\Http\Controllers\Agricult
     Route::get('/agri/fertiliser/batch-coas/{id}/print', 'batchCoaView')->whereNumber('id')->middleware('module:agri_fertiliser');
     Route::post('/agri/fertiliser/dispatches', 'saveDispatch')->middleware('module:agri_fertiliser');
     Route::post('/agri/fertiliser/soil-tests', 'saveSoilTest')->middleware('module:agri_fertiliser');
+});
+
+Route::middleware(['auth', 'tenant'])->controller(\App\Http\Controllers\LogisticsFuelController::class)->group(function () {
+    Route::get('/freight/data', 'freightData')->middleware('module:logistics_freight');
+    Route::post('/freight/transporters', 'saveTransporter')->middleware('module:logistics_freight');
+    Route::post('/freight/transporters/{id}/verify', 'verifyTransporter')->whereNumber('id')->middleware('module:logistics_freight');
+    Route::post('/freight/loads', 'createLoad')->middleware('module:logistics_freight');
+    Route::post('/freight/bids/{bidId}/award', 'awardBid')->whereNumber('bidId')->middleware('module:logistics_freight');
+    Route::post('/freight/loads/{id}/fulfilment', 'updateLoadFulfilment')->whereNumber('id')->middleware('module:logistics_freight');
+    Route::post('/freight/storage', 'saveStorageBooking')->middleware('module:logistics_freight');
+
+    Route::get('/fuel/data', 'fuelData')->middleware('module:fuel_forecourt');
+    Route::post('/fuel/tanks', 'saveTank')->middleware('module:fuel_forecourt');
+    Route::post('/fuel/deliveries', 'recordDelivery')->middleware('module:fuel_forecourt');
+    Route::post('/fuel/shifts', 'recordShift')->middleware('module:fuel_forecourt');
+    Route::post('/fuel/dips', 'recordDip')->middleware('module:fuel_forecourt');
+    Route::post('/fuel/fleets', 'saveFleetAccount')->middleware('module:fuel_forecourt');
 });
 
 Route::middleware(['auth', 'tenant', 'module:documents'])->controller(\App\Http\Controllers\DocumentManagementController::class)->group(function () {

@@ -41,4 +41,6 @@ return [
     'microfinance_portfolio' => ['name' => 'Microfinance Risk & RBZ (PAR Aging, Provisioning & Returns)', 'phase' => 19, 'available' => true, 'depends' => ['microfinance_lending']],
     'agri_tobacco' => ['name' => 'Tobacco Contract Growing & TIMB (Growers, Inputs, Agronomy & Floor)', 'phase' => 20, 'available' => true, 'depends' => ['branches', 'inventory', 'accounting']],
     'agri_fertiliser' => ['name' => 'Fertiliser Plant-to-Farmer (Landed Cost, N-P-K-S CoA, Weighbridge & Soil)', 'phase' => 20, 'available' => true, 'depends' => ['inventory', 'manufacturing', 'accounting']],
+    'logistics_freight' => ['name' => 'Logistics, 3PL Warehousing & Direct Load Exchange (Transporter App)', 'phase' => 21, 'available' => true, 'depends' => ['branches', 'accounting']],
+    'fuel_forecourt' => ['name' => 'Fuel Service Station & Forecourt (Tanks, Dipping, Shifts & Fleet)', 'phase' => 21, 'available' => true, 'depends' => ['branches', 'accounting']],
 ];

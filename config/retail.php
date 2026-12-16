@@ -67,13 +67,23 @@ return [
             ],
         ],
         'transport_logistics' => [
-            'label' => 'Transport, Fleet & Logistics',
-            'tagline' => 'Fleet & GPS tracking, fuel/tyres/maintenance, job costing, invoicing & statutory compliance.',
+            'label' => 'Transport, 3PL Warehousing & Direct Load Exchange',
+            'tagline' => 'Verified transporter registry, InDrive-style load bidding app, POD settlement, 3PL warehousing, fleet GPS & GL.',
             'statutory_sector' => 'transport_logistics',
             'attributes' => ['Fleet Class', 'Capacity', 'Unit'],
             'recommended_modules' => [
-                'assets', 'projects', 'accounting', 'sales', 'purchasing',
-                'hr', 'payroll', 'statutories', 'compliance', 'documents', 'reports', 'currencies',
+                'logistics_freight', 'assets', 'projects', 'accounting', 'sales', 'purchasing',
+                'hr', 'payroll', 'statutories', 'compliance', 'documents', 'strategy', 'reports', 'currencies',
+            ],
+        ],
+        'fuel_station' => [
+            'label' => 'Fuel Service Station, Kiosk & Fitment Centre',
+            'tagline' => 'Underground tank wet-stock dipping, pump shift totalizers, attendant cash-up, Kiosk POS, tyre/alignment bay & ZIMRA VFD.',
+            'statutory_sector' => 'retail',
+            'attributes' => ['Fuel Grade', 'Tyre Size', 'Brand', 'Unit'],
+            'recommended_modules' => [
+                'fuel_forecourt', 'pos', 'inventory', 'servicedesk', 'sales', 'purchasing',
+                'accounting', 'currencies', 'fiscalisation', 'statutories', 'compliance', 'hr', 'payroll', 'reports',
             ],
         ],
         'mining' => [
