@@ -111,6 +111,105 @@ class LogisticsFuelController
         return response()->json(['booking' => $booking, 'dashboard' => $this->service->freightDashboard($r->user())], 201);
     }
 
+    public function saveClearingRecord(Request $r)
+    {
+        abort_unless($r->user()->canDo('freight.manage'), 403);
+        $data = $r->validate([
+            'load_id' => 'required|integer',
+            'border_post' => 'required|string|max:60',
+            'clearing_agency_name' => 'required|string|max:160',
+            'agent_contact' => 'nullable|string|max:120',
+            'asycuda_entry_number' => 'nullable|string|max:80',
+            'paperwork_stage' => 'required|string|max:40',
+            'zimra_physical_inspection' => 'nullable|boolean',
+            'zimra_condemned_detained' => 'nullable|boolean',
+            'zimra_duty_usd' => 'nullable|numeric|min:0',
+            'zimra_import_vat_usd' => 'nullable|numeric|min:0',
+            'clearing_agency_fee_usd' => 'nullable|numeric|min:0',
+            'border_arrival_date' => 'nullable|date',
+            'border_exit_date' => 'nullable|date',
+            'free_standing_days' => 'nullable|integer|min:0|max:30',
+            'demurrage_rate_per_day_usd' => 'nullable|numeric|min:0',
+            'inspection_notes' => 'nullable|string|max:1500',
+        ]);
+
+        $rec = $this->service->saveClearingRecord($r->user(), $data);
+
+        return response()->json(['clearing' => $rec, 'dashboard' => $this->service->freightDashboard($r->user())], 201);
+    }
+
+    public function saveSettlementItem(Request $r)
+    {
+        abort_unless($r->user()->canDo('freight.manage'), 403);
+        $data = $r->validate([
+            'load_id' => 'required|integer',
+            'entry_type' => 'required|in:loading_advance_cash,fuel_advance_voucher,pod_balance_payout,short_delivery_claim,demurrage_credit',
+            'entry_date' => 'nullable|date',
+            'amount_usd' => 'required|numeric|min:0.01',
+            'fuel_litres' => 'nullable|numeric|min:0',
+            'payment_channel' => 'nullable|string|max:32',
+            'payout_reference' => 'nullable|string|max:80',
+            'notes' => 'nullable|string|max:1000',
+        ]);
+
+        $item = $this->service->saveSettlementItem($r->user(), $data);
+
+        return response()->json(['settlement' => $item, 'dashboard' => $this->service->freightDashboard($r->user())], 201);
+    }
+
+    public function exportPayoutCsv(Request $r)
+    {
+        abort_unless($r->user()->canDo('freight.manage'), 403);
+        $csv = $this->service->exportPayoutCsv($r->user());
+
+        return response($csv, 200, [
+            'Content-Type' => 'text/csv; charset=utf-8',
+            'Content-Disposition' => 'attachment; filename="transporter-bank-payouts-'.now()->format('Y-m-d').'.csv"',
+        ]);
+    }
+
+    public function saveTripExpense(Request $r)
+    {
+        abort_unless($r->user()->canDo('freight.manage'), 403);
+        $data = $r->validate([
+            'load_id' => 'required|integer',
+            'expense_date' => 'nullable|date',
+            'category' => 'required|string|max:36',
+            'description' => 'required|string|max:200',
+            'amount_usd' => 'required|numeric|min:0.01',
+            'paid_to' => 'nullable|string|max:120',
+            'receipt_ref' => 'nullable|string|max:80',
+        ]);
+
+        $exp = $this->service->saveTripExpense($r->user(), $data);
+
+        return response()->json(['expense' => $exp, 'dashboard' => $this->service->freightDashboard($r->user())], 201);
+    }
+
+    public function ingestTelemetry(Request $r)
+    {
+        abort_unless($r->user()->canDo('freight.manage'), 403);
+        $data = $r->validate([
+            'load_id' => 'nullable|integer',
+            'truck_reg' => 'required|string|max:40',
+            'tracker_vendor' => 'nullable|string|max:40',
+            'latitude' => 'nullable|numeric',
+            'longitude' => 'nullable|numeric',
+            'speed_kmh' => 'nullable|numeric|min:0',
+            'ignition_on' => 'nullable|boolean',
+            'odometer_km' => 'nullable|numeric|min:0',
+            'km_travelled' => 'nullable|numeric|min:0',
+            'previous_fuel_litres' => 'required|numeric|min:0',
+            'current_fuel_litres' => 'required|numeric|min:0',
+            'expected_refill_litres' => 'nullable|numeric|min:0',
+            'tank_cap_opened' => 'nullable|boolean',
+        ]);
+
+        $log = $this->service->ingestTelemetryPing($r->user()->tenant_id, $data);
+
+        return response()->json(['telemetry' => $log, 'dashboard' => $this->service->freightDashboard($r->user())], 201);
+    }
+
     // --- FUEL SERVICE STATION & FORECOURT ---
     public function fuelData(Request $r)
     {

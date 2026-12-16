@@ -132,6 +132,92 @@ class LogisticsAndFuelSuiteTest extends TestCase
         ])->assertCreated()->json('booking');
 
         $this->assertEquals(800.0, (float) $stor['total_charge_usd']);
+
+        // 8. Cross-Border Clearing (ZIMRA Condemnation + 5 border days - 2 free = 3 billable days * $250 = $750 demurrage)
+        $clr = $this->actingAs($owner)->postJson('/freight/clearing', [
+            'load_id' => $loadId,
+            'border_post' => 'Forbes / Machipanda',
+            'clearing_agency_name' => 'Manica Freight Clearing',
+            'asycuda_entry_number' => 'ZW-ASY-2026-9910',
+            'paperwork_stage' => 'condemned_detained',
+            'zimra_duty_usd' => 1200,
+            'zimra_import_vat_usd' => 450,
+            'clearing_agency_fee_usd' => 300,
+            'border_arrival_date' => now()->subDays(5)->format('Y-m-d'),
+            'border_exit_date' => now()->format('Y-m-d'),
+            'free_standing_days' => 2,
+            'demurrage_rate_per_day_usd' => 250,
+            'inspection_notes' => 'ZIMRA physical inspection hold',
+        ])->assertCreated()->json('clearing');
+
+        $this->assertTrue((bool) $clr['zimra_condemned_detained']);
+        $this->assertEquals(3, (int) $clr['billable_demurrage_days']);
+        $this->assertEquals(750.0, (float) $clr['total_demurrage_usd']);
+
+        // 9. Split Settlement: Loading Cash Advance ($500) + Fuel Advance Voucher ($600 / 375L)
+        $this->actingAs($owner)->postJson('/freight/settlements', [
+            'load_id' => $loadId,
+            'entry_type' => 'loading_advance_cash',
+            'amount_usd' => 500,
+            'payment_channel' => 'bank_eft',
+            'payout_reference' => 'CBZ-EFT-101',
+        ])->assertCreated();
+
+        $this->actingAs($owner)->postJson('/freight/settlements', [
+            'load_id' => $loadId,
+            'entry_type' => 'fuel_advance_voucher',
+            'amount_usd' => 600,
+            'fuel_litres' => 375,
+            'payment_channel' => 'fuel_station_voucher',
+            'payout_reference' => 'FUEL-VCH-44',
+        ])->assertCreated();
+
+        // Net POD Balance = $1420 agreed + $750 demurrage - $500 cash adv - $600 fuel adv = $1070
+        $afterSettle = $this->actingAs($owner)->getJson('/freight/data')->assertOk()->json();
+        $this->assertEquals(1070.0, (float) $afterSettle['loads'][0]['net_pod_balance_usd']);
+
+        // Export Bank / EcoCash Payout CSV
+        $this->actingAs($owner)->get('/freight/payouts/export-csv')
+            ->assertOk()
+            ->assertSee('Zambezi Bulk Haulage Pvt Ltd')
+            ->assertSee('1070');
+
+        // 10. Driver & Border Runner Trip Expense
+        $this->actingAs($owner)->postJson('/freight/trip-expenses', [
+            'load_id' => $loadId,
+            'category' => 'border_runner',
+            'description' => 'Forbes border runner & gate facilitation',
+            'amount_usd' => 85,
+            'paid_to' => 'Border Runner Agent',
+        ])->assertCreated();
+
+        // 11. Anti-Theft Fuel Telemetry Webhook: Stationary Siphon (-80L @ 0 km/h) & Fake Refill Receipt (500L voucher vs 380L actual)
+        $siphon = $this->postJson("/freight-app/{$slug}/telemetry", [
+            'load_id' => $loadId,
+            'truck_reg' => 'AEZ-9981',
+            'tracker_vendor' => 'teltonika',
+            'speed_kmh' => 0,
+            'ignition_on' => false,
+            'previous_fuel_litres' => 600,
+            'current_fuel_litres' => 520,
+        ])->assertCreated()->json('telemetry');
+
+        $this->assertEquals('siphon_suspected', $siphon['alert_type']);
+        $this->assertEquals('critical', $siphon['severity']);
+
+        $mismatch = $this->postJson("/freight-app/{$slug}/telemetry", [
+            'load_id' => $loadId,
+            'truck_reg' => 'AEZ-9981',
+            'tracker_vendor' => 'omnicomm',
+            'speed_kmh' => 0,
+            'ignition_on' => false,
+            'previous_fuel_litres' => 200,
+            'current_fuel_litres' => 580,
+            'expected_refill_litres' => 500,
+        ])->assertCreated()->json('telemetry');
+
+        $this->assertEquals('refill_mismatch', $mismatch['alert_type']);
+        $this->assertEquals('critical', $mismatch['severity']);
     }
 
     public function test_fuel_forecourt_tanks_delivery_shift_gl_dip_alert_and_fleet_accounts(): void

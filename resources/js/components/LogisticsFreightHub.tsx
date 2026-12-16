@@ -1,9 +1,10 @@
 import React, { useState } from "react";
-import { Truck, Boxes, CheckCircle2, Plus, Award, ShieldCheck } from "lucide-react";
+import { Truck, Boxes, CheckCircle2, Plus, Award, ShieldCheck, Download, AlertTriangle } from "lucide-react";
 
 export type FreightData = {
     portal_slug?: string;
     transporter_app_url?: string;
+    telemetry_webhook_url?: string;
     summary: {
         verified_transporters: number;
         pending_transporters: number;
@@ -12,10 +13,18 @@ export type FreightData = {
         delivered_loads: number;
         total_freight_spend_usd: number;
         active_3pl_storage: number;
+        total_demurrage_usd?: number;
+        zimra_detained_loads?: number;
+        total_pod_payable_usd?: number;
+        fuel_theft_alerts?: number;
     };
     transporters: Array<any>;
     loads: Array<any>;
     storage_bookings: Array<any>;
+    clearing_records?: Array<any>;
+    settlement_items?: Array<any>;
+    trip_expenses?: Array<any>;
+    telemetry_logs?: Array<any>;
     options: { cargo_categories: Record<string, string> };
     permissions: { can_manage: boolean };
 };
@@ -24,7 +33,7 @@ const csrf = () => (document.querySelector('meta[name="csrf-token"]') as HTMLMet
 
 export default function LogisticsFreightHub({ initialData }: { initialData?: FreightData }) {
     const [data, setData] = useState<FreightData | null>(initialData ?? null);
-    const [tab, setTab] = useState<"loads" | "transporters" | "storage">("loads");
+    const [tab, setTab] = useState<"loads" | "clearing" | "settlements" | "expenses_telemetry" | "transporters" | "storage">("loads");
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
@@ -57,6 +66,50 @@ export default function LogisticsFreightHub({ initialData }: { initialData?: Fre
         quantity: "50",
         unit: "MT",
         rate_per_unit_day_usd: "0.50",
+    });
+
+    const [clearForm, setClearForm] = useState({
+        load_id: "",
+        border_post: "Beitbridge",
+        clearing_agency_name: "",
+        asycuda_entry_number: "",
+        paperwork_stage: "entry_lodged",
+        zimra_duty_usd: "0",
+        zimra_import_vat_usd: "0",
+        clearing_agency_fee_usd: "250",
+        border_arrival_date: new Date().toISOString().slice(0, 10),
+        border_exit_date: "",
+        free_standing_days: "2",
+        demurrage_rate_per_day_usd: "250",
+        inspection_notes: "",
+    });
+
+    const [settleForm, setSettleForm] = useState({
+        load_id: "",
+        entry_type: "loading_advance_cash",
+        amount_usd: "",
+        fuel_litres: "",
+        payment_channel: "bank_eft",
+        payout_reference: "",
+        notes: "",
+    });
+
+    const [expForm, setExpForm] = useState({
+        load_id: "",
+        category: "border_runner",
+        description: "",
+        amount_usd: "",
+        paid_to: "",
+    });
+
+    const [telForm, setTelForm] = useState({
+        truck_reg: "",
+        tracker_vendor: "teltonika",
+        speed_kmh: "0",
+        ignition_on: false,
+        previous_fuel_litres: "600",
+        current_fuel_litres: "520",
+        expected_refill_litres: "",
     });
 
     const post = async (url: string, body: any, okMsg: string) => {
@@ -109,7 +162,14 @@ export default function LogisticsFreightHub({ initialData }: { initialData?: Fre
             </div>
 
             <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
-                {([["loads", "1. Direct Load Board & Bids"], ["transporters", "2. Verified Transporters"], ["storage", "3. 3PL Warehousing Storage"]] as const).map(([k, l]) => (
+                {([
+                    ["loads", "1. Load Board & Bids"],
+                    ["clearing", "2. ZIMRA Clearing & Demurrage"],
+                    ["settlements", "3. Split Settlements & Payouts"],
+                    ["expenses_telemetry", "4. Trip Expenses & Anti-Theft GPS"],
+                    ["transporters", "5. Verified Transporters"],
+                    ["storage", "6. 3PL Storage"],
+                ] as const).map(([k, l]) => (
                     <button key={k} className={tab === k ? "primary" : "secondary"} onClick={() => setTab(k)}>{l}</button>
                 ))}
             </div>
@@ -167,6 +227,137 @@ export default function LogisticsFreightHub({ initialData }: { initialData?: Fre
                                                     </button>
                                                 )}
                                             </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+                </div>
+            )}
+
+            {tab === "clearing" && (
+                <section className="panel">
+                    <h2>Cross-Border Clearing Agencies, ZIMRA Inspection &amp; Demurrage</h2>
+                    {data.permissions.can_manage && data.loads.length > 0 && (
+                        <form onSubmit={(e) => { e.preventDefault(); post("/freight/clearing", { ...clearForm, load_id: Number(clearForm.load_id || data.loads[0]?.id), zimra_duty_usd: Number(clearForm.zimra_duty_usd || 0), zimra_import_vat_usd: Number(clearForm.zimra_import_vat_usd || 0), clearing_agency_fee_usd: Number(clearForm.clearing_agency_fee_usd || 0), free_standing_days: Number(clearForm.free_standing_days || 2), demurrage_rate_per_day_usd: Number(clearForm.demurrage_rate_per_day_usd || 250) }, "Border clearing & demurrage record saved."); }} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "0.75rem", margin: "0.75rem 0 1rem", alignItems: "end" }}>
+                            <label className="field">Load<select value={clearForm.load_id || String(data.loads[0]?.id ?? "")} onChange={(e) => setClearForm({ ...clearForm, load_id: e.target.value })}>{data.loads.map((l) => <option key={l.id} value={l.id}>{l.load_number} — {l.origin} → {l.destination}</option>)}</select></label>
+                            <label className="field">Border Post<select value={clearForm.border_post} onChange={(e) => setClearForm({ ...clearForm, border_post: e.target.value })}><option>Beitbridge</option><option>Forbes / Machipanda</option><option>Chirundu</option><option>Plumtree</option><option>Nyamapanda</option></select></label>
+                            <label className="field">Clearing Agency<input required value={clearForm.clearing_agency_name} onChange={(e) => setClearForm({ ...clearForm, clearing_agency_name: e.target.value })} placeholder="e.g. Manica / Freight World" /></label>
+                            <label className="field">ASYCUDA Entry #<input value={clearForm.asycuda_entry_number} onChange={(e) => setClearForm({ ...clearForm, asycuda_entry_number: e.target.value })} /></label>
+                            <label className="field">Paperwork / ZIMRA Stage<select value={clearForm.paperwork_stage} onChange={(e) => setClearForm({ ...clearForm, paperwork_stage: e.target.value })}><option value="docs_sent">Docs Sent to Agent</option><option value="entry_lodged">ASYCUDA Entry Lodged</option><option value="duty_paid">Duty &amp; VAT Paid</option><option value="zimra_inspection">ZIMRA Physical Inspection</option><option value="condemned_detained">ZIMRA Condemned / Detained</option><option value="release_issued">ZIMRA Release Order</option><option value="crossed_border">Crossed Border</option></select></label>
+                            <label className="field">ZIMRA Duty ($)<input type="number" step="0.01" value={clearForm.zimra_duty_usd} onChange={(e) => setClearForm({ ...clearForm, zimra_duty_usd: e.target.value })} /></label>
+                            <label className="field">Agency Fee ($)<input type="number" step="0.01" value={clearForm.clearing_agency_fee_usd} onChange={(e) => setClearForm({ ...clearForm, clearing_agency_fee_usd: e.target.value })} /></label>
+                            <label className="field">Arrival Date<input type="date" value={clearForm.border_arrival_date} onChange={(e) => setClearForm({ ...clearForm, border_arrival_date: e.target.value })} /></label>
+                            <label className="field">Exit Date<input type="date" value={clearForm.border_exit_date} onChange={(e) => setClearForm({ ...clearForm, border_exit_date: e.target.value })} /></label>
+                            <label className="field">Demurrage $/day<input type="number" value={clearForm.demurrage_rate_per_day_usd} onChange={(e) => setClearForm({ ...clearForm, demurrage_rate_per_day_usd: e.target.value })} /></label>
+                            <button className="primary" type="submit" disabled={busy}><Plus size={15} /> Log Clearance</button>
+                        </form>
+                    )}
+                    <div className="table-wrap">
+                        <table>
+                            <thead><tr><th>Load &amp; Border</th><th>Clearing Agency / ASYCUDA</th><th>Stage &amp; Inspection</th><th>Duty + Fee</th><th>Demurrage</th></tr></thead>
+                            <tbody>
+                                {(data.clearing_records ?? []).map((c) => (
+                                    <tr key={c.id}>
+                                        <td><strong>{c.load_number}</strong> · {c.border_post}</td>
+                                        <td>{c.clearing_agency_name}<small style={{ display: "block" }}>{c.asycuda_entry_number || "Pending entry"}</small></td>
+                                        <td><span className="soft-badge" style={c.zimra_condemned_detained ? { background: "#fee2e2", color: "#991b1b" } : undefined}>{c.paperwork_stage.replace("_", " ").toUpperCase()}</span></td>
+                                        <td>${(Number(c.zimra_duty_usd) + Number(c.zimra_import_vat_usd) + Number(c.clearing_agency_fee_usd)).toFixed(2)}</td>
+                                        <td><strong>${c.total_demurrage_usd}</strong> ({c.billable_demurrage_days}d)</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            )}
+
+            {tab === "settlements" && (
+                <section className="panel">
+                    <div className="section-heading">
+                        <div>
+                            <h2>Split Transporter Settlement (Loading Advance + Fuel Advance + POD Balance)</h2>
+                            <p className="muted">Direct-to-company corporate bank EFT &amp; Fuel Vouchers — eliminates raw-cash-to-driver risk.</p>
+                        </div>
+                        <a className="primary" href="/freight/payouts/export-csv" style={{ display: "inline-flex", alignItems: "center", gap: 6, textDecoration: "none", padding: "0.5rem 0.9rem", borderRadius: 6 }}>
+                            <Download size={15} /> Export Bank / EcoCash Payout CSV
+                        </a>
+                    </div>
+                    {data.permissions.can_manage && data.loads.length > 0 && (
+                        <form onSubmit={(e) => { e.preventDefault(); post("/freight/settlements", { ...settleForm, load_id: Number(settleForm.load_id || data.loads[0]?.id), amount_usd: Number(settleForm.amount_usd), fuel_litres: settleForm.fuel_litres ? Number(settleForm.fuel_litres) : undefined }, "Settlement entry posted to Live GL."); }} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "0.75rem", margin: "0.75rem 0 1rem", alignItems: "end" }}>
+                            <label className="field">Load<select value={settleForm.load_id || String(data.loads[0]?.id ?? "")} onChange={(e) => setSettleForm({ ...settleForm, load_id: e.target.value })}>{data.loads.map((l) => <option key={l.id} value={l.id}>{l.load_number} (POD Bal: ${l.net_pod_balance_usd})</option>)}</select></label>
+                            <label className="field">Settlement Type<select value={settleForm.entry_type} onChange={(e) => setSettleForm({ ...settleForm, entry_type: e.target.value })}><option value="loading_advance_cash">Loading Advance (Bank/EcoCash)</option><option value="fuel_advance_voucher">Fuel Advance Voucher (Part-Fuel)</option><option value="pod_balance_payout">Final POD Balance Payout</option><option value="short_delivery_claim">Short-Delivery / Damage Claim</option><option value="demurrage_credit">Approved Demurrage Credit</option></select></label>
+                            <label className="field">Amount (USD)<input type="number" step="0.01" required value={settleForm.amount_usd} onChange={(e) => setSettleForm({ ...settleForm, amount_usd: e.target.value })} /></label>
+                            <label className="field">Fuel Litres (if Fuel Adv)<input type="number" step="0.1" value={settleForm.fuel_litres} onChange={(e) => setSettleForm({ ...settleForm, fuel_litres: e.target.value })} /></label>
+                            <label className="field">Channel<select value={settleForm.payment_channel} onChange={(e) => setSettleForm({ ...settleForm, payment_channel: e.target.value })}><option value="bank_eft">Corporate Bank EFT</option><option value="ecocash_business">EcoCash Business</option><option value="innbucks_business">InnBucks Business</option><option value="fuel_station_voucher">Fuel Station Voucher</option></select></label>
+                            <label className="field">Reference<input value={settleForm.payout_reference} onChange={(e) => setSettleForm({ ...settleForm, payout_reference: e.target.value })} placeholder="EFT / Voucher #" /></label>
+                            <button className="primary" type="submit" disabled={busy}><Plus size={15} /> Post Settlement</button>
+                        </form>
+                    )}
+                    <div className="table-wrap">
+                        <table>
+                            <thead><tr><th>Load</th><th>Type &amp; Channel</th><th>Amount USD</th><th>Fuel Litres</th><th>Reference</th></tr></thead>
+                            <tbody>
+                                {(data.settlement_items ?? []).map((s) => (
+                                    <tr key={s.id}><td><strong>{s.load_number}</strong></td><td>{s.entry_type.replaceAll("_", " ")} ({s.payment_channel})</td><td><strong>${s.amount_usd}</strong></td><td>{s.fuel_litres ? `${s.fuel_litres} L` : "—"}</td><td>{s.payout_reference || "—"}</td></tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            )}
+
+            {tab === "expenses_telemetry" && (
+                <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+                    <section className="panel">
+                        <h2>Driver Allowances, Border Runner &amp; Trip Expenses</h2>
+                        {data.permissions.can_manage && data.loads.length > 0 && (
+                            <form onSubmit={(e) => { e.preventDefault(); post("/freight/trip-expenses", { ...expForm, load_id: Number(expForm.load_id || data.loads[0]?.id), amount_usd: Number(expForm.amount_usd) }, "Trip expense recorded."); }} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "0.75rem", margin: "0.75rem 0 1rem", alignItems: "end" }}>
+                                <label className="field">Load<select value={expForm.load_id || String(data.loads[0]?.id ?? "")} onChange={(e) => setExpForm({ ...expForm, load_id: e.target.value })}>{data.loads.map((l) => <option key={l.id} value={l.id}>{l.load_number}</option>)}</select></label>
+                                <label className="field">Category<select value={expForm.category} onChange={(e) => setExpForm({ ...expForm, category: e.target.value })}><option value="driver_allowance">Driver Subsistence / Night-Out</option><option value="border_runner">Border Runner / Facilitation</option><option value="tollgates">ZINARA / Regional Tolls</option><option value="weighbridge_permit">Weighbridge / Permits</option><option value="roadside_repair">Tyre / Roadside Repair</option></select></label>
+                                <label className="field">Description<input required value={expForm.description} onChange={(e) => setExpForm({ ...expForm, description: e.target.value })} /></label>
+                                <label className="field">Amount (USD)<input type="number" step="0.01" required value={expForm.amount_usd} onChange={(e) => setExpForm({ ...expForm, amount_usd: e.target.value })} /></label>
+                                <label className="field">Paid To<input value={expForm.paid_to} onChange={(e) => setExpForm({ ...expForm, paid_to: e.target.value })} /></label>
+                                <button className="primary" type="submit" disabled={busy}><Plus size={15} /> Log Expense</button>
+                            </form>
+                        )}
+                        <div className="table-wrap">
+                            <table>
+                                <thead><tr><th>Load</th><th>Category</th><th>Description</th><th>Paid To</th><th>Amount USD</th></tr></thead>
+                                <tbody>
+                                    {(data.trip_expenses ?? []).map((e) => (
+                                        <tr key={e.id}><td><strong>{e.load_number}</strong></td><td>{e.category.replaceAll("_", " ")}</td><td>{e.description}</td><td>{e.paid_to || "—"}</td><td><strong>${e.amount_usd}</strong></td></tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+
+                    <section className="panel" style={{ borderLeft: "4px solid #b91c1c" }}>
+                        <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}><AlertTriangle size={18} /> Anti-Theft Fuel Telemetry &amp; GPS Webhook</h2>
+                        <p className="muted">Connect Teltonika FMC650, Omnicomm/Escort Capacitive Fuel Probes, Wialon, or Cartrack directly to <code>{data.telemetry_webhook_url}</code> to catch stationary siphoning, tank-cap tampering, and fake fuel receipts automatically.</p>
+                        {data.permissions.can_manage && (
+                            <form onSubmit={(e) => { e.preventDefault(); post("/freight/telemetry", { ...telForm, speed_kmh: Number(telForm.speed_kmh), previous_fuel_litres: Number(telForm.previous_fuel_litres), current_fuel_litres: Number(telForm.current_fuel_litres), expected_refill_litres: telForm.expected_refill_litres ? Number(telForm.expected_refill_litres) : undefined }, "Telemetry ping analysed."); }} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: "0.75rem", margin: "0.75rem 0 1rem", alignItems: "end" }}>
+                                <label className="field">Truck Reg<input required value={telForm.truck_reg} onChange={(e) => setTelForm({ ...telForm, truck_reg: e.target.value })} placeholder="AEZ-9981" /></label>
+                                <label className="field">Tracker<select value={telForm.tracker_vendor} onChange={(e) => setTelForm({ ...telForm, tracker_vendor: e.target.value })}><option value="teltonika">Teltonika + Escort/Omnicomm</option><option value="wialon">Wialon</option><option value="cartrack">Cartrack</option><option value="mix_telematics">MiX Telematics</option></select></label>
+                                <label className="field">Prev Fuel (L)<input type="number" required value={telForm.previous_fuel_litres} onChange={(e) => setTelForm({ ...telForm, previous_fuel_litres: e.target.value })} /></label>
+                                <label className="field">Curr Fuel (L)<input type="number" required value={telForm.current_fuel_litres} onChange={(e) => setTelForm({ ...telForm, current_fuel_litres: e.target.value })} /></label>
+                                <label className="field">Speed (km/h)<input type="number" value={telForm.speed_kmh} onChange={(e) => setTelForm({ ...telForm, speed_kmh: e.target.value })} /></label>
+                                <label className="field">Expected Refill (L)<input type="number" value={telForm.expected_refill_litres} onChange={(e) => setTelForm({ ...telForm, expected_refill_litres: e.target.value })} placeholder="Optional voucher L" /></label>
+                                <button className="primary" type="submit" disabled={busy}>Simulate / Log Ping</button>
+                            </form>
+                        )}
+                        <div className="table-wrap">
+                            <table>
+                                <thead><tr><th>Truck &amp; Vendor</th><th>Fuel Delta</th><th>Alert Type</th><th>Analysis Message</th></tr></thead>
+                                <tbody>
+                                    {(data.telemetry_logs ?? []).map((t) => (
+                                        <tr key={t.id}>
+                                            <td><strong>{t.truck_reg}</strong> ({t.tracker_vendor})</td>
+                                            <td>{t.previous_fuel_litres}L &rarr; {t.current_fuel_litres}L ({t.fuel_delta_litres}L)</td>
+                                            <td><span className="soft-badge" style={t.severity === "critical" ? { background: "#fee2e2", color: "#991b1b" } : undefined}>{t.alert_type.replaceAll("_", " ").toUpperCase()}</span></td>
+                                            <td>{t.alert_message}</td>
                                         </tr>
                                     ))}
                                 </tbody>

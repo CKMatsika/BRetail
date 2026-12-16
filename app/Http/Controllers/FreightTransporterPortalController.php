@@ -216,4 +216,28 @@ class FreightTransporterPortalController
             'message' => "Trip {$updated->load_number} updated to ".strtoupper(str_replace('_', ' ', $updated->status)).'.',
         ]);
     }
+
+    public function telemetryWebhook(Request $r, string $slug)
+    {
+        $company = $this->resolveCompany($slug);
+        $data = $r->validate([
+            'load_id' => 'nullable|integer',
+            'truck_reg' => 'required|string|max:40',
+            'tracker_vendor' => 'nullable|string|max:40',
+            'latitude' => 'nullable|numeric',
+            'longitude' => 'nullable|numeric',
+            'speed_kmh' => 'nullable|numeric|min:0',
+            'ignition_on' => 'nullable|boolean',
+            'odometer_km' => 'nullable|numeric|min:0',
+            'km_travelled' => 'nullable|numeric|min:0',
+            'previous_fuel_litres' => 'required|numeric|min:0',
+            'current_fuel_litres' => 'required|numeric|min:0',
+            'expected_refill_litres' => 'nullable|numeric|min:0',
+            'tank_cap_opened' => 'nullable|boolean',
+        ]);
+
+        $log = $this->service->ingestTelemetryPing($company->tenant_id, $data);
+
+        return response()->json(['telemetry' => $log], 201);
+    }
 }

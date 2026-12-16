@@ -5,10 +5,14 @@ namespace App\Services\Suite;
 use App\Models\Branch;
 use App\Models\ChartAccount;
 use App\Models\Company;
+use App\Models\FreightClearingRecord;
 use App\Models\FreightLoad;
 use App\Models\FreightLoadBid;
+use App\Models\FreightSettlementItem;
 use App\Models\FreightStorageBooking;
+use App\Models\FreightTelemetryLog;
 use App\Models\FreightTransporter;
+use App\Models\FreightTripExpense;
 use App\Models\FuelDelivery;
 use App\Models\FuelFleetAccount;
 use App\Models\FuelShift;
@@ -56,13 +60,39 @@ class LogisticsFuelService
         $bidsByLoad = empty($loadIds)
             ? collect()
             : FreightLoadBid::where('tenant_id', $tenantId)->whereIn('load_id', $loadIds)->orderBy('bid_amount_usd')->get()->groupBy('load_id');
+        $clearings = empty($loadIds)
+            ? collect()
+            : FreightClearingRecord::where('tenant_id', $tenantId)->whereIn('load_id', $loadIds)->orderByDesc('id')->get();
+        $settlements = empty($loadIds)
+            ? collect()
+            : FreightSettlementItem::where('tenant_id', $tenantId)->whereIn('load_id', $loadIds)->orderByDesc('id')->get();
+        $tripExpenses = empty($loadIds)
+            ? collect()
+            : FreightTripExpense::where('tenant_id', $tenantId)->whereIn('load_id', $loadIds)->orderByDesc('id')->get();
+        $telemetryLogs = FreightTelemetryLog::where('tenant_id', $tenantId)->orderByDesc('id')->limit(100)->get();
 
-        $enrichedLoads = $loads->map(function (FreightLoad $l) use ($bidsByLoad, $transporterMap) {
+        $clearByLoad = $clearings->groupBy('load_id');
+        $settleByLoad = $settlements->groupBy('load_id');
+        $expByLoad = $tripExpenses->groupBy('load_id');
+
+        $enrichedLoads = $loads->map(function (FreightLoad $l) use ($bidsByLoad, $transporterMap, $clearByLoad, $settleByLoad, $expByLoad) {
             $bids = $bidsByLoad->get($l->id, collect())->map(fn (FreightLoadBid $b) => [
                 ...$b->toArray(),
                 'transporter_name' => $transporterMap[$b->transporter_id]?->company_name ?? 'Transporter #'.$b->transporter_id,
                 'git_valid' => $transporterMap[$b->transporter_id]?->git_expiry_date?->isFuture() ?? false,
             ])->values();
+
+            $lClear = $clearByLoad->get($l->id, collect());
+            $lSettle = $settleByLoad->get($l->id, collect());
+            $lExp = $expByLoad->get($l->id, collect());
+
+            $baseRate = (float) ($l->agreed_rate_usd ?: $l->target_rate_usd);
+            $demurrage = round((float) $lClear->sum('total_demurrage_usd') + (float) $lSettle->where('entry_type', 'demurrage_credit')->sum('amount_usd'), 2);
+            $cashAdvances = round((float) $lSettle->where('entry_type', 'loading_advance_cash')->sum('amount_usd'), 2);
+            $fuelAdvances = round((float) $lSettle->where('entry_type', 'fuel_advance_voucher')->sum('amount_usd'), 2);
+            $claims = round((float) $lSettle->where('entry_type', 'short_delivery_claim')->sum('amount_usd'), 2);
+            $podPaid = round((float) $lSettle->where('entry_type', 'pod_balance_payout')->sum('amount_usd'), 2);
+            $netPodBalance = max(0.0, round($baseRate + $demurrage - $cashAdvances - $fuelAdvances - $claims - $podPaid, 2));
 
             return [
                 ...$l->toArray(),
@@ -70,14 +100,24 @@ class LogisticsFuelService
                 'bid_count' => $bids->count(),
                 'lowest_bid_usd' => $bids->min('bid_amount_usd'),
                 'bids' => $bids,
+                'demurrage_usd' => $demurrage,
+                'cash_advances_usd' => $cashAdvances,
+                'fuel_advances_usd' => $fuelAdvances,
+                'claims_usd' => $claims,
+                'pod_paid_usd' => $podPaid,
+                'net_pod_balance_usd' => $netPodBalance,
+                'trip_expenses_usd' => round((float) $lExp->sum('amount_usd'), 2),
+                'zimra_detained' => $lClear->contains('zimra_condemned_detained', true),
             ];
         })->values();
 
         $storage = FreightStorageBooking::where('tenant_id', $tenantId)->orderByDesc('id')->limit(100)->get();
+        $loadMap = $loads->keyBy('id');
 
         return [
             'portal_slug' => $slug,
             'transporter_app_url' => url('/freight-app/'.$slug),
+            'telemetry_webhook_url' => url('/freight-app/'.$slug.'/telemetry'),
             'summary' => [
                 'verified_transporters' => $transporters->where('verification_status', 'verified')->count(),
                 'pending_transporters' => $transporters->where('verification_status', 'pending')->count(),
@@ -86,10 +126,28 @@ class LogisticsFuelService
                 'delivered_loads' => $enrichedLoads->where('status', 'delivered')->count(),
                 'total_freight_spend_usd' => round((float) $enrichedLoads->where('status', 'delivered')->sum('agreed_rate_usd'), 2),
                 'active_3pl_storage' => $storage->where('status', 'stored')->count(),
+                'total_demurrage_usd' => round((float) $clearings->sum('total_demurrage_usd'), 2),
+                'zimra_detained_loads' => $clearings->where('zimra_condemned_detained', true)->count(),
+                'total_pod_payable_usd' => round((float) $enrichedLoads->whereIn('status', ['awarded', 'loading', 'in_transit', 'delivered'])->sum('net_pod_balance_usd'), 2),
+                'fuel_theft_alerts' => $telemetryLogs->where('severity', 'critical')->count(),
             ],
             'transporters' => $transporters,
             'loads' => $enrichedLoads,
             'storage_bookings' => $storage,
+            'clearing_records' => $clearings->map(fn (FreightClearingRecord $c) => [
+                ...$c->toArray(),
+                'load_number' => $loadMap[$c->load_id]?->load_number ?? 'Load #'.$c->load_id,
+            ])->values(),
+            'settlement_items' => $settlements->map(fn (FreightSettlementItem $s) => [
+                ...$s->toArray(),
+                'load_number' => $loadMap[$s->load_id]?->load_number ?? 'Load #'.$s->load_id,
+                'transporter_name' => $s->transporter_id ? ($transporterMap[$s->transporter_id]?->company_name ?? '—') : '—',
+            ])->values(),
+            'trip_expenses' => $tripExpenses->map(fn (FreightTripExpense $e) => [
+                ...$e->toArray(),
+                'load_number' => $loadMap[$e->load_id]?->load_number ?? 'Load #'.$e->load_id,
+            ])->values(),
+            'telemetry_logs' => $telemetryLogs,
             'options' => [
                 'cargo_categories' => self::CARGO_CATEGORIES,
             ],
@@ -115,6 +173,9 @@ class LogisticsFuelService
             'git_policy_number' => $data['git_policy_number'] ?? null,
             'git_expiry_date' => $data['git_expiry_date'] ?? null,
             'zera_hazmat_permit' => $data['zera_hazmat_permit'] ?? null,
+            'bank_name' => $data['bank_name'] ?? null,
+            'bank_account_number' => $data['bank_account_number'] ?? null,
+            'ecocash_merchant_number' => $data['ecocash_merchant_number'] ?? null,
             'fleet_types' => $data['fleet_types'] ?? '30MT Flatbed, Tri-Axle Link',
             'truck_count' => (int) ($data['truck_count'] ?? 1),
             'verification_status' => $data['verification_status'] ?? 'verified',
@@ -274,6 +335,193 @@ class LogisticsFuelService
             'rate_per_unit_day_usd' => $rate,
             'total_charge_usd' => round($qty * $rate * $days, 2),
             'status' => $out ? 'released' : 'stored',
+        ]);
+    }
+
+    public function saveClearingRecord(User $user, array $data): FreightClearingRecord
+    {
+        $load = FreightLoad::where('tenant_id', $user->tenant_id)->findOrFail((int) $data['load_id']);
+        $arr = ! empty($data['border_arrival_date']) ? Carbon::parse($data['border_arrival_date']) : null;
+        $exit = ! empty($data['border_exit_date']) ? Carbon::parse($data['border_exit_date']) : ($arr ? now() : null);
+        $freeDays = (int) ($data['free_standing_days'] ?? 2);
+        $rateDay = (float) ($data['demurrage_rate_per_day_usd'] ?? 250);
+        $billableDays = 0;
+        if ($arr && $exit && $exit->gt($arr)) {
+            $billableDays = max(0, (int) $arr->diffInDays($exit) - $freeDays);
+        }
+        $demurrage = round($billableDays * $rateDay, 2);
+        $stage = $data['paperwork_stage'] ?? 'docs_sent';
+        $detained = ! empty($data['zimra_condemned_detained']) || $stage === 'condemned_detained';
+
+        return FreightClearingRecord::create([
+            'tenant_id' => $user->tenant_id,
+            'load_id' => $load->id,
+            'border_post' => $data['border_post'] ?? 'Beitbridge',
+            'clearing_agency_name' => $data['clearing_agency_name'],
+            'agent_contact' => $data['agent_contact'] ?? null,
+            'asycuda_entry_number' => $data['asycuda_entry_number'] ?? null,
+            'paperwork_stage' => $stage,
+            'zimra_physical_inspection' => ! empty($data['zimra_physical_inspection']) || $stage === 'zimra_inspection',
+            'zimra_condemned_detained' => $detained,
+            'zimra_duty_usd' => (float) ($data['zimra_duty_usd'] ?? 0),
+            'zimra_import_vat_usd' => (float) ($data['zimra_import_vat_usd'] ?? 0),
+            'clearing_agency_fee_usd' => (float) ($data['clearing_agency_fee_usd'] ?? 0),
+            'border_arrival_date' => $arr?->format('Y-m-d'),
+            'border_exit_date' => ! empty($data['border_exit_date']) ? Carbon::parse($data['border_exit_date'])->format('Y-m-d') : null,
+            'free_standing_days' => $freeDays,
+            'demurrage_rate_per_day_usd' => $rateDay,
+            'billable_demurrage_days' => $billableDays,
+            'total_demurrage_usd' => $demurrage,
+            'inspection_notes' => $data['inspection_notes'] ?? null,
+        ]);
+    }
+
+    public function saveSettlementItem(User $user, array $data): FreightSettlementItem
+    {
+        $load = FreightLoad::where('tenant_id', $user->tenant_id)->findOrFail((int) $data['load_id']);
+        $amount = round((float) $data['amount_usd'], 2);
+        $entryType = $data['entry_type'];
+        $entryDate = $data['entry_date'] ?? now()->format('Y-m-d');
+        $journalId = null;
+
+        if ($this->isLiveAccountingEnabled($user->tenant_id) && $amount > 0 && in_array($entryType, ['loading_advance_cash', 'fuel_advance_voucher', 'pod_balance_payout'], true)) {
+            $transPayable = $this->ensureAccount($user->tenant_id, '2170', 'Transporters Payable', 'liability', false);
+            $creditAcc = $entryType === 'fuel_advance_voucher'
+                ? $this->ensureAccount($user->tenant_id, '1160', 'Corporate Fleet Fuel Advances', 'asset', false)
+                : (ChartAccount::where('tenant_id', $user->tenant_id)->where('is_cash', true)->first() ?? $this->ensureAccount($user->tenant_id, '1010', 'Cash & Bank', 'asset', true));
+
+            $batch = app(AccountingLedger::class)->system($user, [
+                'book' => 'live',
+                'branch_id' => (int) ($load->branch_id ?: Branch::where('tenant_id', $user->tenant_id)->value('id')),
+                'date' => $entryDate,
+                'source_type' => 'freight_settlement',
+                'source_id' => 'stl-'.Str::uuid(),
+                'reference' => $data['payout_reference'] ?? ($load->load_number.'-'.strtoupper($entryType)),
+                'description' => "Transporter {$entryType} for {$load->load_number}",
+                'cashflow' => 'operating',
+                'lines' => [
+                    ['account_id' => $transPayable->id, 'debit' => number_format($amount, 2, '.', ''), 'credit' => '0.00'],
+                    ['account_id' => $creditAcc->id, 'debit' => '0.00', 'credit' => number_format($amount, 2, '.', '')],
+                ],
+            ]);
+            $journalId = $batch->id;
+        }
+
+        return FreightSettlementItem::create([
+            'tenant_id' => $user->tenant_id,
+            'load_id' => $load->id,
+            'transporter_id' => $load->awarded_transporter_id,
+            'entry_type' => $entryType,
+            'entry_date' => $entryDate,
+            'amount_usd' => $amount,
+            'fuel_litres' => ! empty($data['fuel_litres']) ? (float) $data['fuel_litres'] : null,
+            'payment_channel' => $data['payment_channel'] ?? ($entryType === 'fuel_advance_voucher' ? 'fuel_station_voucher' : 'bank_eft'),
+            'payout_reference' => $data['payout_reference'] ?? null,
+            'status' => $data['status'] ?? 'paid',
+            'journal_batch_id' => $journalId,
+            'notes' => $data['notes'] ?? null,
+        ]);
+    }
+
+    public function exportPayoutCsv(User $user): string
+    {
+        $board = $this->freightDashboard($user);
+        $transporters = collect($board['transporters'])->keyBy('id');
+        $lines = ['Load Number,Transporter Company,Bank Name,Bank Account,EcoCash Merchant,Agreed Rate USD,Demurrage USD,Cash Advances USD,Fuel Advances USD,Claims USD,Net POD Balance Payable USD'];
+        foreach ($board['loads'] as $l) {
+            if (($l['net_pod_balance_usd'] ?? 0) <= 0 || ! $l['awarded_transporter_id']) {
+                continue;
+            }
+            $t = $transporters->get($l['awarded_transporter_id']);
+            $lines[] = implode(',', [
+                $l['load_number'],
+                '"'.str_replace('"', '""', (string) ($t['company_name'] ?? '')).'"',
+                '"'.str_replace('"', '""', (string) ($t['bank_name'] ?? '')).'"',
+                '"'.str_replace('"', '""', (string) ($t['bank_account_number'] ?? '')).'"',
+                '"'.str_replace('"', '""', (string) ($t['ecocash_merchant_number'] ?? '')).'"',
+                $l['agreed_rate_usd'] ?? $l['target_rate_usd'],
+                $l['demurrage_usd'] ?? 0,
+                $l['cash_advances_usd'] ?? 0,
+                $l['fuel_advances_usd'] ?? 0,
+                $l['claims_usd'] ?? 0,
+                $l['net_pod_balance_usd'],
+            ]);
+        }
+
+        return implode("\n", $lines)."\n";
+    }
+
+    public function saveTripExpense(User $user, array $data): FreightTripExpense
+    {
+        $load = FreightLoad::where('tenant_id', $user->tenant_id)->findOrFail((int) $data['load_id']);
+
+        return FreightTripExpense::create([
+            'tenant_id' => $user->tenant_id,
+            'load_id' => $load->id,
+            'expense_date' => $data['expense_date'] ?? now()->format('Y-m-d'),
+            'category' => $data['category'] ?? 'driver_allowance',
+            'description' => $data['description'],
+            'amount_usd' => round((float) $data['amount_usd'], 2),
+            'paid_to' => $data['paid_to'] ?? null,
+            'receipt_ref' => $data['receipt_ref'] ?? null,
+        ]);
+    }
+
+    public function ingestTelemetryPing(int $tenantId, array $data): FreightTelemetryLog
+    {
+        $truckReg = strtoupper(trim($data['truck_reg']));
+        $prevFuel = (float) ($data['previous_fuel_litres'] ?? 0);
+        $currFuel = (float) $data['current_fuel_litres'];
+        $delta = round($currFuel - $prevFuel, 2);
+        $speed = (float) ($data['speed_kmh'] ?? 0);
+        $ignition = array_key_exists('ignition_on', $data) ? (bool) $data['ignition_on'] : true;
+        $expectedRefill = isset($data['expected_refill_litres']) && (float) $data['expected_refill_litres'] > 0
+            ? (float) $data['expected_refill_litres']
+            : null;
+        $kmTravelled = (float) ($data['km_travelled'] ?? 0);
+
+        $alertType = 'normal';
+        $severity = 'info';
+        $message = 'Normal telemetry reading.';
+
+        if (! empty($data['tank_cap_opened'])) {
+            $alertType = 'tank_cap_tamper';
+            $severity = 'critical';
+            $message = "CRITICAL: Fuel tank cap tamper sensor triggered on {$truckReg}.";
+        } elseif ($delta <= -15.0 && ($speed < 5.0 || ! $ignition)) {
+            $alertType = 'siphon_suspected';
+            $severity = 'critical';
+            $message = "CRITICAL SIPHON ALERT: {$truckReg} lost ".abs($delta).'L while stationary / ignition off!';
+        } elseif ($expectedRefill !== null && $delta < ($expectedRefill * 0.90)) {
+            $short = round($expectedRefill - max(0, $delta), 1);
+            $alertType = 'refill_mismatch';
+            $severity = 'critical';
+            $message = "CRITICAL REFILL MISMATCH: Voucher/receipt was {$expectedRefill}L, tank probe only received ".max(0, $delta)."L ({$short}L unaccounted!).";
+        } elseif ($kmTravelled > 20 && $delta < 0 && ((abs($delta) / $kmTravelled) * 100) > 50.0) {
+            $lPer100 = round((abs($delta) / $kmTravelled) * 100, 1);
+            $alertType = 'excessive_burn';
+            $severity = 'warning';
+            $message = "ABNORMAL BURN / RETURN-LINE TAP: {$truckReg} burned {$lPer100}L/100km over {$kmTravelled}km.";
+        }
+
+        return FreightTelemetryLog::create([
+            'tenant_id' => $tenantId,
+            'load_id' => ! empty($data['load_id']) ? (int) $data['load_id'] : null,
+            'truck_reg' => $truckReg,
+            'tracker_vendor' => $data['tracker_vendor'] ?? 'teltonika',
+            'latitude' => isset($data['latitude']) ? (float) $data['latitude'] : null,
+            'longitude' => isset($data['longitude']) ? (float) $data['longitude'] : null,
+            'speed_kmh' => $speed,
+            'ignition_on' => $ignition,
+            'odometer_km' => (float) ($data['odometer_km'] ?? 0),
+            'previous_fuel_litres' => $prevFuel,
+            'current_fuel_litres' => $currFuel,
+            'fuel_delta_litres' => $delta,
+            'expected_refill_litres' => $expectedRefill,
+            'alert_type' => $alertType,
+            'severity' => $severity,
+            'alert_message' => $message,
+            'recorded_at' => now(),
         ]);
     }
 

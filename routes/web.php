@@ -93,6 +93,7 @@ Route::controller(\App\Http\Controllers\FreightTransporterPortalController::clas
     Route::get('/board', 'board');
     Route::post('/bid', 'bid')->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class, \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class]);
     Route::post('/trips/{loadId}', 'updateTrip')->whereNumber('loadId')->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class, \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class]);
+    Route::post('/telemetry', 'telemetryWebhook')->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class, \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class]);
 });
 
 Route::middleware(['auth', 'platform'])->prefix('platform')->group(function () {
@@ -300,6 +301,11 @@ Route::middleware(['auth', 'tenant'])->controller(\App\Http\Controllers\Logistic
     Route::post('/freight/bids/{bidId}/award', 'awardBid')->whereNumber('bidId')->middleware('module:logistics_freight');
     Route::post('/freight/loads/{id}/fulfilment', 'updateLoadFulfilment')->whereNumber('id')->middleware('module:logistics_freight');
     Route::post('/freight/storage', 'saveStorageBooking')->middleware('module:logistics_freight');
+    Route::post('/freight/clearing', 'saveClearingRecord')->middleware('module:logistics_freight');
+    Route::post('/freight/settlements', 'saveSettlementItem')->middleware('module:logistics_freight');
+    Route::get('/freight/payouts/export-csv', 'exportPayoutCsv')->middleware('module:logistics_freight');
+    Route::post('/freight/trip-expenses', 'saveTripExpense')->middleware('module:logistics_freight');
+    Route::post('/freight/telemetry', 'ingestTelemetry')->middleware('module:logistics_freight');
 
     Route::get('/fuel/data', 'fuelData')->middleware('module:fuel_forecourt');
     Route::post('/fuel/tanks', 'saveTank')->middleware('module:fuel_forecourt');
