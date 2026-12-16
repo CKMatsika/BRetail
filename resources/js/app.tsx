@@ -2,6 +2,7 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import { createInertiaApp } from "@inertiajs/react";
 import Auth from "./pages/Auth";
+import Landing from "./pages/Landing";
 import Workspace from "./pages/Workspace";
 import International from "./pages/International";
 import PlatformAdmin from "./pages/PlatformAdmin";
@@ -111,7 +112,7 @@ if (
 }
 createInertiaApp({
     resolve: (name) =>
-        ({ Auth, Workspace, International, PlatformAdmin, SubscriptionStatus })[
+        ({ Auth, Landing, Workspace, International, PlatformAdmin, SubscriptionStatus })[
             name
         ] as React.ComponentType<any>,
     setup({ el, App, props }) {

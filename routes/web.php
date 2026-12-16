@@ -11,7 +11,9 @@ use App\Http\Controllers\TradeController;
 use App\Http\Controllers\WorkspaceController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', fn () => redirect(auth()->check() ? (auth()->user()->isPlatformStaff() ? '/platform/organizations' : '/dashboard') : '/login'));
+Route::get('/', fn () => auth()->check()
+    ? redirect(auth()->user()->isPlatformStaff() ? '/platform/organizations' : '/dashboard')
+    : \Inertia\Inertia::render('Landing'));
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'loginPage'])->name('login');
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');

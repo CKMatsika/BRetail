@@ -64,11 +64,21 @@ type Props = {
     mode: string;
     templates?: Record<string, TemplateInfo>;
     availableModules?: Array<{ key: string; name: string }>;
+    initialIndustry?: string | null;
+    selectedPlan?: string | null;
 };
-export default function Auth({ mode, templates = {}, availableModules = [] }: Props) {
+export default function Auth({
+    mode,
+    templates = {},
+    availableModules = [],
+    initialIndustry = null,
+    selectedPlan = null,
+}: Props) {
     const register = mode === "register";
     const [step, setStep] = useState(0);
-    const defaultIndustry = templates.construction ? "construction" : (Object.keys(templates)[0] || "general");
+    const defaultIndustry =
+        (initialIndustry && templates[initialIndustry] ? initialIndustry : null) ||
+        (templates.construction ? "construction" : Object.keys(templates)[0] || "general");
     const f = useForm({
         name: "",
         email: "",
@@ -195,6 +205,11 @@ export default function Auth({ mode, templates = {}, availableModules = [] }: Pr
                             ? "Choose your industry sector for smart module recommendations in three quick steps."
                             : "Access your finance, operations, compliance, and strategy workspace."}
                     </p>
+                    {register && selectedPlan && (
+                        <div className="notice" style={{ marginBottom: 14 }}>
+                            Selected Plan: <strong style={{ textTransform: "capitalize" }}>{selectedPlan}</strong> · You can adjust modules or upgrade anytime.
+                        </div>
+                    )}
                     {register && (
                         <div className="steps">
                             {[

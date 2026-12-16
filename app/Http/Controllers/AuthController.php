@@ -18,7 +18,7 @@ class AuthController
         return Inertia::render('Auth', ['mode' => 'login']);
     }
 
-    public function registerPage()
+    public function registerPage(Request $r)
     {
         $modules = collect(config('modules'))
             ->filter(fn ($m) => ($m['phase'] ?? 0) > 1 && ! empty($m['available']))
@@ -26,10 +26,19 @@ class AuthController
             ->values()
             ->all();
 
+        $templates = config('retail.templates');
+        $requestedIndustry = (string) $r->query('industry', '');
+        $initialIndustry = array_key_exists($requestedIndustry, $templates) ? $requestedIndustry : null;
+        $selectedPlan = in_array($r->query('plan'), ['starter', 'business', 'enterprise'], true)
+            ? (string) $r->query('plan')
+            : null;
+
         return Inertia::render('Auth', [
             'mode' => 'register',
-            'templates' => config('retail.templates'),
+            'templates' => $templates,
             'availableModules' => $modules,
+            'initialIndustry' => $initialIndustry,
+            'selectedPlan' => $selectedPlan,
         ]);
     }
 
