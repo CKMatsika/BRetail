@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { Truck, Boxes, CheckCircle2, Plus, Award, ShieldCheck, Download, AlertTriangle, Printer, BarChart3 } from "lucide-react";
+import TeamChatHub from "./TeamChatHub";
 
 export type FreightData = {
     portal_slug?: string;
@@ -33,7 +34,7 @@ const csrf = () => (document.querySelector('meta[name="csrf-token"]') as HTMLMet
 
 export default function LogisticsFreightHub({ initialData }: { initialData?: FreightData }) {
     const [data, setData] = useState<FreightData | null>(initialData ?? null);
-    const [tab, setTab] = useState<"loads" | "clearing" | "settlements" | "expenses_telemetry" | "pnl" | "transporters" | "storage">("loads");
+    const [tab, setTab] = useState<"loads" | "clearing" | "settlements" | "expenses_telemetry" | "pnl" | "transporters" | "storage" | "chat">("loads");
     const [pnlRange, setPnlRange] = useState({
         from: `${new Date().getFullYear()}-01-01`,
         to: `${new Date().getFullYear()}-12-31`,
@@ -191,6 +192,7 @@ export default function LogisticsFreightHub({ initialData }: { initialData?: Fre
                     ["pnl", "5. Per-Load & Per-Truck P&L"],
                     ["transporters", "6. Verified Transporters"],
                     ["storage", "7. 3PL Storage"],
+                    ["chat", "8. Team & Driver Chat"],
                 ] as const).map(([k, l]) => (
                     <button key={k} className={tab === k ? "primary" : "secondary"} onClick={() => { setTab(k); if (k === "pnl") loadPnl(); }}>{l}</button>
                 ))}
@@ -523,6 +525,8 @@ export default function LogisticsFreightHub({ initialData }: { initialData?: Fre
                     </div>
                 </section>
             )}
+
+            {tab === "chat" && <TeamChatHub />}
         </div>
     );
 }

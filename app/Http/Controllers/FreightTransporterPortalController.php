@@ -240,4 +240,77 @@ class FreightTransporterPortalController
 
         return response()->json(['telemetry' => $log], 201);
     }
+
+    public function chatData(Request $r, string $slug, \App\Services\Suite\TeamChatService $chat)
+    {
+        $company = $this->resolveCompany($slug);
+        $driver = $this->authenticateTransporter($r, $company->tenant_id);
+
+        return response()->json($chat->driverChannels($company->tenant_id, $driver, $r->integer('channel_id') ?: null));
+    }
+
+    public function chatStartDirect(Request $r, string $slug, \App\Services\Suite\TeamChatService $chat)
+    {
+        $company = $this->resolveCompany($slug);
+        $driver = $this->authenticateTransporter($r, $company->tenant_id);
+        $data = $r->validate([
+            'peer_driver_id' => 'nullable|integer',
+            'name' => 'nullable|string|max:160',
+        ]);
+
+        $ch = $chat->createChannel(
+            $company->tenant_id,
+            [
+                'channel_type' => 'direct',
+                'name' => $data['name'] ?? ($driver->contact_name.' — Direct Chat'),
+                'driver_ids' => ! empty($data['peer_driver_id']) ? [(int) $data['peer_driver_id']] : [],
+            ],
+            'transporter',
+            $driver->id,
+            "{$driver->contact_name} ({$driver->company_name})"
+        );
+
+        return response()->json([
+            'channel' => $ch,
+            'chat' => $chat->driverChannels($company->tenant_id, $driver, $ch->id),
+        ], 201);
+    }
+
+    public function chatSendMessage(Request $r, string $slug, int $channelId, \App\Services\Suite\TeamChatService $chat)
+    {
+        $company = $this->resolveCompany($slug);
+        $driver = $this->authenticateTransporter($r, $company->tenant_id);
+        $data = $r->validate([
+            'message_type' => 'nullable|in:text,file,image,video,audio,location,call_broadcast',
+            'body' => 'nullable|string|max:4000',
+            'latitude' => 'nullable|numeric',
+            'longitude' => 'nullable|numeric',
+            'attachment' => 'nullable|file|max:25600',
+        ]);
+
+        $msg = $chat->sendMessage(
+            $company->tenant_id,
+            $channelId,
+            'transporter',
+            $driver->id,
+            "{$driver->contact_name} ({$driver->company_name})",
+            $data,
+            $r->file('attachment')
+        );
+
+        return response()->json([
+            'message' => $msg,
+            'chat' => $chat->driverChannels($company->tenant_id, $driver, $channelId),
+        ], 201);
+    }
+
+    public function chatAttachment(Request $r, string $slug, int $messageId)
+    {
+        $company = $this->resolveCompany($slug);
+        $this->authenticateTransporter($r, $company->tenant_id);
+        $msg = \App\Models\ChatMessage::where('tenant_id', $company->tenant_id)->findOrFail($messageId);
+        abort_unless($msg->attachment_path && \Illuminate\Support\Facades\Storage::disk('local')->exists($msg->attachment_path), 404);
+
+        return \Illuminate\Support\Facades\Storage::disk('local')->response($msg->attachment_path, $msg->attachment_name);
+    }
 }

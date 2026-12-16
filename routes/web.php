@@ -94,6 +94,10 @@ Route::controller(\App\Http\Controllers\FreightTransporterPortalController::clas
     Route::post('/bid', 'bid')->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class, \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class]);
     Route::post('/trips/{loadId}', 'updateTrip')->whereNumber('loadId')->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class, \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class]);
     Route::post('/telemetry', 'telemetryWebhook')->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class, \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class]);
+    Route::get('/chat', 'chatData');
+    Route::post('/chat/direct', 'chatStartDirect')->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class, \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class]);
+    Route::post('/chat/{channelId}/messages', 'chatSendMessage')->whereNumber('channelId')->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class, \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class]);
+    Route::get('/chat/messages/{messageId}/attachment', 'chatAttachment')->whereNumber('messageId');
 });
 
 Route::middleware(['auth', 'platform'])->prefix('platform')->group(function () {
@@ -291,6 +295,14 @@ Route::middleware(['auth', 'tenant'])->controller(\App\Http\Controllers\Agricult
     Route::get('/agri/fertiliser/batch-coas/{id}/print', 'batchCoaView')->whereNumber('id')->middleware('module:agri_fertiliser');
     Route::post('/agri/fertiliser/dispatches', 'saveDispatch')->middleware('module:agri_fertiliser');
     Route::post('/agri/fertiliser/soil-tests', 'saveSoilTest')->middleware('module:agri_fertiliser');
+});
+
+Route::middleware(['auth', 'tenant'])->controller(\App\Http\Controllers\TeamChatController::class)->prefix('chat')->group(function () {
+    Route::get('/data', 'data');
+    Route::post('/channels', 'createChannel');
+    Route::post('/channels/{channelId}/participants', 'addParticipant')->whereNumber('channelId');
+    Route::post('/channels/{channelId}/messages', 'sendMessage')->whereNumber('channelId');
+    Route::get('/messages/{messageId}/attachment', 'downloadAttachment')->whereNumber('messageId');
 });
 
 Route::middleware(['auth', 'tenant'])->controller(\App\Http\Controllers\LogisticsFuelController::class)->group(function () {
