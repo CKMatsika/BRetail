@@ -88,5 +88,12 @@
     @vite('resources/js/app.tsx')
     @inertiaHead
 </head>
-<body>@inertia</body>
+<body>
+    @inertia
+    @if(! app()->runningUnitTests())
+    <!-- Start of HubSpot Embed Code -->
+    <script type="text/javascript" id="hs-script-loader" async defer src="//js-eu1.hs-scripts.com/150016061.js"></script>
+    <!-- End of HubSpot Embed Code -->
+    @endif
+</body>
 </html>
