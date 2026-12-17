@@ -152,11 +152,13 @@ class AccountingIntelligenceService
 
         // Upcoming ZIMRA Statutory Liabilities (from statutory_filings if table exists)
         $statutoryDue30 = 0.0;
-        if (Schema::hasTable('statutory_filings')) {
+        if (Schema::hasTable('statutory_filings') && Schema::hasColumn('statutory_filings', 'total_payable')) {
             $statutoryDue30 = round((float) DB::table('statutory_filings')
                 ->where('tenant_id', $tid)
                 ->whereIn('status', ['draft', 'pending', 'submitted'])
-                ->sum('amount_payable'), 2);
+                ->selectRaw('COALESCE(SUM(total_payable - amount_paid), 0) as due')
+                ->value('due'), 2);
+            $statutoryDue30 = max(0.0, $statutoryDue30);
         }
 
         // 30 / 60 / 90-Day Cashflow Forecast
