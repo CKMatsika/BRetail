@@ -152,9 +152,6 @@ final class TradeSales
         foreach (TradeDocument::where('book', $book)->where('customer_id', $customer)->whereIn('kind', ['invoice', 'opening_receivable'])->get() as $doc) {
             $due = $t->outstanding($doc);
             $open = $open->plus($due);
-            if (BigDecimal::of($due)->isPositive() && $doc->due_on < max($date, AccountingLedger::today())) {
-                TradeLedger::fail('Customer has overdue invoices. Record their payment before extending credit.');
-            }
         }if ($open->plus($total)->isGreaterThan($profile->credit_limit) || ! BigDecimal::of($total)->isPositive()) {
             TradeLedger::fail('Invoice exceeds customer credit limit or has no positive total.');
         }

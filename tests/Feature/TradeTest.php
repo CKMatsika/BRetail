@@ -410,7 +410,7 @@ class TradeTest extends TestCase
         }
     }
 
-    public function test_overdue_credit_cannot_be_bypassed_by_backdating(): void
+    public function test_customers_with_outstanding_overdue_invoices_can_still_be_invoiced_within_credit_limit(): void
     {
         $this->receive($this->order(), '10');
         $quote = $this->quote();
@@ -418,9 +418,10 @@ class TradeTest extends TestCase
         app(TradeSales::class)->invoice($this->u, $quote->id, $this->request(['accepted' => true]));
         $this->travel(1)->days();
         $next = $this->quote();
-        $this->invalid(fn () => app(TradeSales::class)->invoice($this->u, $next->id, $this->request(['accepted' => true])));
+        $secondInvoice = app(TradeSales::class)->invoice($this->u, $next->id, $this->request(['accepted' => true]));
         $this->travelBack();
-        $this->assertSame('9.000', StockBalance::first()->quantity);
+        $this->assertSame('invoice', $secondInvoice->kind);
+        $this->assertSame('8.000', StockBalance::first()->quantity);
     }
 
     private function invoiceEditData(TradeDocument $invoice, string $quantity = '1', string $price = '12'): array
