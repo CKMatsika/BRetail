@@ -10,6 +10,7 @@ import {
     CashbookView,
     CashbookTransaction,
 } from "../components/CashbookView";
+import { AccountingIntelligencePanels } from "../components/AccountingIntelligencePanels";
 type Account = {
     id: number;
     code: string;
@@ -236,7 +237,7 @@ export default function Accounting({
     permissions: string[];
 }) {
     const [d, setD] = useState(initial);
-    const [tab, setTab] = useState("reports");
+    const [tab, setTab] = useState("overview");
     const [book, setBook] = useState(initial.book);
     const [error, setError] = useState("");
     const [report, setReport] = useState<Report | null>(null);
@@ -419,25 +420,41 @@ export default function Accounting({
                         </label>
                     </div>
                     <div className="finance-tabs">
-                        {[
-                            "reports",
-                            "journals",
-                            "cashbook",
-                            "purchases",
-                            "banking",
-                            "configuration",
-                        ]
-                            .filter((t) => t !== "banking" || can("bank"))
-                            .map((t) => (
+                        {([
+                            ["overview", "Financial Overview"],
+                            ["executive_pl", "Comparative P&L"],
+                            ["budgets", "Budgets & Variance"],
+                            ["reports", "Financial Statements"],
+                            ["banking", "Banking & Rules"],
+                            ["journals", "Journals"],
+                            ["cashbook", "Cashbook"],
+                            ["purchases", "Purchases"],
+                            ["ai_audit", "AI Forensics & Auditor"],
+                            ["configuration", "Setup & CoA"],
+                        ] as const)
+                            .filter(([t]) => t !== "banking" || can("bank"))
+                            .map(([t, label]) => (
                                 <button
                                     key={t}
                                     className={tab === t ? "selected" : ""}
                                     onClick={() => setTab(t)}
                                 >
-                                    {t[0].toUpperCase() + t.slice(1)}
+                                    {label}
                                 </button>
                             ))}
                     </div>
+                    {tab === "overview" && (
+                        <AccountingIntelligencePanels mode="overview" accounts={d.accounts} />
+                    )}
+                    {tab === "executive_pl" && (
+                        <AccountingIntelligencePanels mode="executive_pl" accounts={d.accounts} />
+                    )}
+                    {tab === "budgets" && (
+                        <AccountingIntelligencePanels mode="budgets" accounts={d.accounts} />
+                    )}
+                    {tab === "ai_audit" && (
+                        <AccountingIntelligencePanels mode="ai_audit" accounts={d.accounts} />
+                    )}
                     {tab === "reports" && (
                         <section className="finance-card">
                             <h3>Financial reports</h3>
@@ -1251,6 +1268,7 @@ export default function Accounting({
                     )}
                     {tab === "banking" && can("bank") && (
                         <>
+                            <AccountingIntelligencePanels mode="bank_rules" accounts={d.accounts} />
                             <Form
                                 title="Register bank account"
                                 fields={[
