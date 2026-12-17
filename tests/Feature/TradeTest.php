@@ -424,6 +424,42 @@ class TradeTest extends TestCase
         $this->assertSame('8.000', StockBalance::first()->quantity);
     }
 
+    public function test_customer_overpayment_creates_unallocated_credit_and_allocates_to_other_open_invoices(): void
+    {
+        $this->receive($this->order(), '10');
+        $q1 = $this->quote('1'); // $10
+        $inv1 = app(TradeSales::class)->invoice($this->u, $q1->id, $this->request(['accepted' => true]));
+        $q2 = $this->quote('2'); // $20
+        $inv2 = app(TradeSales::class)->invoice($this->u, $q2->id, $this->request(['accepted' => true]));
+
+        $l = app(AccountingLedger::class);
+        $t = app(TradeLedger::class);
+
+        // Customer pays $25 against $10 Invoice #1 ($15 overpayment!)
+        $receipt = $t->settle($this->u, $inv1->id, $this->request([
+            'amount' => '25',
+            'account_id' => $l->account('cash_safe')->id,
+        ]));
+
+        $this->assertSame('0.0000', $t->outstanding($inv1));
+        $this->assertSame('15.0000', $t->unallocatedCredit($receipt));
+        $this->assertSame('25.0000', $this->balance('cash_safe'));
+        $this->assertSame('20.0000', $this->balance('receivable'));
+        $this->assertSame('-15.0000', $this->balance('customer_advances'));
+
+        // Allocate the remaining $15 credit to Invoice #2 ($20 -> $5 due)
+        $alloc = $t->allocateReceipt($this->u, $receipt->id, [
+            'target_id' => $inv2->id,
+            'amount' => '15',
+            'date' => AccountingLedger::today(),
+        ]);
+
+        $this->assertSame('0.0000', $alloc['receipt_unallocated']);
+        $this->assertSame('5.0000', $alloc['invoice_outstanding']);
+        $this->assertSame('5.0000', $this->balance('receivable'));
+        $this->assertSame('0.0000', $this->balance('customer_advances'));
+    }
+
     private function invoiceEditData(TradeDocument $invoice, string $quantity = '1', string $price = '12'): array
     {
         return $this->request(['warehouse_id' => $invoice->warehouse_id, 'customer_id' => $invoice->customer_id, 'due_on' => $invoice->due_on, 'currency' => $invoice->currency_snapshot['currency'] ?? 'USD', 'notes' => 'Edited invoice', 'items' => [['variant_id' => $this->v->id, 'quantity' => $quantity, 'unit_price' => $price, 'discount_percent' => '0']]]);

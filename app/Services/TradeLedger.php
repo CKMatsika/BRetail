@@ -100,6 +100,11 @@ final class TradeLedger
         return (string) BigDecimal::of($d->total)->minus(PosMath::sum(TradeAllocation::where('target_id', $d->id)->pluck('amount'), 4))->toScale(4);
     }
 
+    public function unallocatedCredit(TradeDocument $receipt): string
+    {
+        return (string) BigDecimal::of($receipt->total)->minus(PosMath::sum(TradeAllocation::where('document_id', $receipt->id)->pluck('amount'), 4))->toScale(4);
+    }
+
     public function accrual(): ChartAccount
     {
         if (AccountMapping::where('role', 'receipt_accrual')->exists()) {
@@ -257,9 +262,17 @@ final class TradeLedger
                 self::fail('Settle foreign-denominated documents in their original currency.');
             }
             $amount = BigDecimal::of($d['amount']);
-            if (! $amount->isPositive() || $amount->isGreaterThan($this->outstanding($target))) {
+            $outstanding = BigDecimal::of($this->outstanding($target));
+            if (! $amount->isPositive() || ! $outstanding->isPositive()) {
                 self::fail('Settlement exceeds the outstanding amount.');
-            }$a = ChartAccount::findOrFail($d['account_id']);
+            }
+            if ($purchase && $amount->isGreaterThan($outstanding)) {
+                self::fail('Settlement exceeds the outstanding amount.');
+            }
+            $applied = $amount->isGreaterThan($outstanding) ? $outstanding : $amount;
+            $excess = $amount->minus($applied);
+
+            $a = ChartAccount::findOrFail($d['account_id']);
             $l = app(AccountingLedger::class);
             if (! $a->active || ! $a->is_cash || $a->id === $l->account('cash')->id) {
                 self::fail('Choose an active bank, mobile or safe account.');
@@ -268,10 +281,98 @@ final class TradeLedger
                 self::fail('Insufficient recorded funds.');
             }
             $doc = $this->document($u, $purchase ? 'supplier_payment' : 'customer_receipt', [...collect($d)->except('amount', 'account_id')->all(), 'warehouse_id' => $target->warehouse_id, 'supplier_id' => $target->supplier_id, 'customer_id' => $target->customer_id, 'parent_id' => $target->id, 'party_name' => $target->party_name], [], (string) $amount, '0', (string) $amount, $payload);
-            TradeAllocation::create(['document_id' => $doc->id, 'target_id' => $target->id, 'amount' => (string) $amount]);
-            $this->post($u, $doc, $purchase ? [$l->line('payable', (string) $amount), $l->line($a->id, '0', (string) $amount)] : [$l->line($a->id, (string) $amount), $l->line('receivable', '0', (string) $amount)], 'operating');
+            TradeAllocation::create(['document_id' => $doc->id, 'target_id' => $target->id, 'amount' => (string) $applied]);
+
+            if ($purchase) {
+                $lines = [$l->line('payable', (string) $amount), $l->line($a->id, '0', (string) $amount)];
+            } elseif ($excess->isPositive()) {
+                $advance = $this->advanceAccount();
+                $lines = [
+                    $l->line($a->id, (string) $amount),
+                    $l->line('receivable', '0', (string) $applied),
+                    $l->line($advance->id, '0', (string) $excess),
+                ];
+            } else {
+                $lines = [$l->line($a->id, (string) $amount), $l->line('receivable', '0', (string) $amount)];
+            }
+            $this->post($u, $doc, $lines, 'operating');
 
             return $doc;
+        }, 3);
+    }
+
+    /**
+     * Allocate remaining unallocated credit from a customer overpayment or advance receipt
+     * to another outstanding invoice for that same customer.
+     */
+    public function allocateReceipt(User $u, int $receiptId, array $input): array
+    {
+        return DB::transaction(function () use ($u, $receiptId, $input) {
+            $this->lock($u, 'sales.receive');
+            $receipt = TradeDocument::where('kind', 'customer_receipt')->findOrFail($receiptId);
+            $d = Validator::make($input, [
+                'target_id' => 'required|integer',
+                'amount' => ['required', 'string', PosMath::MONEY],
+                'date' => 'nullable|date_format:Y-m-d',
+            ])->validate();
+
+            $target = TradeDocument::whereIn('kind', ['invoice', 'opening_receivable'])->findOrFail((int) $d['target_id']);
+            if ($target->customer_id !== $receipt->customer_id || $target->book !== $receipt->book) {
+                self::fail('Selected invoice does not belong to this customer or operating book.');
+            }
+            InventoryAccess::warehouse($u, $target->warehouse_id);
+
+            $available = BigDecimal::of($this->unallocatedCredit($receipt));
+            $outstanding = BigDecimal::of($this->outstanding($target));
+            $alloc = BigDecimal::of($d['amount']);
+
+            if (! $alloc->isPositive()) {
+                self::fail('Allocation amount must be greater than zero.');
+            }
+            if ($alloc->isGreaterThan($available)) {
+                self::fail('Allocation exceeds the remaining unallocated credit on this receipt.');
+            }
+            if ($alloc->isGreaterThan($outstanding)) {
+                self::fail('Allocation exceeds the outstanding balance of the selected invoice.');
+            }
+
+            $allocation = TradeAllocation::create([
+                'document_id' => $receipt->id,
+                'target_id' => $target->id,
+                'amount' => (string) $alloc->toScale(4),
+            ]);
+
+            $l = app(AccountingLedger::class);
+            $advance = $this->advanceAccount();
+            $allocDate = $d['date'] ?? AccountingLedger::today();
+            $this->date($allocDate);
+
+            $l->system($u, [
+                'book' => $receipt->book,
+                'branch_id' => Warehouse::findOrFail($target->warehouse_id)->branch_id,
+                'date' => $allocDate,
+                'reference' => $receipt->display_number,
+                'description' => "Credit allocation {$receipt->display_number} -> {$target->display_number} ({$receipt->party_name})",
+                'source_type' => 'trade_credit_allocation',
+                'source_id' => (string) $allocation->id,
+                'cashflow' => 'none',
+                'lines' => [
+                    $l->line($advance->id, (string) $alloc),
+                    $l->line('receivable', '0', (string) $alloc),
+                ],
+            ]);
+
+            Audit::record('sales.credit_allocated', (string) $allocation->id, [
+                'receipt_id' => $receipt->id,
+                'target_id' => $target->id,
+                'amount' => (string) $alloc,
+            ]);
+
+            return [
+                'allocation_id' => $allocation->id,
+                'receipt_unallocated' => $this->unallocatedCredit($receipt),
+                'invoice_outstanding' => $this->outstanding($target),
+            ];
         }, 3);
     }
 
