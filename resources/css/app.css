@@ -483,11 +483,12 @@ nav a:hover {
     height: 43px;
     transform: rotate(9deg);
 }
-.stat-grid {
+.stat-grid,
+.stats-grid {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 16px;
-    margin: 21px 0;
+    margin: 12px 0;
 }
 .stat-card {
     background: var(--surface);
@@ -1158,7 +1159,8 @@ tr:last-child td {
     .banner-art {
         display: none;
     }
-    .stat-grid {
+    .stat-grid,
+    .stats-grid {
         grid-template-columns: 1fr 1fr;
         gap: 10px;
     }

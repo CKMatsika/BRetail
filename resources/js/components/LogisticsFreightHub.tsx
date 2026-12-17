@@ -176,7 +176,7 @@ export default function LogisticsFreightHub({ initialData }: { initialData?: Fre
             {error && <div className="notice error">{error}</div>}
             {notice && <div className="notice success">{notice}</div>}
 
-            <div className="stats-grid">
+            <div className="stat-grid">
                 <section className="stat-card"><div><span>Open Loads for Bidding</span><Truck size={18} /></div><strong>{data.summary.open_loads}</strong><small>{data.summary.in_transit_loads} awarded/in-transit · {data.summary.delivered_loads} delivered</small></section>
                 <section className="stat-card"><div><span>Verified Transporters</span><ShieldCheck size={18} /></div><strong>{data.summary.verified_transporters}</strong><small>{data.summary.pending_transporters} awaiting verification</small></section>
                 <section className="stat-card"><div><span>Delivered Freight Spend</span><Award size={18} /></div><strong>${data.summary.total_freight_spend_usd.toLocaleString()}</strong><small>Auto-posted to GL on POD</small></section>
@@ -412,7 +412,7 @@ export default function LogisticsFreightHub({ initialData }: { initialData?: Fre
 
                     {pnlData && (
                         <div style={{ display: "flex", flexDirection: "column", gap: "1rem", marginTop: "1rem" }}>
-                            <div className="stats-grid">
+                            <div className="stat-grid">
                                 <div className="stat-card"><span>Period Revenue</span><strong>${pnlData.totals.revenue_usd.toLocaleString()}</strong></div>
                                 <div className="stat-card"><span>Total Direct &amp; Fleet Costs</span><strong>${pnlData.totals.total_cost_usd.toLocaleString()}</strong></div>
                                 <div className="stat-card"><span>Net Logistics Profit</span><strong style={{ color: pnlData.totals.net_profit_usd >= 0 ? "#065f46" : "#b91c1c" }}>${pnlData.totals.net_profit_usd.toLocaleString()}</strong></div>

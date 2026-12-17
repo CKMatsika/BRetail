@@ -113,7 +113,7 @@ export default function FertiliserPlantHub({ initialData }: { initialData?: Fert
             {error && <div className="notice error">{error}</div>}
             {notice && <div className="notice success">{notice}</div>}
 
-            <div className="stats-grid">
+            <div className="stat-grid">
                 <section className="stat-card"><div><span>Raw Material Imported</span><Factory size={18} /></div><strong>{data.summary.raw_mt_imported.toLocaleString()} MT</strong><small>Landed: ${data.summary.total_landed_spend_usd.toLocaleString()}</small></section>
                 <section className="stat-card"><div><span>QC Passed Batches (CoA)</span><FlaskConical size={18} /></div><strong>{data.summary.batches_passed_qc}</strong><small>Quarantined/Rejected: {data.summary.batches_quarantined}</small></section>
                 <section className="stat-card"><div><span>Weighbridge Dispatched</span><Truck size={18} /></div><strong>{data.summary.total_dispatched_mt.toLocaleString()} MT</strong><small>{data.summary.total_dispatched_bags.toLocaleString()} &times; 50kg bags</small></section>

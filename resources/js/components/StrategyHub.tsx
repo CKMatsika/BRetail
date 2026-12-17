@@ -648,7 +648,7 @@ export default function StrategyHub({
             )}
 
             {/* KPI Summary Cards */}
-            <div className="stats-grid">
+            <div className="stat-grid">
                 <section className="stat-card">
                     <div>
                         <span>Overall Execution Score</span>

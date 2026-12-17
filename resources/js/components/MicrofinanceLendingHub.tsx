@@ -413,7 +413,7 @@ export default function MicrofinanceLendingHub({
                 </section>
             )}
 
-            <div className="stats-grid">
+            <div className="stat-grid">
                 <section className="stat-card">
                     <div><span>Active Loan Book</span><Landmark size={18} /></div>
                     <strong>${data.summary.outstanding_book.toLocaleString()}</strong>

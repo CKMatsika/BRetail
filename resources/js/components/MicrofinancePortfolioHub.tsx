@@ -189,7 +189,7 @@ export default function MicrofinancePortfolioHub({
             {error && <div className="notice error">{error}</div>}
             {notice && <div className="notice success">{notice}</div>}
 
-            <div className="stats-grid">
+            <div className="stat-grid">
                 <section className="stat-card">
                     <div><span>Gross Loan Portfolio</span><Landmark size={18} /></div>
                     <strong>${data.summary.gross_loan_portfolio.toLocaleString()}</strong>

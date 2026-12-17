@@ -106,7 +106,7 @@ export default function FuelForecourtHub({ initialData }: { initialData?: FuelFo
             {error && <div className="notice error">{error}</div>}
             {notice && <div className="notice success">{notice}</div>}
 
-            <div className="stats-grid">
+            <div className="stat-grid">
                 <section className="stat-card"><div><span>Total Wet Stock</span><Fuel size={18} /></div><strong>{data.summary.total_wet_stock_litres.toLocaleString()} L</strong><small>Across {data.tanks.length} underground tanks</small></section>
                 <section className="stat-card"><div><span>Forecourt Sales</span><Gauge size={18} /></div><strong>${data.summary.total_forecourt_sales_usd.toLocaleString()}</strong><small>{data.summary.total_litres_sold.toLocaleString()} L metered</small></section>
                 <section className="stat-card"><div><span>Shift Cash-Up Variance</span><AlertTriangle size={18} /></div><strong style={{ color: data.summary.total_shift_variance_usd < 0 ? "#b91c1c" : "#065f46" }}>${data.summary.total_shift_variance_usd.toLocaleString()}</strong><small>Dip Alerts (&gt;0.5%): {data.summary.dip_alerts_count}</small></section>

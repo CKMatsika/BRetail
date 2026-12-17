@@ -120,7 +120,7 @@ export default function TobaccoContractHub({ initialData }: { initialData?: Toba
             {error && <div className="notice error">{error}</div>}
             {notice && <div className="notice success">{notice}</div>}
 
-            <div className="stats-grid">
+            <div className="stat-grid">
                 <section className="stat-card"><div><span>Contracted Growers / Ha</span><Sprout size={18} /></div><strong>{data.summary.grower_count} / {data.summary.total_hectares} ha</strong><small>ALP OK: {data.summary.alp_compliant_count} · Woodlot OK: {data.summary.woodlot_compliant_count}</small></section>
                 <section className="stat-card"><div><span>Inputs Disbursed</span><PackageCheck size={18} /></div><strong>${data.summary.total_inputs_disbursed_usd.toLocaleString()}</strong><small>Loan + Interest Due: ${data.summary.total_loan_due_usd.toLocaleString()}</small></section>
                 <section className="stat-card"><div><span>Leaf Bought / Avg Price</span><Scale size={18} /></div><strong>{data.summary.total_kg_bought.toLocaleString()} kg</strong><small>Avg: ${data.summary.avg_price_per_kg}/kg</small></section>
