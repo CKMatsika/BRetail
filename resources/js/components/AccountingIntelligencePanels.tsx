@@ -28,6 +28,7 @@ export function AccountingIntelligencePanels({
     accounts: AccountOption[];
 }) {
     const [data, setData] = useState<any>(null);
+    const [selectedDivision, setSelectedDivision] = useState<string>("");
     const [cfoAi, setCfoAi] = useState<any>(null);
     const [forensic, setForensic] = useState<any>(null);
     const [busy, setBusy] = useState(false);
@@ -60,14 +61,15 @@ export function AccountingIntelligencePanels({
         valid_days: "14",
     });
 
-    const loadOverview = async () => {
-        const res = await fetch("/accounting/intelligence/overview", { headers: { Accept: "application/json" } });
+    const loadOverview = async (divId = selectedDivision) => {
+        const q = divId ? `?division_id=${divId}` : "";
+        const res = await fetch(`/accounting/intelligence/overview${q}`, { headers: { Accept: "application/json" } });
         if (res.ok) setData(await res.json());
     };
 
     useEffect(() => {
-        loadOverview();
-    }, [mode]);
+        loadOverview(selectedDivision);
+    }, [mode, selectedDivision]);
 
     const postJson = async (url: string, payload: Record<string, any>, okMsg: string, method = "POST") => {
         setBusy(true);
@@ -154,6 +156,25 @@ export function AccountingIntelligencePanels({
 
             {mode === "overview" && (
                 <>
+                    {(data.divisions || []).length > 0 && (
+                        <section className="panel" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, padding: "0.75rem 1rem" }}>
+                            <div>
+                                <strong>Operating Division Scope</strong>
+                                <div className="muted" style={{ fontSize: 12 }}>Switch between Consolidated Group (all divisions) or inspect a standalone Operating Division.</div>
+                            </div>
+                            <select
+                                value={selectedDivision}
+                                onChange={(e) => setSelectedDivision(e.target.value)}
+                                style={{ padding: "7px 12px", borderRadius: 8, border: "1px solid #cbd5e1", minWidth: 240, fontWeight: 600 }}
+                            >
+                                <option value="">Consolidated Group (All Divisions)</option>
+                                {data.divisions.map((div: any) => (
+                                    <option key={div.id} value={String(div.id)}>{div.code} — {div.name}</option>
+                                ))}
+                            </select>
+                        </section>
+                    )}
+
                     <div className="stat-grid">
                         <section className="stat-card">
                             <div><span>Total Cash &amp; Bank</span><Landmark size={18} /></div>
@@ -203,6 +224,52 @@ export function AccountingIntelligencePanels({
                             </div>
                         )}
                     </section>
+
+                    {data.divisional_consolidation && (data.divisional_consolidation.rows || []).length > 0 && (
+                        <section className="panel" style={{ borderLeft: "4px solid #0d5c46" }}>
+                            <h3>Side-by-Side Divisional Performance &amp; Group Consolidation ({data.fiscal_year})</h3>
+                            <div className="table-wrap">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Division &amp; Head</th>
+                                            <th>Branches</th>
+                                            <th>Revenue YTD</th>
+                                            <th>% Share</th>
+                                            <th>Expenses YTD</th>
+                                            <th>Net Profit</th>
+                                            <th>Margin</th>
+                                            <th>Cash &amp; Assets</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {data.divisional_consolidation.rows.map((r: any) => (
+                                            <tr key={r.code}>
+                                                <td><strong>{r.code}</strong> · {r.name}<small style={{ display: "block" }}>{r.head_name || "—"}</small></td>
+                                                <td>{r.branch_count}</td>
+                                                <td>{fmt(r.revenue_usd)}</td>
+                                                <td><strong>{r.revenue_share_pct}%</strong></td>
+                                                <td>{fmt(r.expense_usd)}</td>
+                                                <td style={{ color: r.net_profit_usd >= 0 ? "#065f46" : "#b91c1c" }}><strong>{fmt(r.net_profit_usd)}</strong></td>
+                                                <td>{r.net_margin_pct}%</td>
+                                                <td>{fmt(r.cash_usd)}<small style={{ display: "block" }}>Assets: {fmt(r.assets_usd)}</small></td>
+                                            </tr>
+                                        ))}
+                                        <tr style={{ background: "#f0fdf4", fontWeight: 700 }}>
+                                            <td>CONSOLIDATED GROUP TOTAL</td>
+                                            <td>—</td>
+                                            <td>{fmt(data.divisional_consolidation.consolidated.revenue_usd)}</td>
+                                            <td>100%</td>
+                                            <td>{fmt(data.divisional_consolidation.consolidated.expense_usd)}</td>
+                                            <td>{fmt(data.divisional_consolidation.consolidated.net_profit_usd)}</td>
+                                            <td>{data.divisional_consolidation.consolidated.net_margin_pct}%</td>
+                                            <td>{fmt(data.divisional_consolidation.consolidated.cash_usd)}</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </section>
+                    )}
 
                     {/* 6-Month Cash In vs Cash Out + Bank Account Cards */}
                     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "1rem" }}>

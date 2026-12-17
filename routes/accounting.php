@@ -13,6 +13,7 @@ Route::middleware('module:accounting')->prefix('accounting')->controller(Account
 
 Route::middleware('module:accounting')->prefix('accounting/intelligence')->controller(\App\Http\Controllers\AccountingIntelligenceController::class)->group(function () {
     Route::get('/overview', 'overview');
+    Route::get('/divisions', 'divisions');
     Route::post('/budgets', 'saveBudget');
     Route::post('/bank-rules', 'saveBankRule');
     Route::delete('/bank-rules/{id}', 'deleteBankRule')->whereNumber('id');

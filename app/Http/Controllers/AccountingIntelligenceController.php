@@ -12,8 +12,16 @@ class AccountingIntelligenceController
     public function overview(Request $r)
     {
         abort_unless($r->user()->canDo('accounting.view'), 403);
+        $divId = $r->query('division_id') ? (int) $r->query('division_id') : null;
 
-        return response()->json($this->service->overview($r->user(), $r->query('fiscal_year')));
+        return response()->json($this->service->overview($r->user(), $r->query('fiscal_year'), $divId));
+    }
+
+    public function divisions(Request $r)
+    {
+        abort_unless($r->user()->canDo('accounting.view'), 403);
+
+        return response()->json($this->service->divisionalConsolidation($r->user(), $r->query('fiscal_year')));
     }
 
     public function saveBudget(Request $r)

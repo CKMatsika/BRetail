@@ -9,7 +9,9 @@ use App\Models\AuditAdjustment;
 use App\Models\AuditorAccessPass;
 use App\Models\BankAccount;
 use App\Models\BankRule;
+use App\Models\Branch;
 use App\Models\ChartAccount;
+use App\Models\Division;
 use App\Models\JournalBatch;
 use App\Models\JournalLine;
 use App\Models\User;
@@ -26,7 +28,7 @@ class AccountingIntelligenceService
         private readonly AuditPracticeService $auditService
     ) {}
 
-    public function overview(User $u, ?string $fiscalYear = null): array
+    public function overview(User $u, ?string $fiscalYear = null, ?int $divisionId = null): array
     {
         $tid = $u->tenant_id;
         $fy = $fiscalYear ?: date('Y');
@@ -38,13 +40,18 @@ class AccountingIntelligenceService
         $ytdStart = "{$fy}-01-01";
         $ytdEnd = "{$fy}-12-31";
 
+        $branchIds = null;
+        if ($divisionId && Schema::hasColumn('branches', 'division_id')) {
+            $branchIds = Branch::where('tenant_id', $tid)->where('division_id', $divisionId)->pluck('id')->all();
+        }
+
         $accounts = ChartAccount::where('tenant_id', $tid)->orderBy('code')->get()->keyBy('id');
 
         // Aggregate YTD, This Month, Last Month, and All-Time balances per account
-        $allSums = $this->accountSums($tid, null, null);
-        $ytdSums = $this->accountSums($tid, $ytdStart, $ytdEnd);
-        $mtdSums = $this->accountSums($tid, $thisMonthStart, $thisMonthEnd);
-        $prevMtdSums = $this->accountSums($tid, $lastMonthStart, $lastMonthEnd);
+        $allSums = $this->accountSums($tid, null, null, $branchIds);
+        $ytdSums = $this->accountSums($tid, $ytdStart, $ytdEnd, $branchIds);
+        $mtdSums = $this->accountSums($tid, $thisMonthStart, $thisMonthEnd, $branchIds);
+        $prevMtdSums = $this->accountSums($tid, $lastMonthStart, $lastMonthEnd, $branchIds);
 
         $totalCash = 0.0;
         $totalAssets = 0.0;
@@ -112,13 +119,16 @@ class AccountingIntelligenceService
             $in = 0.0;
             $out = 0.0;
             if (! empty($cashAccountIds)) {
-                $row = DB::table('journal_lines')
+                $q6 = DB::table('journal_lines')
                     ->join('journal_batches', 'journal_batches.id', '=', 'journal_lines.batch_id')
                     ->where('journal_batches.tenant_id', $tid)
                     ->where('journal_batches.status', 'posted')
                     ->whereIn('journal_lines.account_id', $cashAccountIds)
-                    ->whereBetween('journal_batches.date', [$mStart->toDateString(), $mEnd->toDateString()])
-                    ->selectRaw('COALESCE(SUM(journal_lines.debit), 0) as cash_in, COALESCE(SUM(journal_lines.credit), 0) as cash_out')
+                    ->whereBetween('journal_batches.date', [$mStart->toDateString(), $mEnd->toDateString()]);
+                if ($branchIds !== null) {
+                    $q6->whereIn('journal_batches.branch_id', empty($branchIds) ? [-1] : $branchIds);
+                }
+                $row = $q6->selectRaw('COALESCE(SUM(journal_lines.debit), 0) as cash_in, COALESCE(SUM(journal_lines.credit), 0) as cash_out')
                     ->first();
                 $in = round((float) ($row->cash_in ?? 0), 2);
                 $out = round((float) ($row->cash_out ?? 0), 2);
@@ -277,8 +287,19 @@ class AccountingIntelligenceService
             ? AuditAdjustment::where('tenant_id', $tid)->where('adjustment_type', 'aaje')->orderByDesc('id')->limit(30)->get()->values()
             : collect();
 
+        $divisions = Schema::hasTable('divisions')
+            ? Division::where('tenant_id', $tid)->orderBy('name')->get(['id', 'code', 'name', 'trading_name', 'head_name', 'invoice_prefix', 'active'])
+            : collect();
+
+        $divConsolidation = $divisions->isNotEmpty()
+            ? $this->divisionalConsolidation($u, $fy)
+            : null;
+
         return [
             'fiscal_year' => $fy,
+            'active_division_id' => $divisionId,
+            'divisions' => $divisions->values(),
+            'divisional_consolidation' => $divConsolidation,
             'kpis' => [
                 'total_cash_usd' => round($totalCash, 2),
                 'net_profit_ytd_usd' => $ytdNetProfit,
@@ -518,13 +539,108 @@ class AccountingIntelligenceService
         ];
     }
 
-    private function accountSums(int $tenantId, ?string $from, ?string $to): array
+    public function divisionalConsolidation(User $u, ?string $fiscalYear = null): array
+    {
+        $tid = $u->tenant_id;
+        $fy = $fiscalYear ?: date('Y');
+        $ytdStart = "{$fy}-01-01";
+        $ytdEnd = "{$fy}-12-31";
+
+        $accounts = ChartAccount::where('tenant_id', $tid)->get()->keyBy('id');
+        $divisions = Schema::hasTable('divisions')
+            ? Division::where('tenant_id', $tid)->with('branches:id,division_id,name,code')->orderBy('name')->get()
+            : collect();
+        $unassignedBranchIds = Schema::hasColumn('branches', 'division_id')
+            ? Branch::where('tenant_id', $tid)->whereNull('division_id')->pluck('id')->all()
+            : Branch::where('tenant_id', $tid)->pluck('id')->all();
+
+        $computeBucket = function (string $code, string $name, ?int $divId, array $bIds, ?string $head) use ($tid, $ytdStart, $ytdEnd, $accounts): array {
+            $all = $this->accountSums($tid, null, null, $bIds);
+            $ytd = $this->accountSums($tid, $ytdStart, $ytdEnd, $bIds);
+            $rev = 0.0;
+            $exp = 0.0;
+            $assets = 0.0;
+            $liab = 0.0;
+            $cash = 0.0;
+            foreach ($accounts as $a) {
+                $c = ($all[$a->id]['dr'] ?? 0.0) - ($all[$a->id]['cr'] ?? 0.0);
+                $y = ($ytd[$a->id]['dr'] ?? 0.0) - ($ytd[$a->id]['cr'] ?? 0.0);
+                if ($a->is_cash) {
+                    $cash += $c;
+                }
+                if ($a->type === 'asset') {
+                    $assets += $c;
+                } elseif ($a->type === 'liability') {
+                    $liab += -$c;
+                } elseif ($a->type === 'income') {
+                    $rev += -$y;
+                } elseif ($a->type === 'expense') {
+                    $exp += $y;
+                }
+            }
+            $net = round($rev - $exp, 2);
+
+            return [
+                'division_id' => $divId,
+                'code' => $code,
+                'name' => $name,
+                'head_name' => $head,
+                'branch_count' => count($bIds),
+                'revenue_usd' => round($rev, 2),
+                'expense_usd' => round($exp, 2),
+                'net_profit_usd' => $net,
+                'net_margin_pct' => $rev > 0 ? round(($net / $rev) * 100, 1) : 0.0,
+                'assets_usd' => round($assets, 2),
+                'liabilities_usd' => round($liab, 2),
+                'cash_usd' => round($cash, 2),
+            ];
+        };
+
+        $rows = [];
+        foreach ($divisions as $div) {
+            $bIds = $div->branches->pluck('id')->all();
+            $rows[] = $computeBucket($div->code, $div->name, $div->id, $bIds, $div->head_name);
+        }
+        if (! empty($unassignedBranchIds)) {
+            $hq = $computeBucket('HQ', 'Corporate HQ / Unassigned Branches', null, $unassignedBranchIds, null);
+            if ($hq['revenue_usd'] != 0 || $hq['expense_usd'] != 0 || $hq['assets_usd'] != 0 || empty($rows)) {
+                $rows[] = $hq;
+            }
+        }
+
+        $totalRev = array_sum(array_column($rows, 'revenue_usd'));
+        $totalExp = array_sum(array_column($rows, 'expense_usd'));
+        $totalNet = round($totalRev - $totalExp, 2);
+        foreach ($rows as &$r) {
+            $r['revenue_share_pct'] = $totalRev > 0 ? round(($r['revenue_usd'] / $totalRev) * 100, 1) : 0.0;
+        }
+        unset($r);
+
+        return [
+            'fiscal_year' => $fy,
+            'rows' => $rows,
+            'consolidated' => [
+                'revenue_usd' => round($totalRev, 2),
+                'expense_usd' => round($totalExp, 2),
+                'net_profit_usd' => $totalNet,
+                'net_margin_pct' => $totalRev > 0 ? round(($totalNet / $totalRev) * 100, 1) : 0.0,
+                'assets_usd' => round(array_sum(array_column($rows, 'assets_usd')), 2),
+                'liabilities_usd' => round(array_sum(array_column($rows, 'liabilities_usd')), 2),
+                'cash_usd' => round(array_sum(array_column($rows, 'cash_usd')), 2),
+            ],
+        ];
+    }
+
+    private function accountSums(int $tenantId, ?string $from, ?string $to, ?array $branchIds = null): array
     {
         $q = DB::table('journal_lines')
             ->join('journal_batches', 'journal_batches.id', '=', 'journal_lines.batch_id')
             ->where('journal_batches.tenant_id', $tenantId)
             ->where('journal_batches.status', 'posted');
 
+        if ($branchIds !== null) {
+            $q->whereIn('journal_batches.branch_id', empty($branchIds) ? [-1] : $branchIds);
+        }
         if ($from) {
             $q->where('journal_batches.date', '>=', $from);
         }

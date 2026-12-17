@@ -38,6 +38,7 @@ import LogisticsFreightHub, { FreightData } from "../components/LogisticsFreight
 import FuelForecourtHub, { FuelForecourtData } from "../components/FuelForecourtHub";
 import AuditPracticeHub, { AuditPracticeData } from "../components/AuditPracticeHub";
 import InternalAuditHub, { InternalAuditData } from "../components/InternalAuditHub";
+import DivisionsManager from "../components/DivisionsManager";
 import { useDialog } from "../useDialog";
 import { Link, router, useForm, usePage } from "@inertiajs/react";
 import {
@@ -1202,6 +1203,8 @@ export default function Workspace(p: Props) {
                         </>
                     )}
                     {p.section === "branches" && (
+                        <>
+                        <DivisionsManager canManage={can("branches.manage") || can("branches.create")} />
                         <section className="panel">
                             <div className="section-heading">
                                 <h2>
@@ -1282,6 +1285,7 @@ export default function Workspace(p: Props) {
                                 </table>
                             </div>
                         </section>
+                        </>
                     )}
                     {p.section === "team" && (
                         <section className="panel">

@@ -349,6 +349,13 @@ Route::middleware(['auth', 'tenant'])->controller(\App\Http\Controllers\AuditPra
     Route::post('/accounting/auditor-pass/{id}/revoke', 'revokeAuditorPass')->whereNumber('id');
 });
 
+Route::middleware(['auth', 'tenant'])->controller(\App\Http\Controllers\DivisionController::class)->group(function () {
+    Route::get('/divisions', 'index');
+    Route::post('/divisions', 'store');
+    Route::patch('/divisions/{id}', 'update')->whereNumber('id');
+    Route::post('/divisions/branches/{branchId}/assign', 'assignBranch')->whereNumber('branchId');
+});
+
 Route::middleware(['auth', 'tenant', 'module:documents'])->controller(\App\Http\Controllers\DocumentManagementController::class)->group(function () {
     Route::get('/documents/data', 'data');
     Route::post('/documents/upload', 'upload');

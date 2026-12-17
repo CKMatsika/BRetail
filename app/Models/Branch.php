@@ -13,4 +13,9 @@ class Branch extends TenantRecord
     {
         return $this->hasMany(Warehouse::class);
     }
+
+    public function division()
+    {
+        return $this->belongsTo(Division::class, 'division_id');
+    }
 }
