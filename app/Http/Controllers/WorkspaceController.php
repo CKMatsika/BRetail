@@ -124,6 +124,12 @@ class WorkspaceController
         if ($section === 'fuel_forecourt' && $r->user()->canDo('fuel.view')) {
             $data['fuel_data'] = app(\App\Services\Suite\LogisticsFuelService::class)->fuelDashboard($r->user());
         }
+        if ($section === 'accounting_audit_practice' && $r->user()->canDo('audit_practice.view')) {
+            $data['audit_practice_data'] = app(\App\Services\Suite\AuditPracticeService::class)->practiceDashboard($r->user());
+        }
+        if ($section === 'internal_audit' && $r->user()->canDo('internal_audit.view')) {
+            $data['internal_audit_data'] = app(\App\Services\Suite\AuditPracticeService::class)->internalAuditDashboard($r->user());
+        }
         if ($section === 'team') {
             $data['users'] = User::where('tenant_id', $r->user()->tenant_id)->with('role', 'branches')->get()->map(fn ($u) => [...$u->only('id', 'name', 'email', 'active'), 'role' => $u->role?->name, 'role_id' => $u->role_id, 'branch_ids' => $u->branches->pluck('id')]);
             $data['roles'] = Role::get(['id', 'name', 'permissions', 'company_wide']);

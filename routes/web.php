@@ -100,6 +100,9 @@ Route::controller(\App\Http\Controllers\FreightTransporterPortalController::clas
     Route::get('/chat/messages/{messageId}/attachment', 'chatAttachment')->whereNumber('messageId');
 });
 
+// Read-Only External Auditor Portal (Time-Limited Token Access — Zero Edit)
+Route::get('/auditor-portal/{token}', [\App\Http\Controllers\ExternalAuditorPortalController::class, 'show']);
+
 Route::middleware(['auth', 'platform'])->prefix('platform')->group(function () {
     Route::get('/organizations', [\App\Http\Controllers\PlatformOrganizationController::class, 'index']);
     Route::patch('/organizations/{tenantId}/subscription', [\App\Http\Controllers\PlatformOrganizationController::class, 'updateSubscription']);
@@ -137,7 +140,7 @@ Route::middleware(['auth', 'tenant', 'module:manufacturing', 'module:inventory']
 Route::middleware(['auth', 'tenant'])->controller(WorkspaceController::class)->group(function () {
     Route::post('/company/logo', [CompanyLogoController::class, 'store'])->middleware('module:administration');
     Route::get('/company/logo', [CompanyLogoController::class, 'show']);
-    foreach (['dashboard' => 'dashboard', 'branches' => 'branches', 'team' => 'access', 'company' => 'administration', 'modules' => 'administration', 'audit' => 'administration', 'tenders' => 'tenders', 'compliance' => 'compliance', 'documents' => 'documents', 'projects' => 'projects', 'crm' => 'crm', 'signatures' => 'signatures', 'recurring' => 'recurring', 'servicedesk' => 'servicedesk', 'assets' => 'assets', 'campaigns' => 'campaigns', 'fiscalisation' => 'fiscalisation', 'statutories' => 'statutories', 'construction_qs' => 'construction_qs', 'construction_site' => 'construction_site', 'construction_pm' => 'construction_pm', 'legal_practice' => 'legal_practice', 'legal_ai' => 'legal_ai', 'corporate_governance' => 'corporate_governance', 'strategy' => 'strategy', 'microfinance_lending' => 'microfinance_lending', 'microfinance_portfolio' => 'microfinance_portfolio', 'agri_tobacco' => 'agri_tobacco', 'agri_fertiliser' => 'agri_fertiliser', 'logistics_freight' => 'logistics_freight', 'fuel_forecourt' => 'fuel_forecourt'] as $section => $module) {
+    foreach (['dashboard' => 'dashboard', 'branches' => 'branches', 'team' => 'access', 'company' => 'administration', 'modules' => 'administration', 'audit' => 'administration', 'tenders' => 'tenders', 'compliance' => 'compliance', 'documents' => 'documents', 'projects' => 'projects', 'crm' => 'crm', 'signatures' => 'signatures', 'recurring' => 'recurring', 'servicedesk' => 'servicedesk', 'assets' => 'assets', 'campaigns' => 'campaigns', 'fiscalisation' => 'fiscalisation', 'statutories' => 'statutories', 'construction_qs' => 'construction_qs', 'construction_site' => 'construction_site', 'construction_pm' => 'construction_pm', 'legal_practice' => 'legal_practice', 'legal_ai' => 'legal_ai', 'corporate_governance' => 'corporate_governance', 'strategy' => 'strategy', 'microfinance_lending' => 'microfinance_lending', 'microfinance_portfolio' => 'microfinance_portfolio', 'agri_tobacco' => 'agri_tobacco', 'agri_fertiliser' => 'agri_fertiliser', 'logistics_freight' => 'logistics_freight', 'fuel_forecourt' => 'fuel_forecourt', 'accounting_audit_practice' => 'accounting_audit_practice', 'internal_audit' => 'internal_audit'] as $section => $module) {
         Route::get('/'.$section, 'page')->defaults('section', $section)->middleware('module:'.$module);
     }
     Route::post('/branches', 'storeBranch')->middleware('module:branches');
@@ -327,6 +330,23 @@ Route::middleware(['auth', 'tenant'])->controller(\App\Http\Controllers\Logistic
     Route::post('/fuel/shifts', 'recordShift')->middleware('module:fuel_forecourt');
     Route::post('/fuel/dips', 'recordDip')->middleware('module:fuel_forecourt');
     Route::post('/fuel/fleets', 'saveFleetAccount')->middleware('module:fuel_forecourt');
+});
+
+Route::middleware(['auth', 'tenant'])->controller(\App\Http\Controllers\AuditPracticeController::class)->group(function () {
+    Route::get('/audit-practice/data', 'practiceData')->middleware('module:accounting_audit_practice');
+    Route::post('/audit-practice/clients', 'saveClient')->middleware('module:accounting_audit_practice');
+    Route::post('/audit-practice/engagements', 'createEngagement');
+    Route::post('/audit-practice/working-papers', 'saveWorkingPaper');
+    Route::post('/audit-practice/pbc', 'savePbc')->middleware('module:accounting_audit_practice');
+    Route::post('/audit-practice/pbc/{id}', 'updatePbc')->whereNumber('id')->middleware('module:accounting_audit_practice');
+    Route::post('/audit-practice/adjustments', 'saveAdjustment')->middleware('module:accounting_audit_practice');
+    Route::post('/audit-practice/findings', 'saveFinding');
+    Route::post('/audit-practice/findings/{id}', 'updateFinding')->whereNumber('id');
+    Route::post('/audit-practice/engagements/{engagementId}/ai-management-letter', 'draftManagementLetter')->whereNumber('engagementId')->middleware('module:accounting_audit_practice');
+    Route::get('/internal-audit/data', 'internalData')->middleware('module:internal_audit');
+    Route::get('/accounting/ai-audit-scan', 'runAiForensicScan');
+    Route::post('/accounting/auditor-pass', 'issueAuditorPass');
+    Route::post('/accounting/auditor-pass/{id}/revoke', 'revokeAuditorPass')->whereNumber('id');
 });
 
 Route::middleware(['auth', 'tenant', 'module:documents'])->controller(\App\Http\Controllers\DocumentManagementController::class)->group(function () {

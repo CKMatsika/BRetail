@@ -34,6 +34,16 @@ return [
                 'crm', 'hr', 'payroll', 'statutories', 'compliance', 'reports', 'currencies',
             ],
         ],
+        'accounting_audit_firm' => [
+            'label' => 'Accounting, Tax & External Audit Firm (PAAB / ICAZ)',
+            'tagline' => 'Multi-client practice desk, ZIMRA statutory radar, ISA 320 materiality, working papers, PBC requests, AI 100% GL forensics & read-only auditor portal.',
+            'statutory_sector' => 'ict_services',
+            'attributes' => ['Engagement Type', 'Standard', 'Billing Unit'],
+            'recommended_modules' => [
+                'accounting_audit_practice', 'internal_audit', 'accounting', 'statutories', 'documents',
+                'corporate_governance', 'signatures', 'crm', 'recurring', 'hr', 'payroll', 'strategy', 'reports',
+            ],
+        ],
         'construction' => [
             'label' => 'Construction & Civil Engineering',
             'tagline' => 'Surveys, BOQs, Measured Work & IPCs, Site Stores, Gantt Charts, Delays, QA/QC, SHEQ/HIRA & Handovers.',

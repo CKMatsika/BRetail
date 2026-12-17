@@ -43,4 +43,6 @@ return [
     'agri_fertiliser' => ['name' => 'Fertiliser Plant-to-Farmer (Landed Cost, N-P-K-S CoA, Weighbridge & Soil)', 'phase' => 20, 'available' => true, 'depends' => ['inventory', 'manufacturing', 'accounting']],
     'logistics_freight' => ['name' => 'Logistics, 3PL Warehousing & Direct Load Exchange (Transporter App)', 'phase' => 21, 'available' => true, 'depends' => ['branches', 'accounting']],
     'fuel_forecourt' => ['name' => 'Fuel Service Station & Forecourt (Tanks, Dipping, Shifts & Fleet)', 'phase' => 21, 'available' => true, 'depends' => ['branches', 'accounting']],
+    'accounting_audit_practice' => ['name' => 'Accounting & External Audit Practice (PAAB/ICAZ ISA Working Papers)', 'phase' => 22, 'available' => true, 'depends' => ['accounting']],
+    'internal_audit' => ['name' => 'Internal Audit, Controls Testing & AI GL Forensics', 'phase' => 22, 'available' => true, 'depends' => ['accounting']],
 ];

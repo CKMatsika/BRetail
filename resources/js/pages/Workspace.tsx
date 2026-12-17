@@ -36,6 +36,8 @@ import TobaccoContractHub, { TobaccoData } from "../components/TobaccoContractHu
 import FertiliserPlantHub, { FertiliserData } from "../components/FertiliserPlantHub";
 import LogisticsFreightHub, { FreightData } from "../components/LogisticsFreightHub";
 import FuelForecourtHub, { FuelForecourtData } from "../components/FuelForecourtHub";
+import AuditPracticeHub, { AuditPracticeData } from "../components/AuditPracticeHub";
+import InternalAuditHub, { InternalAuditData } from "../components/InternalAuditHub";
 import { useDialog } from "../useDialog";
 import { Link, router, useForm, usePage } from "@inertiajs/react";
 import {
@@ -142,6 +144,8 @@ type Props = InventoryProps &
         fertiliser_data?: FertiliserData;
         freight_data?: FreightData;
         fuel_data?: FuelForecourtData;
+        audit_practice_data?: AuditPracticeData;
+        internal_audit_data?: InternalAuditData;
         user: { id: number; name: string };
         role: string;
         permissions: string[];
@@ -231,6 +235,8 @@ const nav = [
     { key: "agri_fertiliser", label: "Fertiliser Plant", icon: Factory, permission: "agri.view" },
     { key: "logistics_freight", label: "Load Exchange & 3PL", icon: Truck, permission: "freight.view" },
     { key: "fuel_forecourt", label: "Fuel Forecourt", icon: Activity, permission: "fuel.view" },
+    { key: "accounting_audit_practice", label: "Audit & Accounting Practice", icon: Briefcase, permission: "audit_practice.view" },
+    { key: "internal_audit", label: "Internal Audit & AI Forensics", icon: ShieldCheck, permission: "internal_audit.view" },
     { key: "manufacturing", label: "Manufacturing", icon: Factory, permission: "manufacturing.view" },
     {
         key: "sales",
@@ -341,6 +347,8 @@ const navigationOrder = [
     "agri_fertiliser",
     "logistics_freight",
     "fuel_forecourt",
+    "accounting_audit_practice",
+    "internal_audit",
     "inventory",
     "manufacturing",
     "loyalty",
@@ -1649,6 +1657,12 @@ export default function Workspace(p: Props) {
                     )}
                     {p.section === "fuel_forecourt" && (
                         <FuelForecourtHub initialData={p.fuel_data} />
+                    )}
+                    {p.section === "accounting_audit_practice" && (
+                        <AuditPracticeHub initialData={p.audit_practice_data} />
+                    )}
+                    {p.section === "internal_audit" && (
+                        <InternalAuditHub initialData={p.internal_audit_data} />
                     )}
                     {p.section === "audit" && (
                         <section className="panel">
