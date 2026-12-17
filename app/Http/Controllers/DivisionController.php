@@ -12,7 +12,7 @@ class DivisionController
 {
     public function index(Request $r)
     {
-        abort_unless($r->user()->canDo('branches.view') || $r->user()->canDo('accounting.view'), 403);
+        abort_unless($r->user()->canDo('branches.view') || $r->user()->canDo('accounting.view') || $r->user()->canDo('company.configure'), 403);
         $tid = $r->user()->tenant_id;
 
         return response()->json([
@@ -23,7 +23,7 @@ class DivisionController
 
     public function store(Request $r)
     {
-        abort_unless($r->user()->canDo('branches.manage'), 403);
+        abort_unless($r->user()->canDo('branches.manage') || $r->user()->canDo('company.configure'), 403);
         $data = $r->validate([
             'name' => 'required|string|max:120',
             'code' => 'nullable|string|max:24',
@@ -61,7 +61,7 @@ class DivisionController
 
     public function update(Request $r, int $id)
     {
-        abort_unless($r->user()->canDo('branches.manage'), 403);
+        abort_unless($r->user()->canDo('branches.manage') || $r->user()->canDo('company.configure'), 403);
         $div = Division::where('tenant_id', $r->user()->tenant_id)->findOrFail($id);
         $data = $r->validate([
             'name' => 'sometimes|required|string|max:120',
@@ -78,7 +78,7 @@ class DivisionController
 
     public function assignBranch(Request $r, int $branchId)
     {
-        abort_unless($r->user()->canDo('branches.manage'), 403);
+        abort_unless($r->user()->canDo('branches.manage') || $r->user()->canDo('company.configure'), 403);
         $branch = Branch::where('tenant_id', $r->user()->tenant_id)->findOrFail($branchId);
         $data = $r->validate(['division_id' => 'nullable|integer']);
 

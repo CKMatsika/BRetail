@@ -1532,6 +1532,7 @@ export default function Workspace(p: Props) {
                         <>
                             <CompanyForm company={p.company} editable={can("company.configure")} />
                             {can("company.configure") && <CompanyLogo logoUrl={p.company.logo_url} />}
+                            <DivisionsManager canManage={can("company.configure") || can("branches.manage") || can("branches.create")} />
                         </>
                     )}
                     {p.section === "compliance" && p.compliance && (
