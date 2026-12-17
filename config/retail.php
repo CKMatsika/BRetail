@@ -44,6 +44,26 @@ return [
                 'corporate_governance', 'signatures', 'crm', 'recurring', 'hr', 'payroll', 'strategy', 'reports',
             ],
         ],
+        'real_estate_property' => [
+            'label' => 'Real Estate, Property Management & Developments (EACZ)',
+            'tagline' => 'Properties & units, lease roll, EACZ landlord trust disbursements, QR-code Tenant Mobile PWA, maintenance & stand/unit instalment sales.',
+            'statutory_sector' => 'real_estate',
+            'attributes' => ['Property Type', 'GLA m2', 'Stand / Unit'],
+            'recommended_modules' => [
+                'real_estate_property', 'construction_qs', 'construction_pm', 'accounting', 'currencies',
+                'documents', 'signatures', 'crm', 'statutories', 'compliance', 'hr', 'payroll', 'reports',
+            ],
+        ],
+        'asset_management' => [
+            'label' => 'Asset Management, Investment Funds & Wealth (SECZ / IPEC)',
+            'tagline' => 'Client mandates & unit trusts, ZSE/VFEX/Money Market/Property holdings, live NAV, IPEC prescribed asset compliance & automated AUM fee billing.',
+            'statutory_sector' => 'financial_services',
+            'attributes' => ['Asset Class', 'Mandate', 'Currency'],
+            'recommended_modules' => [
+                'asset_management', 'accounting', 'currencies', 'corporate_governance', 'internal_audit',
+                'documents', 'signatures', 'statutories', 'compliance', 'strategy', 'hr', 'payroll', 'reports',
+            ],
+        ],
         'construction' => [
             'label' => 'Construction & Civil Engineering',
             'tagline' => 'Surveys, BOQs, Measured Work & IPCs, Site Stores, Gantt Charts, Delays, QA/QC, SHEQ/HIRA & Handovers.',

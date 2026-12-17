@@ -45,4 +45,6 @@ return [
     'fuel_forecourt' => ['name' => 'Fuel Service Station & Forecourt (Tanks, Dipping, Shifts & Fleet)', 'phase' => 21, 'available' => true, 'depends' => ['branches', 'accounting']],
     'accounting_audit_practice' => ['name' => 'Accounting & External Audit Practice (PAAB/ICAZ ISA Working Papers)', 'phase' => 22, 'available' => true, 'depends' => ['accounting']],
     'internal_audit' => ['name' => 'Internal Audit, Controls Testing & AI GL Forensics', 'phase' => 22, 'available' => true, 'depends' => ['accounting']],
+    'real_estate_property' => ['name' => 'Real Estate, Property Management, EACZ Trust, Developments & Tenant App', 'phase' => 23, 'available' => true, 'depends' => ['accounting']],
+    'asset_management' => ['name' => 'Asset Management, Wealth Funds, NAV & IPEC/SECZ Compliance', 'phase' => 23, 'available' => true, 'depends' => ['accounting']],
 ];

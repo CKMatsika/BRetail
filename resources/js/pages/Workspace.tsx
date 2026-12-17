@@ -38,6 +38,8 @@ import LogisticsFreightHub, { FreightData } from "../components/LogisticsFreight
 import FuelForecourtHub, { FuelForecourtData } from "../components/FuelForecourtHub";
 import AuditPracticeHub, { AuditPracticeData } from "../components/AuditPracticeHub";
 import InternalAuditHub, { InternalAuditData } from "../components/InternalAuditHub";
+import RealEstateHub, { RealEstateData } from "../components/RealEstateHub";
+import AssetManagementHub, { AssetManagementData } from "../components/AssetManagementHub";
 import DivisionsManager from "../components/DivisionsManager";
 import { useDialog } from "../useDialog";
 import { Link, router, useForm, usePage } from "@inertiajs/react";
@@ -147,6 +149,8 @@ type Props = InventoryProps &
         fuel_data?: FuelForecourtData;
         audit_practice_data?: AuditPracticeData;
         internal_audit_data?: InternalAuditData;
+        real_estate_data?: RealEstateData;
+        asset_mgmt_data?: AssetManagementData;
         user: { id: number; name: string };
         role: string;
         permissions: string[];
@@ -238,6 +242,8 @@ const nav = [
     { key: "fuel_forecourt", label: "Fuel Forecourt", icon: Activity, permission: "fuel.view" },
     { key: "accounting_audit_practice", label: "Audit & Accounting Practice", icon: Briefcase, permission: "audit_practice.view" },
     { key: "internal_audit", label: "Internal Audit & AI Forensics", icon: ShieldCheck, permission: "internal_audit.view" },
+    { key: "real_estate_property", label: "Real Estate & Property", icon: Building2, permission: "property.view" },
+    { key: "asset_management", label: "Asset Management & Funds", icon: Landmark, permission: "asset_mgmt.view" },
     { key: "manufacturing", label: "Manufacturing", icon: Factory, permission: "manufacturing.view" },
     {
         key: "sales",
@@ -350,6 +356,8 @@ const navigationOrder = [
     "fuel_forecourt",
     "accounting_audit_practice",
     "internal_audit",
+    "real_estate_property",
+    "asset_management",
     "inventory",
     "manufacturing",
     "loyalty",
@@ -1668,6 +1676,12 @@ export default function Workspace(p: Props) {
                     )}
                     {p.section === "internal_audit" && (
                         <InternalAuditHub initialData={p.internal_audit_data} />
+                    )}
+                    {p.section === "real_estate_property" && (
+                        <RealEstateHub initialData={p.real_estate_data} />
+                    )}
+                    {p.section === "asset_management" && (
+                        <AssetManagementHub initialData={p.asset_mgmt_data} />
                     )}
                     {p.section === "audit" && (
                         <section className="panel">

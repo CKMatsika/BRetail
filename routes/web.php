@@ -103,6 +103,16 @@ Route::controller(\App\Http\Controllers\FreightTransporterPortalController::clas
 // Read-Only External Auditor Portal (Time-Limited Token Access — Zero Edit)
 Route::get('/auditor-portal/{token}', [\App\Http\Controllers\ExternalAuditorPortalController::class, 'show']);
 
+// White-label Multi-Tenant Property Tenant Rental App (QR-Scannable Installable PWA)
+Route::controller(\App\Http\Controllers\TenantRentalPortalController::class)->prefix('tenant-app/{slug}')->group(function () {
+    Route::get('/', 'show');
+    Route::get('/manifest.json', 'manifest');
+    Route::post('/login', 'login')->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class, \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class]);
+    Route::get('/me', 'me');
+    Route::post('/pay', 'pay')->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class, \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class]);
+    Route::post('/tickets', 'createTicket')->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class, \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class]);
+});
+
 Route::middleware(['auth', 'platform'])->prefix('platform')->group(function () {
     Route::get('/organizations', [\App\Http\Controllers\PlatformOrganizationController::class, 'index']);
     Route::patch('/organizations/{tenantId}/subscription', [\App\Http\Controllers\PlatformOrganizationController::class, 'updateSubscription']);
@@ -140,7 +150,7 @@ Route::middleware(['auth', 'tenant', 'module:manufacturing', 'module:inventory']
 Route::middleware(['auth', 'tenant'])->controller(WorkspaceController::class)->group(function () {
     Route::post('/company/logo', [CompanyLogoController::class, 'store'])->middleware('module:administration');
     Route::get('/company/logo', [CompanyLogoController::class, 'show']);
-    foreach (['dashboard' => 'dashboard', 'branches' => 'branches', 'team' => 'access', 'company' => 'administration', 'modules' => 'administration', 'audit' => 'administration', 'tenders' => 'tenders', 'compliance' => 'compliance', 'documents' => 'documents', 'projects' => 'projects', 'crm' => 'crm', 'signatures' => 'signatures', 'recurring' => 'recurring', 'servicedesk' => 'servicedesk', 'assets' => 'assets', 'campaigns' => 'campaigns', 'fiscalisation' => 'fiscalisation', 'statutories' => 'statutories', 'construction_qs' => 'construction_qs', 'construction_site' => 'construction_site', 'construction_pm' => 'construction_pm', 'legal_practice' => 'legal_practice', 'legal_ai' => 'legal_ai', 'corporate_governance' => 'corporate_governance', 'strategy' => 'strategy', 'microfinance_lending' => 'microfinance_lending', 'microfinance_portfolio' => 'microfinance_portfolio', 'agri_tobacco' => 'agri_tobacco', 'agri_fertiliser' => 'agri_fertiliser', 'logistics_freight' => 'logistics_freight', 'fuel_forecourt' => 'fuel_forecourt', 'accounting_audit_practice' => 'accounting_audit_practice', 'internal_audit' => 'internal_audit'] as $section => $module) {
+    foreach (['dashboard' => 'dashboard', 'branches' => 'branches', 'team' => 'access', 'company' => 'administration', 'modules' => 'administration', 'audit' => 'administration', 'tenders' => 'tenders', 'compliance' => 'compliance', 'documents' => 'documents', 'projects' => 'projects', 'crm' => 'crm', 'signatures' => 'signatures', 'recurring' => 'recurring', 'servicedesk' => 'servicedesk', 'assets' => 'assets', 'campaigns' => 'campaigns', 'fiscalisation' => 'fiscalisation', 'statutories' => 'statutories', 'construction_qs' => 'construction_qs', 'construction_site' => 'construction_site', 'construction_pm' => 'construction_pm', 'legal_practice' => 'legal_practice', 'legal_ai' => 'legal_ai', 'corporate_governance' => 'corporate_governance', 'strategy' => 'strategy', 'microfinance_lending' => 'microfinance_lending', 'microfinance_portfolio' => 'microfinance_portfolio', 'agri_tobacco' => 'agri_tobacco', 'agri_fertiliser' => 'agri_fertiliser', 'logistics_freight' => 'logistics_freight', 'fuel_forecourt' => 'fuel_forecourt', 'accounting_audit_practice' => 'accounting_audit_practice', 'internal_audit' => 'internal_audit', 'real_estate_property' => 'real_estate_property', 'asset_management' => 'asset_management'] as $section => $module) {
         Route::get('/'.$section, 'page')->defaults('section', $section)->middleware('module:'.$module);
     }
     Route::post('/branches', 'storeBranch')->middleware('module:branches');
@@ -354,6 +364,26 @@ Route::middleware(['auth', 'tenant'])->controller(\App\Http\Controllers\Division
     Route::post('/divisions', 'store');
     Route::patch('/divisions/{id}', 'update')->whereNumber('id');
     Route::post('/divisions/branches/{branchId}/assign', 'assignBranch')->whereNumber('branchId');
+});
+
+Route::middleware(['auth', 'tenant', 'module:real_estate_property'])->controller(\App\Http\Controllers\RealEstateController::class)->prefix('real-estate')->group(function () {
+    Route::get('/data', 'data');
+    Route::post('/properties', 'saveProperty');
+    Route::post('/units', 'saveUnit');
+    Route::post('/leases', 'createLease');
+    Route::post('/rent-roll', 'generateRentRoll');
+    Route::post('/invoices/{invoiceId}/pay', 'recordPayment')->whereNumber('invoiceId');
+    Route::post('/disbursements', 'generateDisbursement');
+    Route::post('/tickets', 'saveTicket');
+    Route::post('/stand-sales', 'saveStandSale');
+});
+
+Route::middleware(['auth', 'tenant', 'module:asset_management'])->controller(\App\Http\Controllers\AssetManagementController::class)->prefix('asset-management')->group(function () {
+    Route::get('/data', 'data');
+    Route::post('/mandates', 'saveMandate');
+    Route::post('/holdings', 'saveHolding');
+    Route::post('/bill-fee', 'billFee');
+    Route::get('/ai-commentary', 'aiCommentary');
 });
 
 Route::middleware(['auth', 'tenant', 'module:documents'])->controller(\App\Http\Controllers\DocumentManagementController::class)->group(function () {

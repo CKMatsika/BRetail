@@ -130,6 +130,12 @@ class WorkspaceController
         if ($section === 'internal_audit' && $r->user()->canDo('internal_audit.view')) {
             $data['internal_audit_data'] = app(\App\Services\Suite\AuditPracticeService::class)->internalAuditDashboard($r->user());
         }
+        if ($section === 'real_estate_property' && $r->user()->canDo('property.view')) {
+            $data['real_estate_data'] = app(\App\Services\Suite\RealEstateService::class)->dashboard($r->user());
+        }
+        if ($section === 'asset_management' && $r->user()->canDo('asset_mgmt.view')) {
+            $data['asset_mgmt_data'] = app(\App\Services\Suite\AssetManagementService::class)->dashboard($r->user());
+        }
         if ($section === 'team') {
             $data['users'] = User::where('tenant_id', $r->user()->tenant_id)->with('role', 'branches')->get()->map(fn ($u) => [...$u->only('id', 'name', 'email', 'active'), 'role' => $u->role?->name, 'role_id' => $u->role_id, 'branch_ids' => $u->branches->pluck('id')]);
             $data['roles'] = Role::get(['id', 'name', 'permissions', 'company_wide']);
