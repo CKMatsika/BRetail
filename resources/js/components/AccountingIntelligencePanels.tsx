@@ -349,7 +349,13 @@ export function AccountingIntelligencePanels({
                         </section>
 
                         <section className="panel">
-                            <h3>Receivables &amp; Payables Aging Breakdown</h3>
+                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 6, marginBottom: 8 }}>
+                                <h3 style={{ margin: 0 }}>Debtors (AR) &amp; Creditors (AP) Aging</h3>
+                                <div style={{ display: "flex", gap: 6 }}>
+                                    <a href="/reports?report=debtors" className="secondary" style={{ fontSize: 11.5, padding: "4px 8px", textDecoration: "none" }}>Full Debtors</a>
+                                    <a href="/reports?report=creditors" className="secondary" style={{ fontSize: 11.5, padding: "4px 8px", textDecoration: "none" }}>Full Creditors</a>
+                                </div>
+                            </div>
                             {[
                                 { label: "Invoices Owed to You (AR)", buckets: data.ar_buckets, total: arTotal, color: "#0d5c46" },
                                 { label: "Bills You Owe (AP)", buckets: data.ap_buckets, total: apTotal, color: "#b91c1c" },

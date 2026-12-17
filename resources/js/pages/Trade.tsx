@@ -2731,6 +2731,97 @@ export default function Trade({
                 )}
                 {tab === "invoices" && (
                     <>
+                        {can("sales.receive") && (() => {
+                            const credits = d.documents.filter(
+                                (doc) => doc.kind === "customer_receipt" && Number(doc.unallocated_credit ?? 0) > 0.0001
+                            );
+                            if (credits.length === 0) return null;
+                            return (
+                                <section className="panel" style={{ borderLeft: "4px solid #0d5c46", marginBottom: "1rem" }}>
+                                    <h3 style={{ marginTop: 0 }}>Unallocated Customer Credits &amp; Overpayments ({credits.length})</h3>
+                                    <p className="muted" style={{ fontSize: 13 }}>
+                                        You have unallocated overpayment / advance receipt balances. Pick an unpaid invoice below and click <strong>Allocate Credit</strong> to clear it.
+                                    </p>
+                                    <div className="table-wrap">
+                                        <table>
+                                            <thead>
+                                                <tr>
+                                                    <th>Receipt # &amp; Customer</th>
+                                                    <th>Unallocated Balance</th>
+                                                    <th>Allocate to Unpaid Invoice</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {credits.map((rec) => {
+                                                    const openInvs = d.documents.filter(
+                                                        (inv) =>
+                                                            ["invoice", "opening_receivable"].includes(inv.kind) &&
+                                                            inv.customer_id === rec.customer_id &&
+                                                            Number(inv.outstanding ?? 0) > 0.0001
+                                                    );
+                                                    return (
+                                                        <tr key={rec.id}>
+                                                            <td>
+                                                                <strong>{rec.number}</strong> · {rec.party_name}
+                                                                <small style={{ display: "block" }}>{rec.date} · Ref: {rec.reference || "—"}</small>
+                                                            </td>
+                                                            <td><strong style={{ color: "#0d5c46" }}>{money(rec.unallocated_credit || "0", d.currency)}</strong></td>
+                                                            <td>
+                                                                {openInvs.length === 0 ? (
+                                                                    <span className="muted">No other open invoices for this customer</span>
+                                                                ) : (
+                                                                    <form
+                                                                        style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}
+                                                                        onSubmit={(e) => {
+                                                                            e.preventDefault();
+                                                                            const fd = new FormData(e.currentTarget);
+                                                                            const targetId = Number(fd.get("target_id"));
+                                                                            const allocAmt = String(fd.get("amount") || "").trim();
+                                                                            if (!targetId || !allocAmt) return;
+                                                                            void post(`allocate-receipt/${rec.id}`, {
+                                                                                target_id: targetId,
+                                                                                amount: allocAmt,
+                                                                                date: d.today,
+                                                                            });
+                                                                        }}
+                                                                    >
+                                                                        <select
+                                                                            name="target_id"
+                                                                            defaultValue={String(openInvs[0].id)}
+                                                                            style={{ padding: "5px 8px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 12.5 }}
+                                                                        >
+                                                                            {openInvs.map((inv) => (
+                                                                                <option key={inv.id} value={inv.id}>
+                                                                                    {inv.number} (Due: {Number(inv.outstanding).toFixed(2)})
+                                                                                </option>
+                                                                            ))}
+                                                                        </select>
+                                                                        <input
+                                                                            name="amount"
+                                                                            type="number"
+                                                                            step="0.01"
+                                                                            min="0.01"
+                                                                            defaultValue={Math.min(
+                                                                                Number(rec.unallocated_credit ?? 0),
+                                                                                Number(openInvs[0].outstanding ?? 0)
+                                                                            ).toFixed(2)}
+                                                                            style={{ width: 100, padding: "5px 8px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 12.5 }}
+                                                                        />
+                                                                        <button type="submit" className="primary" style={{ padding: "5px 10px", fontSize: 12 }}>
+                                                                            Allocate Credit
+                                                                        </button>
+                                                                    </form>
+                                                                )}
+                                                            </td>
+                                                        </tr>
+                                                    );
+                                                })}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </section>
+                            );
+                        })()}
                         {!selected && (
                             <button onClick={() => navigate("quotes")}>
                                 {" "}
