@@ -6,6 +6,8 @@
         "build": "vite build",
         "dev": "vite",
         "typecheck": "tsc --noEmit",
+        "verify:symbols": "node scripts/check-symbols.mjs",
+        "verify": "node scripts/check-symbols.mjs && vite build",
         "test:e2e": "playwright test"
     },
     "devDependencies": {

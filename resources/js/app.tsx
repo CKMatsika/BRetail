@@ -7,6 +7,7 @@ import Workspace from "./pages/Workspace";
 import International from "./pages/International";
 import PlatformAdmin from "./pages/PlatformAdmin";
 import SubscriptionStatus from "./pages/SubscriptionStatus";
+import ErrorBoundary from "./components/ErrorBoundary";
 import "../css/app.css";
 import "../css/erp.css";
 function OfflineNotice() {
@@ -117,11 +118,11 @@ createInertiaApp({
         ] as React.ComponentType<any>,
     setup({ el, App, props }) {
         createRoot(el!).render(
-            <>
+            <ErrorBoundary scope="app">
                 <App {...props} />
                 <OfflineNotice />
                 <InstallAppNotice />
-            </>,
+            </ErrorBoundary>,
         );
     },
     progress: { color: "#253f58" },

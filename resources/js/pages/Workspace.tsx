@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { Suspense, lazy, useState } from "react";
+import ErrorBoundary from "../components/ErrorBoundary";
 import { BrandMark } from "../components/BrandMark";
 import CompanyLogo from "./CompanyLogo";
 import Inventory, { InventoryProps } from "./Inventory";
@@ -23,25 +24,45 @@ import FixedAssetsHub, { FixedAssetsData } from "../components/FixedAssetsHub";
 import CampaignsHub, { CampaignsData } from "../components/CampaignsHub";
 import FiscalisationHub from "../components/FiscalisationHub";
 import StatutoriesHub, { StatutoriesData } from "../components/StatutoriesHub";
-import ConstructionQsHub, { ConstructionQsData } from "../components/ConstructionQsHub";
-import ConstructionSiteHub, { ConstructionSiteData } from "../components/ConstructionSiteHub";
-import ConstructionPmHub, { ConstructionPmData } from "../components/ConstructionPmHub";
-import LegalPracticeHub, { LegalPracticeData } from "../components/LegalPracticeHub";
-import LegalAiHub, { LegalAiData } from "../components/LegalAiHub";
-import CorporateGovernanceHub, { GovernanceData } from "../components/CorporateGovernanceHub";
-import StrategyHub, { StrategyData } from "../components/StrategyHub";
-import MicrofinanceLendingHub, { MfiLendingData } from "../components/MicrofinanceLendingHub";
-import MicrofinancePortfolioHub, { MfiPortfolioData } from "../components/MicrofinancePortfolioHub";
-import TobaccoContractHub, { TobaccoData } from "../components/TobaccoContractHub";
-import FertiliserPlantHub, { FertiliserData } from "../components/FertiliserPlantHub";
-import LogisticsFreightHub, { FreightData } from "../components/LogisticsFreightHub";
-import FuelForecourtHub, { FuelForecourtData } from "../components/FuelForecourtHub";
-import AuditPracticeHub, { AuditPracticeData } from "../components/AuditPracticeHub";
-import InternalAuditHub, { InternalAuditData } from "../components/InternalAuditHub";
-import RealEstateHub, { RealEstateData } from "../components/RealEstateHub";
-import AssetManagementHub, { AssetManagementData } from "../components/AssetManagementHub";
-import FarmEstateHub, { FarmEstateData } from "../components/FarmEstateHub";
-import MedicalPracticeHub, { MedicalPracticeData } from "../components/MedicalPracticeHub";
+import type { ConstructionQsData } from "../components/ConstructionQsHub";
+import type { ConstructionSiteData } from "../components/ConstructionSiteHub";
+import type { ConstructionPmData } from "../components/ConstructionPmHub";
+import type { LegalPracticeData } from "../components/LegalPracticeHub";
+import type { LegalAiData } from "../components/LegalAiHub";
+import type { GovernanceData } from "../components/CorporateGovernanceHub";
+import type { StrategyData } from "../components/StrategyHub";
+import type { MfiLendingData } from "../components/MicrofinanceLendingHub";
+import type { MfiPortfolioData } from "../components/MicrofinancePortfolioHub";
+import type { TobaccoData } from "../components/TobaccoContractHub";
+import type { FertiliserData } from "../components/FertiliserPlantHub";
+import type { FreightData } from "../components/LogisticsFreightHub";
+import type { FuelForecourtData } from "../components/FuelForecourtHub";
+import type { AuditPracticeData } from "../components/AuditPracticeHub";
+import type { InternalAuditData } from "../components/InternalAuditHub";
+import type { RealEstateData } from "../components/RealEstateHub";
+import type { AssetManagementData } from "../components/AssetManagementHub";
+import type { FarmEstateData } from "../components/FarmEstateHub";
+import type { MedicalPracticeData } from "../components/MedicalPracticeHub";
+
+const ConstructionQsHub = lazy(() => import("../components/ConstructionQsHub"));
+const ConstructionSiteHub = lazy(() => import("../components/ConstructionSiteHub"));
+const ConstructionPmHub = lazy(() => import("../components/ConstructionPmHub"));
+const LegalPracticeHub = lazy(() => import("../components/LegalPracticeHub"));
+const LegalAiHub = lazy(() => import("../components/LegalAiHub"));
+const CorporateGovernanceHub = lazy(() => import("../components/CorporateGovernanceHub"));
+const StrategyHub = lazy(() => import("../components/StrategyHub"));
+const MicrofinanceLendingHub = lazy(() => import("../components/MicrofinanceLendingHub"));
+const MicrofinancePortfolioHub = lazy(() => import("../components/MicrofinancePortfolioHub"));
+const TobaccoContractHub = lazy(() => import("../components/TobaccoContractHub"));
+const FertiliserPlantHub = lazy(() => import("../components/FertiliserPlantHub"));
+const LogisticsFreightHub = lazy(() => import("../components/LogisticsFreightHub"));
+const FuelForecourtHub = lazy(() => import("../components/FuelForecourtHub"));
+const AuditPracticeHub = lazy(() => import("../components/AuditPracticeHub"));
+const InternalAuditHub = lazy(() => import("../components/InternalAuditHub"));
+const RealEstateHub = lazy(() => import("../components/RealEstateHub"));
+const AssetManagementHub = lazy(() => import("../components/AssetManagementHub"));
+const FarmEstateHub = lazy(() => import("../components/FarmEstateHub"));
+const MedicalPracticeHub = lazy(() => import("../components/MedicalPracticeHub"));
 import DivisionsManager from "../components/DivisionsManager";
 import { CommandCenterBar } from "../components/CommandCenterBar";
 import { ActionRemindersPortlet } from "../components/ActionRemindersPortlet";
@@ -1546,6 +1567,8 @@ export default function Workspace(p: Props) {
                             </section>
                         </>
                     )}
+                    <ErrorBoundary scope="module" moduleName={p.section} resetKey={p.section}>
+                    <Suspense fallback={<div className="panel" style={{ padding: 28, textAlign: "center", color: "#64748b" }}>Loading module…</div>}>
                     {p.section === "pos" && p.pos && (
                         <Pos pos={p.pos} permissions={p.permissions} />
                     )}
@@ -1745,6 +1768,8 @@ export default function Workspace(p: Props) {
                     {p.section === "medical_practice" && (p as any).medical_practice_data && (
                         <MedicalPracticeHub initial={(p as any).medical_practice_data} />
                     )}
+                    </Suspense>
+                    </ErrorBoundary>
                     {p.section === "audit" && (
                         <section className="panel">
                             <h2>Recent activity</h2>
