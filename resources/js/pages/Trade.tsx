@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import TradeShareModal from "../components/TradeShareModal";
 import PartyGlModal from "../components/PartyGlModal";
+import { TradeDrawer } from "../components/TradeDrawer";
 import "./Trade.css";
 
 const formatMoney = (value?: string | number | null): string => {
@@ -470,7 +471,9 @@ export default function Trade({
 }) {
     const initialArea =
         section === "backoffice"
-            ? "backoffice"
+            ? initial.sales
+                ? "sales"
+                : "purchasing"
             : section === "sales" && initial.sales
               ? "sales"
               : section === "purchasing" && initial.purchasing
@@ -500,17 +503,25 @@ export default function Trade({
     const initialStatusParam = urlParams?.get("status") || "all";
     const [search, setSearch] = useState("");
     const [showNewCustomerForm, setShowNewCustomerForm] = useState(false);
+    const [showCreditSettings, setShowCreditSettings] = useState(false);
+    const [showNewQuote, setShowNewQuote] = useState(false);
     const [showAdvanceForm, setShowAdvanceForm] = useState(false);
     const [showDirectInvoice, setShowDirectInvoice] = useState(false);
+    const [showNewSupplier, setShowNewSupplier] = useState(false);
+    const [showNewOrder, setShowNewOrder] = useState(false);
     const [showDirectGrv, setShowDirectGrv] = useState(false);
+    const [showOpeningCustomer, setShowOpeningCustomer] = useState(false);
+    const [showOpeningSupplier, setShowOpeningSupplier] = useState(false);
     const [partyGlModal, setPartyGlModal] = useState<{ role: "customer" | "supplier"; partyId: number } | null>(null);
     const [documentStatus, setDocumentStatus] = useState(initialStatusParam);
     const [d, setD] = useState(initial),
         [tab, setTab] = useState(
             initialTabParam
                 ? initialTabParam
-                : initialArea === "backoffice"
-                  ? "aging"
+                : section === "backoffice"
+                  ? initialArea === "sales"
+                      ? "debtors_aging"
+                      : "creditors_aging"
                   : initialArea === "sales"
                     ? "invoices"
                     : "suppliers",
@@ -592,6 +603,17 @@ export default function Trade({
         setNotice("Saved successfully.");
         setSelected(null);
         setPreview(null);
+        setShowNewCustomerForm(false);
+        setShowCreditSettings(false);
+        setShowNewQuote(false);
+        setShowAdvanceForm(false);
+        setShowDirectInvoice(false);
+        setShowNewSupplier(false);
+        setShowNewOrder(false);
+        setShowDirectGrv(false);
+        setDirectBill(false);
+        setShowOpeningCustomer(false);
+        setShowOpeningSupplier(false);
     };
     const action = async (path: string, data: unknown = {}) => {
         setNotice("");
@@ -606,79 +628,75 @@ export default function Trade({
         sales: {
             title: "Customers & sales",
             description:
-                "Manage every customer relationship, from quotation to payment.",
+                "Manage every customer relationship, from quotation to payment and debtors ageing.",
             tabs: [
                 "customers",
                 "quotes",
                 "invoices",
                 "customer_receipts",
                 "returns",
+                "debtors_aging",
             ],
             steps: ["quotes", "invoices", "customer_receipts"],
         },
         purchasing: {
             title: "Procurement",
             description:
-                "Keep suppliers, orders, deliveries and payments in one place.",
+                "Keep suppliers, orders, deliveries, payments and creditors ageing in one place.",
             tabs: [
                 "suppliers",
                 "orders",
                 "receipts",
                 "bills",
                 "supplier_payments",
+                "creditors_aging",
             ],
             steps: ["orders", "receipts", "bills", "supplier_payments"],
         },
-        backoffice: {
-            title: "Back office",
-            description:
-                "Review outstanding balances, reconcile accounts and allocate opening balances.",
-            tabs: ["aging", "openings"],
-            steps: [],
-        },
     };
-    const group = groups[area as keyof typeof groups];
+    const group = groups[area as keyof typeof groups] ?? groups.sales;
     const labels: Record<string, string> = {
         customers: "Customers",
         quotes: "Quotations",
         invoices: "Invoices",
         customer_receipts: "Customer receipts",
         returns: "Credit returns",
+        debtors_aging: "Debtors ageing",
         suppliers: "Suppliers",
         orders: "Purchase orders",
         receipts: "Goods received",
         bills: "Supplier invoices",
         supplier_payments: "Supplier payments",
-        aging: "Aging & reconciliation",
-        openings: "Opening balances",
+        creditors_aging: "Creditors ageing",
         invoice_edit: "Edit invoice",
         invoice_details: "Edit invoice details",
     };
     const descriptions: Record<string, string> = {
         customers:
-            "Select a customer to view their quotations, invoices, receipts and returns.",
+            "Manage customer accounts, credit limits, and view all customer documents.",
         suppliers:
-            "Select a supplier to view their purchase orders, deliveries, invoices and payments.",
+            "Manage supplier profiles, payment terms, and view all supplier documents.",
         invoice_edit:
             "Update this unpaid invoice under the same number. Stock and accounting changes are applied together.",
         invoice_details:
             "Change reference or notes without affecting posted amounts, payments or stock.",
         quotes: "Prepare a quotation, confirm customer acceptance, then create the invoice.",
         invoices:
-            "Create invoices from accepted quotations. Select an unpaid invoice to receive payment.",
+            "Create invoices directly or from accepted quotations. Click Receive payment on any unpaid invoice.",
         customer_receipts:
-            "Record advance / standalone customer receipts (with or without a quotation) or settle unpaid invoices.",
+            "Record advance / standalone customer receipts or allocate unallocated credits to open invoices.",
         returns:
-            "Review credit returns, or select unpaid items from an invoice to create a return.",
+            "Review credit returns, or select Return unpaid items from an invoice menu.",
+        debtors_aging:
+            "Track overdue customer receivables by age bucket and allocate opening customer balances.",
         orders: "Create a purchase order, obtain approval, then receive the delivered goods.",
         receipts:
-            "Receive goods from an approved purchase order, then match the supplier invoice.",
-        bills: "Match the supplier invoice to a goods receipt, then pay the outstanding balance.",
+            "Receive goods directly or against an approved purchase order, then match the supplier invoice.",
+        bills: "Match supplier invoices to goods receipts or post direct supplier expenditure.",
         supplier_payments:
             "Payments made against supplier invoices. Start a payment from an unpaid supplier invoice.",
-        aging: "Review customer and supplier balances alongside their control accounts.",
-        openings:
-            "Allocate verified opening balances to customers and suppliers.",
+        creditors_aging:
+            "Track overdue supplier payables by age bucket and allocate opening supplier balances.",
     };
     const navigate = (next: string) => {
         setEditingCustomer(null);
@@ -715,9 +733,7 @@ export default function Trade({
         navigate(
             next === "sales"
                 ? "invoices"
-                : next === "purchasing"
-                  ? "suppliers"
-                  : "aging",
+                : "suppliers",
         );
     };
     const partyMatches = (doc: Doc) =>
@@ -1360,7 +1376,6 @@ export default function Trade({
                 {[
                     ...(d.sales ? ["sales"] : []),
                     ...(d.purchasing ? ["purchasing"] : []),
-                    ...(showBackoffice ? ["backoffice"] : []),
                 ].map((next) => (
                     <button
                         key={next}
@@ -1572,16 +1587,21 @@ export default function Trade({
                                 <button
                                     type="button"
                                     className="primary"
-                                    onClick={() => setShowAdvanceForm((v) => !v)}
+                                    onClick={() => setShowAdvanceForm(true)}
                                 >
-                                    {showAdvanceForm ? "Hide Advance Receipt Form" : "+ Record Advance / Standalone Receipt"}
+                                    + Record Advance / Standalone Receipt
                                 </button>
                             </div>
                         )}
-                        {tab === "customer_receipts" && can("sales.receive") && showAdvanceForm && (
+                        <TradeDrawer
+                            open={tab === "customer_receipts" && can("sales.receive") && showAdvanceForm}
+                            title="Advance / Standalone Customer Receipt"
+                            subtitle="Record deposits or advance payments received before an invoice is issued."
+                            onClose={() => setShowAdvanceForm(false)}
+                        >
                             <Form
                                 key={"advance-receipt-" + (party || "all")}
-                                title="Raise advance / standalone customer receipt"
+                                title="Receipt details"
                                 fields={[
                                     {
                                         key: "customer_id",
@@ -1660,7 +1680,7 @@ export default function Trade({
                                     Link an open quotation if available, or leave as None and enter your payment reference.
                                 </p>
                             </Form>
-                        )}
+                        </TradeDrawer>
                         {tab === "customer_receipts" && can("sales.receive") && (() => {
                             const credits = d.documents.filter(
                                 (doc) => doc.kind === "customer_receipt" && Number(doc.unallocated_credit ?? 0) > 0.0001
@@ -1804,8 +1824,27 @@ export default function Trade({
                 {tab === "suppliers" && (
                     <>
                         {can("purchasing.configure") && (
+                            <div style={{ marginBottom: "0.75rem", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+                                <span className="muted" style={{ fontSize: 13 }}>
+                                    Showing {d.suppliers.length} supplier(s). Select a supplier to filter procurement documents.
+                                </span>
+                                <button
+                                    type="button"
+                                    className="primary"
+                                    onClick={() => setShowNewSupplier(true)}
+                                >
+                                    + Add New Supplier
+                                </button>
+                            </div>
+                        )}
+                        <TradeDrawer
+                            open={can("purchasing.configure") && showNewSupplier}
+                            title="Add New Supplier"
+                            subtitle="Create a vendor profile with default payment terms."
+                            onClose={() => setShowNewSupplier(false)}
+                        >
                             <Form
-                                title="Create supplier"
+                                title="Supplier details"
                                 fields={[
                                     { key: "code", label: "Supplier code" },
                                     { key: "name", label: "Supplier name" },
@@ -1840,7 +1879,7 @@ export default function Trade({
                                     post("suppliers", { ...v, active: true })
                                 }
                             />
-                        )}
+                        </TradeDrawer>
                         <div className="trade-card trade-table">
                             <table>
                                 <thead>
@@ -1928,8 +1967,25 @@ export default function Trade({
                 {tab === "orders" && (
                     <>
                         {can("purchasing.create") && (
+                            <div style={{ marginBottom: "0.75rem", display: "flex", gap: 8, flexWrap: "wrap" }}>
+                                <button
+                                    type="button"
+                                    className="primary"
+                                    onClick={() => setShowNewOrder(true)}
+                                >
+                                    + New Purchase Order
+                                </button>
+                            </div>
+                        )}
+                        <TradeDrawer
+                            open={can("purchasing.create") && showNewOrder}
+                            title="Create Purchase Order"
+                            subtitle="Issue a purchase order to a supplier for approval and goods receipt."
+                            onClose={() => setShowNewOrder(false)}
+                            wide
+                        >
                             <Form
-                                title="Create purchase order"
+                                title="Order details"
                                 fields={[
                                     {
                                         key: "supplier_id",
@@ -2001,7 +2057,7 @@ export default function Trade({
                             >
                                 {lines("cost")}
                             </Form>
-                        )}
+                        </TradeDrawer>
                         {list(d.orders, (o) => {
                             const menu: MenuAction[] = [];
                             let primary: RowActionsConfig["primary"];
@@ -2037,22 +2093,26 @@ export default function Trade({
                 )}
                 {tab === "receipts" && (
                     <>
-                        {!selected && (
-                            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: "0.75rem" }}>
-                                {can("purchasing.receive") && d.allow_direct_grv_without_po !== false && (
-                                    <button type="button" className="primary" onClick={() => setShowDirectGrv((v) => !v)}>
-                                        {showDirectGrv ? "Hide Direct GRV Form" : "+ Direct GRV (No PO)"}
-                                    </button>
-                                )}
-                                <button onClick={() => navigate("orders")}>
-                                    Choose an approved purchase order
+                        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: "0.75rem" }}>
+                            {can("purchasing.receive") && d.allow_direct_grv_without_po !== false && (
+                                <button type="button" className="primary" onClick={() => { setSelected(null); setShowDirectGrv(true); }}>
+                                    + Direct GRV (No PO)
                                 </button>
-                            </div>
-                        )}
-                        {!selected && showDirectGrv && can("purchasing.receive") && d.allow_direct_grv_without_po !== false && (
+                            )}
+                            <button onClick={() => navigate("orders")}>
+                                Choose an approved purchase order
+                            </button>
+                        </div>
+                        <TradeDrawer
+                            open={!selected && showDirectGrv && can("purchasing.receive") && d.allow_direct_grv_without_po !== false}
+                            title="Direct Goods Received Voucher (GRV — No PO)"
+                            subtitle="Receives stock directly into inventory without a Purchase Order."
+                            onClose={() => setShowDirectGrv(false)}
+                            wide
+                        >
                             <Form
                                 key={"direct-grv-" + (party || "all")}
-                                title="Direct Goods Received Voucher (GRV — No PO)"
+                                title="GRV details"
                                 fields={[
                                     { key: "warehouse_id", label: "Warehouse", options: d.warehouses.map((w) => ({ value: String(w.id), label: w.name })), value: d.warehouses[0] ? String(d.warehouses[0].id) : "" },
                                     { key: "supplier_id", label: "Supplier", options: d.suppliers.map((s) => ({ value: String(s.id), label: s.name })), value: party || (d.suppliers[0] ? String(d.suppliers[0].id) : "") },
@@ -2065,36 +2125,43 @@ export default function Trade({
                                         request_id: id,
                                         items: items.map((x) => ({ variant_id: x.variant_id, quantity: x.quantity, unit_cost: x.unit_cost || "0" })),
                                     });
-                                    setShowDirectGrv(false);
                                 }}
                                 button="Post Direct GRV"
                             >
                                 <p>Receives stock directly into inventory without a Purchase Order (configurable in Company Settings).</p>
                                 {lines("cost")}
                             </Form>
-                        )}
-                        {selected && can("purchasing.receive") && (
-                            <Form
-                                key={selected.id}
-                                title={"Receive " + selected.number}
-                                fields={basic}
-                                save={(v, id) =>
-                                    post("receipts/" + selected.id, {
-                                        ...v,
-                                        request_id: id,
-                                        items: quantities(),
-                                    })
-                                }
-                                button="Post goods receipt"
-                            >
-                                <p>
-                                    Enter delivered quantities only. Receipt
-                                    stock value uses the order's historical base
-                                    carrying cost.
-                                </p>
-                                {lines("quantity")}
-                            </Form>
-                        )}
+                        </TradeDrawer>
+                        <TradeDrawer
+                            open={Boolean(selected && can("purchasing.receive"))}
+                            title={selected ? "Receive " + selected.number : "Receive goods"}
+                            subtitle="Enter delivered quantities only. Stock value uses the order's carrying cost."
+                            onClose={() => setSelected(null)}
+                            wide
+                        >
+                            {selected && (
+                                <Form
+                                    key={selected.id}
+                                    title={"Receive " + selected.number}
+                                    fields={basic}
+                                    save={(v, id) =>
+                                        post("receipts/" + selected.id, {
+                                            ...v,
+                                            request_id: id,
+                                            items: quantities(),
+                                        })
+                                    }
+                                    button="Post goods receipt"
+                                >
+                                    <p>
+                                        Enter delivered quantities only. Receipt
+                                        stock value uses the order's historical base
+                                        carrying cost.
+                                    </p>
+                                    {lines("quantity")}
+                                </Form>
+                            )}
+                        </TradeDrawer>
                         {list(
                             d.documents.filter((x) => x.kind === "receipt"),
                             (r) => ({
@@ -2104,17 +2171,17 @@ export default function Trade({
                                           onClick: () => choose(r, "bills"),
                                       }
                                     : undefined,
-                                menu: b.supplier_id
+                                menu: r.supplier_id
                                     ? [
                                           {
                                               label: "Supplier General Ledger (GL)",
                                               icon: <BookOpen size={14} />,
-                                              onClick: () => setPartyGlModal({ role: "supplier", partyId: Number(b.supplier_id) }),
+                                              onClick: () => setPartyGlModal({ role: "supplier", partyId: Number(r.supplier_id) }),
                                           },
                                           {
                                               label: "Supplier Statement (PDF Print)",
                                               icon: <Printer size={14} />,
-                                              href: `/trade/statement/supplier/${b.supplier_id}/print`,
+                                              href: `/trade/statement/supplier/${r.supplier_id}/print`,
                                               target: "_blank",
                                           },
                                       ]
@@ -2125,28 +2192,32 @@ export default function Trade({
                 )}
                 {tab === "bills" && (
                     <>
-                        <div style={{ display: "flex", gap: "8px", marginBottom: "16px" }}>
-                            {!selected && (
-                                <button onClick={() => navigate("receipts")}>
-                                    Choose a goods receipt to match
-                                </button>
-                            )}
+                        <div style={{ display: "flex", gap: "8px", marginBottom: "16px", flexWrap: "wrap" }}>
                             {can("purchasing.bill") && (
                                 <button
+                                    type="button"
+                                    className="primary"
                                     onClick={() => {
-                                        setDirectBill(!directBill);
                                         setSelected(null);
+                                        setDirectBill(true);
                                     }}
                                 >
-                                    {directBill
-                                        ? "Hide direct invoice"
-                                        : "Record direct supplier invoice (Cost of Sales / Expense)"}
+                                    + Record Direct Supplier Invoice
                                 </button>
                             )}
+                            <button onClick={() => navigate("receipts")}>
+                                Choose a goods receipt to match
+                            </button>
                         </div>
-                        {directBill && can("purchasing.bill") && (
+                        <TradeDrawer
+                            open={directBill && can("purchasing.bill")}
+                            title="Direct Supplier Invoice (Cost of Sales / Expense)"
+                            subtitle="Post expenditure directly to GL accounts without requiring a prior PO or GRV."
+                            onClose={() => setDirectBill(false)}
+                            wide
+                        >
                             <Form
-                                title="Direct Supplier Invoice (Direct to Ledger / Cost of Sales)"
+                                title="Supplier invoice details"
                                 fields={[
                                     {
                                         key: "supplier_id",
@@ -2188,15 +2259,18 @@ export default function Trade({
                                 </p>
                                 {lines("cost")}
                             </Form>
-                        )}
-                        {selected?.kind === "receipt" &&
-                            can("purchasing.bill") && (
+                        </TradeDrawer>
+                        <TradeDrawer
+                            open={Boolean(selected?.kind === "receipt" && can("purchasing.bill"))}
+                            title={selected ? "Match Supplier Invoice to " + selected.number : "Match Supplier Invoice"}
+                            subtitle="Clears received inventory accruals without receiving stock again."
+                            onClose={() => setSelected(null)}
+                            wide
+                        >
+                            {selected?.kind === "receipt" && (
                                 <Form
                                     key={selected.id}
-                                    title={
-                                        "Supplier invoice against " +
-                                        selected.number
-                                    }
+                                    title={"Supplier invoice against " + selected.number}
                                     fields={[
                                         ...basic,
                                         {
@@ -2231,6 +2305,7 @@ export default function Trade({
                                     {lines("quantity")}
                                 </Form>
                             )}
+                        </TradeDrawer>
                         {list(
                             d.documents.filter((x) =>
                                 ["bill", "opening_payable"].includes(x.kind),
@@ -2264,23 +2339,38 @@ export default function Trade({
                 )}
                 {tab === "customers" && (
                     <>
-                        {can("sales.quote") && !editingCustomer && (
-                            <div style={{ marginBottom: "0.75rem", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-                                <span className="muted" style={{ fontSize: 13 }}>
-                                    Showing {d.customers.length} customer(s). Use the top <strong>Customer workspace</strong> dropdown on any tab to filter documents by customer.
-                                </span>
-                                <button
-                                    type="button"
-                                    className="primary"
-                                    onClick={() => setShowNewCustomerForm((v) => !v)}
-                                >
-                                    {showNewCustomerForm ? "Hide New Customer Form" : "+ Add New Customer"}
-                                </button>
+                        <div style={{ marginBottom: "0.75rem", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+                            <span className="muted" style={{ fontSize: 13 }}>
+                                Showing {d.customers.length} customer(s). Use the top <strong>Customer workspace</strong> dropdown on any tab to filter documents by customer.
+                            </span>
+                            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                                {can("sales.quote") && (
+                                    <button
+                                        type="button"
+                                        className="primary"
+                                        onClick={() => { setEditingCustomer(null); setShowNewCustomerForm(true); }}
+                                    >
+                                        + Add New Customer
+                                    </button>
+                                )}
+                                {can("sales.configure") && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowCreditSettings(true)}
+                                    >
+                                        Credit Limits & Terms
+                                    </button>
+                                )}
                             </div>
-                        )}
-                        {can("sales.quote") && !editingCustomer && showNewCustomerForm && (
+                        </div>
+                        <TradeDrawer
+                            open={can("sales.quote") && !editingCustomer && showNewCustomerForm}
+                            title="Add New Customer"
+                            subtitle="Create a customer account for quotations, invoicing, and ledger tracking."
+                            onClose={() => setShowNewCustomerForm(false)}
+                        >
                             <Form
-                                title="Create customer"
+                                title="Customer details"
                                 fields={[
                                     { key: "name", label: "Customer name" },
                                     {
@@ -2302,36 +2392,63 @@ export default function Trade({
                                 ]}
                                 save={(v) => post("customers", v)}
                             />
-                        )}
-                        {viewingCustomer && (
-                            <section
-                                className="trade-card"
-                                aria-label="Customer details"
-                            >
-                                <h3>{viewingCustomer.name}</h3>
-                                <p>
-                                    Email:{" "}
-                                    {viewingCustomer.email || "Not provided"}
-                                </p>
-                                <p>
-                                    Phone:{" "}
-                                    {viewingCustomer.phone || "Not provided"}
-                                </p>
-                                <p style={{ whiteSpace: "pre-line" }}>
-                                    Address:{" "}
-                                    {viewingCustomer.address || "Not provided"}
-                                </p>
-                                <button
-                                    onClick={() => setViewingCustomer(null)}
+                        </TradeDrawer>
+                        <TradeDrawer
+                            open={Boolean(viewingCustomer)}
+                            title={viewingCustomer ? viewingCustomer.name : "Customer Details"}
+                            subtitle="Customer contact & billing profile"
+                            onClose={() => setViewingCustomer(null)}
+                        >
+                            {viewingCustomer && (
+                                <section
+                                    className="trade-card"
+                                    aria-label="Customer details"
                                 >
-                                    Close customer details
-                                </button>
-                            </section>
-                        )}
-                        {editingCustomer && can("sales.quote") && (
-                            <Form
-                                key={editingCustomer.id}
-                                title={"Edit customer: " + editingCustomer.name}
+                                    <p>
+                                        <strong>Email:</strong>{" "}
+                                        {viewingCustomer.email || "Not provided"}
+                                    </p>
+                                    <p>
+                                        <strong>Phone:</strong>{" "}
+                                        {viewingCustomer.phone || "Not provided"}
+                                    </p>
+                                    <p style={{ whiteSpace: "pre-line" }}>
+                                        <strong>Address:</strong>{" "}
+                                        {viewingCustomer.address || "Not provided"}
+                                    </p>
+                                    <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+                                        <button
+                                            type="button"
+                                            className="primary"
+                                            onClick={() => {
+                                                const id = viewingCustomer.id;
+                                                setViewingCustomer(null);
+                                                setPartyGlModal({ role: "customer", partyId: id });
+                                            }}
+                                        >
+                                            Open General Ledger (GL)
+                                        </button>
+                                        <a
+                                            className="secondary"
+                                            href={`/trade/statement/customer/${viewingCustomer.id}/print`}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                        >
+                                            Statement (PDF)
+                                        </a>
+                                    </div>
+                                </section>
+                            )}
+                        </TradeDrawer>
+                        <TradeDrawer
+                            open={Boolean(editingCustomer && can("sales.quote"))}
+                            title={editingCustomer ? "Edit Customer: " + editingCustomer.name : "Edit Customer"}
+                            onClose={() => setEditingCustomer(null)}
+                        >
+                            {editingCustomer && (
+                                <Form
+                                    key={editingCustomer.id}
+                                    title="Customer details"
                                 fields={[
                                     {
                                         key: "name",
@@ -2369,14 +2486,15 @@ export default function Trade({
                                 }}
                                 button="Save customer changes"
                             >
-                                <button
-                                    type="button"
-                                    onClick={() => setEditingCustomer(null)}
-                                >
-                                    Cancel customer editing
-                                </button>
-                            </Form>
-                        )}
+                                    <button
+                                        type="button"
+                                        onClick={() => setEditingCustomer(null)}
+                                    >
+                                        Cancel
+                                    </button>
+                                </Form>
+                            )}
+                        </TradeDrawer>
                         {deletingCustomer && (
                             <section
                                 className="trade-card"
@@ -2528,9 +2646,14 @@ export default function Trade({
                                 </p>
                             )}
                         </div>
-                        {can("sales.configure") && (
+                        <TradeDrawer
+                            open={can("sales.configure") && showCreditSettings}
+                            title="Customer Credit Limits & Terms"
+                            subtitle="Configure credit limit, payment terms (days), and active/blocked status."
+                            onClose={() => setShowCreditSettings(false)}
+                        >
                             <Form
-                                title="Customer credit settings"
+                                title="Credit profile"
                                 fields={[
                                     {
                                         key: "customer_id",
@@ -2570,18 +2693,60 @@ export default function Trade({
                                     })
                                 }
                             />
-                        )}
+                        </TradeDrawer>
                     </>
                 )}
                 {(tab === "quotes" ||
                     (tab === "invoice_edit" &&
                         selected?.kind === "invoice")) && (
                     <>
-                        {can(
-                            tab === "invoice_edit"
-                                ? "sales.invoice"
-                                : "sales.quote",
-                        ) && (
+                        {tab === "quotes" && can("sales.quote") && (
+                            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: "0.75rem" }}>
+                                <button
+                                    type="button"
+                                    className="primary"
+                                    onClick={() => {
+                                        setSelected(null);
+                                        setPreview(null);
+                                        setShowNewQuote(true);
+                                    }}
+                                >
+                                    + New Quotation
+                                </button>
+                            </div>
+                        )}
+                        <TradeDrawer
+                            open={
+                                can(
+                                    tab === "invoice_edit"
+                                        ? "sales.invoice"
+                                        : "sales.quote",
+                                ) && (showNewQuote || Boolean(selected))
+                            }
+                            title={
+                                selected?.id
+                                    ? (tab === "invoice_edit"
+                                          ? "Edit Invoice "
+                                          : "Revise Quotation ") +
+                                      selected.number
+                                    : "Create Sales Quotation"
+                            }
+                            subtitle={
+                                tab === "invoice_edit"
+                                    ? "Stock and accounting changes are applied together under the same invoice number."
+                                    : "Prepare line items, preview totals, and issue the quotation."
+                            }
+                            onClose={() => {
+                                setShowNewQuote(false);
+                                if (tab === "invoice_edit") {
+                                    navigate("invoices");
+                                } else {
+                                    setSelected(null);
+                                    setPreview(null);
+                                }
+                            }}
+                            wide
+                        >
                             <Form
                                 key={"quote-" + (selected?.id ?? "new")}
                                 title={
@@ -2590,7 +2755,7 @@ export default function Trade({
                                               ? "Edit invoice "
                                               : "Edit quotation ") +
                                           selected.number
-                                        : "Create sales quotation"
+                                        : "Quotation details"
                                 }
                                 fields={[
                                     {
@@ -2759,6 +2924,7 @@ export default function Trade({
                                     <button
                                         type="button"
                                         onClick={() => {
+                                            setShowNewQuote(false);
                                             navigate(
                                                 tab === "invoice_edit"
                                                     ? "invoices"
@@ -2770,7 +2936,7 @@ export default function Trade({
                                     </button>
                                 )}
                             </Form>
-                        )}
+                        </TradeDrawer>
                         {tab === "quotes" && deletingQuote && (
                             <section
                                 className="trade-card xero-delete-alert"
@@ -2978,22 +3144,26 @@ export default function Trade({
                                 </section>
                             );
                         })()}
-                        {!selected && (
-                            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: "0.75rem" }}>
-                                {can("sales.invoice") && d.allow_direct_invoice_without_quote !== false && (
-                                    <button type="button" className="primary" onClick={() => setShowDirectInvoice((v) => !v)}>
-                                        {showDirectInvoice ? "Hide Direct Invoice Form" : "+ Create Direct Invoice (No Quote)"}
-                                    </button>
-                                )}
-                                <button onClick={() => navigate("quotes")}>
-                                    Choose a quotation to invoice
+                        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: "0.75rem" }}>
+                            {can("sales.invoice") && d.allow_direct_invoice_without_quote !== false && (
+                                <button type="button" className="primary" onClick={() => { setSelected(null); setShowDirectInvoice(true); }}>
+                                    + Create Direct Invoice (No Quote)
                                 </button>
-                            </div>
-                        )}
-                        {!selected && showDirectInvoice && can("sales.invoice") && d.allow_direct_invoice_without_quote !== false && (
+                            )}
+                            <button onClick={() => navigate("quotes")}>
+                                Choose a quotation to invoice
+                            </button>
+                        </div>
+                        <TradeDrawer
+                            open={!selected && showDirectInvoice && can("sales.invoice") && d.allow_direct_invoice_without_quote !== false}
+                            title="Create Direct Customer Invoice (No Quotation)"
+                            subtitle="Creates and posts a customer invoice directly to GL & Stock without a prior quotation."
+                            onClose={() => setShowDirectInvoice(false)}
+                            wide
+                        >
                             <Form
                                 key={"direct-inv-" + (party || "all")}
-                                title="Create Direct Customer Invoice (No Quotation)"
+                                title="Direct invoice details"
                                 fields={[
                                     { key: "warehouse_id", label: "Warehouse", options: d.warehouses.map((w) => ({ value: String(w.id), label: w.name })), value: d.warehouses[0] ? String(d.warehouses[0].id) : "" },
                                     { key: "customer_id", label: "Customer", options: d.customers.map((c) => ({ value: String(c.id), label: c.name })), value: party || (d.customers[0] ? String(d.customers[0].id) : "") },
@@ -3012,62 +3182,65 @@ export default function Trade({
                                             discount_percent: x.discount_percent || "0",
                                         })),
                                     });
-                                    setShowDirectInvoice(false);
                                 }}
                                 button="Post Direct Invoice"
                             >
                                 <p>Creates and posts a customer invoice directly to GL &amp; Stock without requiring a prior quotation (configurable in Company Settings).</p>
                                 {lines("price")}
                             </Form>
-                        )}
-                        {selected?.kind === "quote" && can("sales.invoice") && (
-                            <Form
-                                key={selected.id}
-                                title={
-                                    "Invoice accepted quote " + selected.number
-                                }
-                                fields={[
-                                    {
-                                        key: "date",
-                                        label: "Invoice date",
-                                        type: "date",
-                                        value: d.today,
-                                    },
-                                ]}
-                                save={(v, id) =>
-                                    post("invoices/" + selected.id, {
-                                        ...v,
-                                        accepted: true,
-                                        request_id: id,
-                                    })
-                                }
-                                button="Accept quote and post credit invoice"
-                            >
-                                <p>
-                                    Confirm customer acceptance. Posting reduces
-                                    physical stock and increases customer credit
-                                    outstanding. Services require no stock. This
-                                    preview is not a posted invoice; stock,
-                                    credit and expiry are checked on posting.
-                                </p>
-                                <DocumentPreview
-                                    logoUrl={d.company_logo_url}
-                                    data={selected}
-                                    currency={d.currency}
-                                    title={
-                                        "Invoice preview | " + selected.number
+                        </TradeDrawer>
+                        <TradeDrawer
+                            open={Boolean(selected?.kind === "quote" && can("sales.invoice"))}
+                            title={selected ? "Invoice Accepted Quote " + selected.number : "Invoice Quotation"}
+                            subtitle="Confirm customer acceptance and post the credit invoice to GL & Stock."
+                            onClose={() => setSelected(null)}
+                            wide
+                        >
+                            {selected?.kind === "quote" && (
+                                <Form
+                                    key={selected.id}
+                                    title={"Invoice accepted quote " + selected.number}
+                                    fields={[
+                                        {
+                                            key: "date",
+                                            label: "Invoice date",
+                                            type: "date",
+                                            value: d.today,
+                                        },
+                                    ]}
+                                    save={(v, id) =>
+                                        post("invoices/" + selected.id, {
+                                            ...v,
+                                            accepted: true,
+                                            request_id: id,
+                                        })
                                     }
-                                />
-                                {can("sales.quote") && (
-                                    <button
-                                        type="button"
-                                        onClick={() => editQuote(selected)}
-                                    >
-                                        Edit quotation before invoicing
-                                    </button>
-                                )}
-                            </Form>
-                        )}
+                                    button="Accept quote and post credit invoice"
+                                >
+                                    <p>
+                                        Confirm customer acceptance. Posting reduces
+                                        physical stock and increases customer credit
+                                        outstanding. Services require no stock. This
+                                        preview is not a posted invoice; stock,
+                                        credit and expiry are checked on posting.
+                                    </p>
+                                    <DocumentPreview
+                                        logoUrl={d.company_logo_url}
+                                        data={selected}
+                                        currency={d.currency}
+                                        title={"Invoice preview | " + selected.number}
+                                    />
+                                    {can("sales.quote") && (
+                                        <button
+                                            type="button"
+                                            onClick={() => editQuote(selected)}
+                                        >
+                                            Edit quotation before invoicing
+                                        </button>
+                                    )}
+                                </Form>
+                            )}
+                        </TradeDrawer>
                         {list(
                             d.documents.filter((x) =>
                                 ["invoice", "opening_receivable"].includes(
@@ -3169,9 +3342,13 @@ export default function Trade({
                         )}
                     </>
                 )}
-                {tab === "invoice_details" &&
-                    selected &&
-                    can("sales.invoice") && (
+                <TradeDrawer
+                    open={Boolean(tab === "invoice_details" && selected && can("sales.invoice"))}
+                    title={selected ? "Edit Details for " + selected.number : "Edit Invoice Details"}
+                    subtitle="Reference and notes update without affecting posted amounts, payments, or stock."
+                    onClose={() => navigate("invoices")}
+                >
+                    {selected && (
                         <Form
                             key={selected.id}
                             title={"Edit details for " + selected.number}
@@ -3209,386 +3386,339 @@ export default function Trade({
                             </button>
                         </Form>
                     )}
-                {tab === "invoices" && preview && (
-                    <>
-                        <DocumentPreview
-                            logoUrl={d.company_logo_url}
-                            data={preview}
-                            currency={d.currency}
-                            title="Invoice preview"
-                        />
-                        <div style={{ display: "flex", gap: "10px", marginTop: "10px", flexWrap: "wrap" }}>
-                            {"id" in preview && (
-                                <>
-                                    <button
-                                        type="button"
-                                        onClick={() => setShareDoc(preview as Doc)}
-                                        style={{ background: "#2563eb", color: "#fff", fontWeight: 600 }}
-                                    >
-                                        Email / WhatsApp Document
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => handlePaynow((preview as any).id)}
-                                        disabled={paynowLoading === (preview as any).id}
-                                        style={{
-                                            background: "#008751",
-                                            color: "#fff",
-                                            fontWeight: 600,
-                                            display: "inline-flex",
-                                            alignItems: "center",
-                                            gap: "6px",
-                                        }}
-                                    >
-                                        {paynowLoading === (preview as any).id ? "Opening..." : "⚡ Pay with Paynow"}
-                                    </button>
-                                </>
-                            )}
-                            <button onClick={() => setPreview(null)}>
-                                Close preview
-                            </button>
-                        </div>
-                    </>
-                )}
-                {["bills", "invoices"].includes(tab) &&
-                    selected &&
-                    [
-                        "bill",
-                        "invoice",
-                        "opening_payable",
-                        "opening_receivable",
-                    ].includes(selected.kind) &&
-                    !selected.currency_snapshot && (
+                </TradeDrawer>
+                <TradeDrawer
+                    open={Boolean(tab === "invoices" && preview)}
+                    title="Invoice Preview"
+                    subtitle="Review totals, share via Email/WhatsApp, or launch Paynow checkout."
+                    onClose={() => setPreview(null)}
+                    wide
+                >
+                    {preview && (
                         <>
-                            {area === "sales" && (
-                                <div
-                                    style={{
-                                        margin: "0 0 16px 0",
-                                        padding: "16px 20px",
-                                        background: "#f0fdf4",
-                                        border: "1px solid #86efac",
-                                        borderRadius: "8px",
-                                        display: "flex",
-                                        alignItems: "center",
-                                        justifyContent: "space-between",
-                                        flexWrap: "wrap",
-                                        gap: "12px",
-                                    }}
-                                >
-                                    <div>
-                                        <div
+                            <DocumentPreview
+                                logoUrl={d.company_logo_url}
+                                data={preview}
+                                currency={d.currency}
+                                title="Invoice preview"
+                            />
+                            <div style={{ display: "flex", gap: "10px", marginTop: "12px", flexWrap: "wrap" }}>
+                                {"id" in preview && (
+                                    <>
+                                        <button
+                                            type="button"
+                                            onClick={() => setShareDoc(preview as Doc)}
+                                            style={{ background: "#2563eb", color: "#fff", fontWeight: 600 }}
+                                        >
+                                            Email / WhatsApp Document
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => handlePaynow((preview as any).id)}
+                                            disabled={paynowLoading === (preview as any).id}
                                             style={{
-                                                fontSize: "14px",
-                                                fontWeight: 700,
-                                                color: "#166534",
+                                                background: "#008751",
+                                                color: "#fff",
+                                                fontWeight: 600,
+                                                display: "inline-flex",
+                                                alignItems: "center",
+                                                gap: "6px",
                                             }}
                                         >
-                                            ⚡ Instant Online Payment with Paynow
-                                        </div>
-                                        <div
-                                            style={{
-                                                fontSize: "12px",
-                                                color: "#15803d",
-                                                marginTop: "2px",
-                                            }}
-                                        >
-                                            Collect payment via EcoCash, OneMoney, InnBucks, Zimswitch, or Visa/Mastercard.
-                                        </div>
-                                        <div
-                                            style={{
-                                                fontSize: "12px",
-                                                color: "#334155",
-                                                marginTop: "4px",
-                                            }}
-                                        >
-                                            Outstanding: <strong>{d.currency} {selected.outstanding ?? "0"}</strong>
-                                        </div>
-                                    </div>
-                                    <button
-                                        type="button"
-                                        onClick={() => handlePaynow(selected.id)}
-                                        disabled={paynowLoading === selected.id}
-                                        style={{
-                                            background: "#008751",
-                                            color: "#ffffff",
-                                            border: "none",
-                                            borderRadius: "6px",
-                                            padding: "10px 20px",
-                                            fontSize: "13px",
-                                            fontWeight: 700,
-                                            cursor: "pointer",
-                                            display: "inline-flex",
-                                            alignItems: "center",
-                                            gap: "6px",
-                                            boxShadow: "0 2px 6px rgba(0,135,81,0.25)",
-                                        }}
-                                    >
-                                        {paynowLoading === selected.id ? "Opening Paynow..." : "⚡ Launch Paynow Checkout →"}
-                                    </button>
-                                </div>
-                            )}
-                            <Form
-                                key={"settle" + selected.id}
-                                title={
-                                    (area === "sales"
-                                        ? "Manual cash/bank receipt for "
-                                        : "Pay supplier invoice ") + selected.number
-                                }
-                            fields={[
-                                ...basic,
-                                {
-                                    key: "account_id",
-                                    label: "Settlement cash / bank account",
-                                    options: d.cash_accounts.map((a) => ({
-                                        value: String(a.id),
-                                        label: a.code + " " + a.name,
-                                    })),
-                                },
-                                {
-                                    key: "amount",
-                                    label: "Payment amount",
-                                    value: (
-                                        selected.outstanding ?? "0"
-                                    ).replace(/(\.\d{2})00$/, "$1"),
-                                },
-                            ]}
-                            save={(v, id) =>
-                                post("settlements/" + selected.id, {
-                                    ...v,
-                                    request_id: id,
-                                })
-                            }
-                            button="Post payment"
-                        >
-                            <p>
-                                The issued receipt will automatically show{" "}
-                                <strong>{selected.number}</strong> alongside the payment reference you enter above.
-                            </p>
-                        </Form>
+                                            {paynowLoading === (preview as any).id ? "Opening..." : "⚡ Pay with Paynow"}
+                                        </button>
+                                    </>
+                                )}
+                                <button onClick={() => setPreview(null)}>
+                                    Close preview
+                                </button>
+                            </div>
                         </>
                     )}
-                {["bills", "invoices"].includes(tab) &&
-                    selected &&
-                    [
-                        "bill",
-                        "invoice",
-                        "opening_payable",
-                        "opening_receivable",
-                    ].includes(selected.kind) &&
-                    can("currencies.post") &&
-                    (d.foreign_accounts ?? []).some(
-                        (a) =>
-                            a.branch_id ===
-                            d.warehouses.find(
-                                (w) => w.id === selected.warehouse_id,
-                            )?.branch_id,
-                    ) && (
-                        <Form
-                            key={"foreign-settle" + selected.id}
-                            title={
-                                "Foreign currency settlement " + selected.number
-                            }
-                            fields={[
-                                ...basic,
-                                {
-                                    key: "foreign_account_id",
-                                    label: "Foreign settlement account",
-                                    options: (d.foreign_accounts ?? [])
-                                        .filter(
-                                            (a) =>
-                                                a.branch_id ===
-                                                    d.warehouses.find(
-                                                        (w) =>
-                                                            w.id ===
-                                                            selected.warehouse_id,
-                                                    )?.branch_id &&
-                                                (!selected.currency_snapshot ||
-                                                    a.currency ===
-                                                        selected
-                                                            .currency_snapshot
-                                                            .currency),
-                                        )
-                                        .map((a) => ({
-                                            value: String(a.id),
-                                            label: a.name + " · " + a.currency,
-                                        })),
-                                },
-                                {
-                                    key: "original_amount",
-                                    label: "Amount in account currency",
-                                },
-                            ]}
-                            save={(v, id) =>
-                                post("settlements/" + selected.id, {
-                                    ...v,
-                                    request_id: id,
-                                })
-                            }
-                            button="Post foreign payment"
-                        >
-                            <p>
-                                {selected.currency_snapshot
-                                    ? "Use the invoice currency; its historical carrying value is allocated and settlement-date exchange differences are recorded."
-                                    : "The approved rate for the payment date converts this amount to " +
-                                      d.currency +
-                                      ". The result must be exact base cents and stay within the open balance."}
-                            </p>
-                        </Form>
+                </TradeDrawer>
+                <TradeDrawer
+                    open={Boolean(
+                        ["bills", "invoices"].includes(tab) &&
+                        selected &&
+                        [
+                            "bill",
+                            "invoice",
+                            "opening_payable",
+                            "opening_receivable",
+                        ].includes(selected.kind),
                     )}
-                {tab === "returns" && selected && (
-                    <Form
-                        key={selected.id}
-                        title={"Credit return against " + selected.number}
-                        fields={[
-                            ...basic,
-                            { key: "notes", label: "Return reason" },
-                        ]}
-                        save={(v, id) =>
-                            post("returns/" + selected.id, {
-                                ...v,
-                                request_id: id,
-                                items: quantities(),
-                            })
-                        }
-                        button="Post credit return"
-                    >
-                        <p>
-                            Returns reduce unpaid credit. Physical items return
-                            to stock at their original cost; service credits do
-                            not affect stock. This workflow does not issue cash
-                            refunds for paid invoices.
-                        </p>
-                        {lines("quantity")}
-                    </Form>
-                )}
-                {tab === "aging" && (
-                    <div className="trade-card">
-                        <div className="report-subheading">
-                            <div>
-                                <h3>Debtors & creditors ageing</h3>
-                                <p className="report-caption">
-                                    Current outstanding balances · {d.currency}{" "}
-                                    · {d.book} book
-                                </p>
-                            </div>
-                            {can("reports.view") && (
-                                <a
-                                    className="secondary"
-                                    href="/reports?report=debtors"
-                                >
-                                    Open report centre
-                                </a>
-                            )}
-                        </div>
-                        {d.report.parties ? (
+                    title={
+                        selected
+                            ? (area === "sales"
+                                  ? "Receive Payment — "
+                                  : "Pay Supplier Bill — ") + selected.number
+                            : "Record Payment"
+                    }
+                    subtitle={
+                        selected
+                            ? `${selected.party_name ?? ""} · Outstanding: ${d.currency} ${formatMoney(selected.outstanding)}`
+                            : undefined
+                    }
+                    onClose={() => setSelected(null)}
+                >
+                    {selected &&
+                        !selected.currency_snapshot && (
                             <>
-                                {d.sales && (
-                                    <section>
-                                        <h3>Debtors · customer balances</h3>
-                                        <AgingReport
-                                            data={d.report as AgingSnapshot}
-                                            role="receivable"
-                                            currency={d.currency}
-                                        />
-                                    </section>
+                                {area === "sales" && (
+                                    <div
+                                        style={{
+                                            margin: "0 0 16px 0",
+                                            padding: "16px 20px",
+                                            background: "#f0fdf4",
+                                            border: "1px solid #86efac",
+                                            borderRadius: "8px",
+                                            display: "flex",
+                                            alignItems: "center",
+                                            justifyContent: "space-between",
+                                            flexWrap: "wrap",
+                                            gap: "12px",
+                                        }}
+                                    >
+                                        <div>
+                                            <div
+                                                style={{
+                                                    fontSize: "14px",
+                                                    fontWeight: 700,
+                                                    color: "#166534",
+                                                }}
+                                            >
+                                                ⚡ Instant Online Payment with Paynow
+                                            </div>
+                                            <div
+                                                style={{
+                                                    fontSize: "12px",
+                                                    color: "#15803d",
+                                                    marginTop: "2px",
+                                                }}
+                                            >
+                                                Collect payment via EcoCash, OneMoney, InnBucks, Zimswitch, or Visa/Mastercard.
+                                            </div>
+                                            <div
+                                                style={{
+                                                    fontSize: "12px",
+                                                    color: "#334155",
+                                                    marginTop: "4px",
+                                                }}
+                                            >
+                                                Outstanding: <strong>{d.currency} {selected.outstanding ?? "0"}</strong>
+                                            </div>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => handlePaynow(selected.id)}
+                                            disabled={paynowLoading === selected.id}
+                                            style={{
+                                                background: "#008751",
+                                                color: "#ffffff",
+                                                border: "none",
+                                                borderRadius: "6px",
+                                                padding: "10px 20px",
+                                                fontSize: "13px",
+                                                fontWeight: 700,
+                                                cursor: "pointer",
+                                                display: "inline-flex",
+                                                alignItems: "center",
+                                                gap: "6px",
+                                                boxShadow: "0 2px 6px rgba(0,135,81,0.25)",
+                                            }}
+                                        >
+                                            {paynowLoading === selected.id ? "Opening Paynow..." : "⚡ Launch Paynow Checkout →"}
+                                        </button>
+                                    </div>
                                 )}
-                                {d.purchasing && (
-                                    <section style={{ marginTop: 32 }}>
-                                        <h3>Creditors · supplier balances</h3>
-                                        <AgingReport
-                                            data={d.report as AgingSnapshot}
-                                            role="payable"
-                                            currency={d.currency}
-                                        />
-                                    </section>
-                                )}
+                                <Form
+                                    key={"settle" + selected.id}
+                                    title={
+                                        (area === "sales"
+                                            ? "Manual cash/bank receipt for "
+                                            : "Pay supplier invoice ") + selected.number
+                                    }
+                                    fields={[
+                                        ...basic,
+                                        {
+                                            key: "account_id",
+                                            label: "Settlement cash / bank account",
+                                            options: d.cash_accounts.map((a) => ({
+                                                value: String(a.id),
+                                                label: a.code + " " + a.name,
+                                            })),
+                                        },
+                                        {
+                                            key: "amount",
+                                            label: "Payment amount",
+                                            value: (
+                                                selected.outstanding ?? "0"
+                                            ).replace(/(\.\d{2})00$/, "$1"),
+                                        },
+                                    ]}
+                                    save={(v, id) =>
+                                        post("settlements/" + selected.id, {
+                                            ...v,
+                                            request_id: id,
+                                        })
+                                    }
+                                    button="Post payment"
+                                >
+                                    <p>
+                                        The issued receipt will automatically show{" "}
+                                        <strong>{selected.number}</strong> alongside the payment reference you enter above.
+                                    </p>
+                                </Form>
                             </>
-                        ) : (
-                            <div className="trade-table">
-                                <table>
-                                    <thead>
-                                        <tr>
-                                            <th>Document</th>
-                                            <th>Party</th>
-                                            <th>Due</th>
-                                            <th>Outstanding</th>
-                                            <th>Age</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {d.report.aging.map((a) => (
-                                            <tr key={a.id}>
-                                                <td>{a.number}</td>
-                                                <td>{a.party_name}</td>
-                                                <td>{a.due_on}</td>
-                                                <td>{a.outstanding}</td>
-                                                <td>{a.bucket}</td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
                         )}
-                    </div>
-                )}
-                {tab === "openings" && (
-                    <>
-                        <p className="trade-banner">
-                            Assign existing verified control-account balances to
-                            parties. This creates an opening subledger record
-                            and does not post the ledger again.
-                        </p>
-                        {d.purchasing && can("purchasing.bill") && (
+                    {selected &&
+                        can("currencies.post") &&
+                        (d.foreign_accounts ?? []).some(
+                            (a) =>
+                                a.branch_id ===
+                                d.warehouses.find(
+                                    (w) => w.id === selected.warehouse_id,
+                                )?.branch_id,
+                        ) && (
                             <Form
-                                title="Allocate opening supplier balance"
+                                key={"foreign-settle" + selected.id}
+                                title={
+                                    "Foreign currency settlement " + selected.number
+                                }
                                 fields={[
-                                    {
-                                        key: "party_id",
-                                        label: "Opening supplier",
-                                        options: suppliers,
-                                        value:
-                                            area === "purchasing"
-                                                ? party
-                                                : undefined,
-                                    },
-                                    {
-                                        key: "warehouse_id",
-                                        label: "Opening branch warehouse",
-                                        options: warehouses,
-                                    },
                                     ...basic,
                                     {
-                                        key: "due_on",
-                                        label: "Opening due date",
-                                        type: "date",
-                                        value: d.today,
+                                        key: "foreign_account_id",
+                                        label: "Foreign settlement account",
+                                        options: (d.foreign_accounts ?? [])
+                                            .filter(
+                                                (a) =>
+                                                    a.branch_id ===
+                                                        d.warehouses.find(
+                                                            (w) =>
+                                                                w.id ===
+                                                                selected.warehouse_id,
+                                                        )?.branch_id &&
+                                                    (!selected.currency_snapshot ||
+                                                        a.currency ===
+                                                            selected
+                                                                .currency_snapshot
+                                                                .currency),
+                                            )
+                                            .map((a) => ({
+                                                value: String(a.id),
+                                                label: a.name + " · " + a.currency,
+                                            })),
                                     },
                                     {
-                                        key: "amount",
-                                        label: "Opening payable amount",
+                                        key: "original_amount",
+                                        label: "Amount in account currency",
                                     },
                                 ]}
                                 save={(v, id) =>
-                                    post("openings", {
+                                    post("settlements/" + selected.id, {
                                         ...v,
                                         request_id: id,
-                                        kind: "opening_payable",
                                     })
                                 }
+                                button="Post foreign payment"
+                            >
+                                <p>
+                                    {selected.currency_snapshot
+                                        ? "Use the invoice currency; its historical carrying value is allocated and settlement-date exchange differences are recorded."
+                                        : "The approved rate for the payment date converts this amount to " +
+                                          d.currency +
+                                          ". The result must be exact base cents and stay within the open balance."}
+                                </p>
+                            </Form>
+                        )}
+                </TradeDrawer>
+                <TradeDrawer
+                    open={Boolean(tab === "returns" && selected)}
+                    title={selected ? "Credit Return Against " + selected.number : "Create Credit Return"}
+                    subtitle="Reduces unpaid invoice balance and returns physical items to stock at original cost."
+                    onClose={() => setSelected(null)}
+                    wide
+                >
+                    {selected && (
+                        <Form
+                            key={selected.id}
+                            title={"Credit return against " + selected.number}
+                            fields={[
+                                ...basic,
+                                { key: "notes", label: "Return reason" },
+                            ]}
+                            save={(v, id) =>
+                                post("returns/" + selected.id, {
+                                    ...v,
+                                    request_id: id,
+                                    items: quantities(),
+                                })
+                            }
+                            button="Post credit return"
+                        >
+                            <p>
+                                Returns reduce unpaid credit. Physical items return
+                                to stock at their original cost; service credits do
+                                not affect stock. This workflow does not issue cash
+                                refunds for paid invoices.
+                            </p>
+                            {lines("quantity")}
+                        </Form>
+                    )}
+                </TradeDrawer>
+                {tab === "debtors_aging" && (
+                    <div className="trade-card">
+                        <div className="report-subheading" style={{ flexWrap: "wrap", gap: 10 }}>
+                            <div>
+                                <h3>Debtors · Customer Ageing</h3>
+                                <p className="report-caption">
+                                    Outstanding customer receivables by age bucket · {d.currency} · {d.book} book
+                                </p>
+                            </div>
+                            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                                {d.sales && can("sales.configure") && (
+                                    <button
+                                        type="button"
+                                        className="primary"
+                                        onClick={() => setShowOpeningCustomer(true)}
+                                    >
+                                        + Allocate Opening Customer Balance
+                                    </button>
+                                )}
+                                {can("reports.view") && (
+                                    <a
+                                        className="secondary"
+                                        href="/reports?report=debtors"
+                                    >
+                                        Open report centre
+                                    </a>
+                                )}
+                            </div>
+                        </div>
+                        {d.report.parties ? (
+                            <AgingReport
+                                data={d.report as AgingSnapshot}
+                                role="receivable"
+                                currency={d.currency}
                             />
-                        )}{" "}
-                        {d.sales && can("sales.configure") && (
+                        ) : (
+                            <p className="trade-empty">No customer ageing data yet.</p>
+                        )}
+                        <TradeDrawer
+                            open={d.sales && can("sales.configure") && showOpeningCustomer}
+                            title="Allocate Opening Customer Balance"
+                            subtitle="Assign verified control-account receivable balances to a customer without double-posting the GL."
+                            onClose={() => setShowOpeningCustomer(false)}
+                        >
                             <Form
-                                title="Allocate opening customer balance"
+                                title="Opening customer receivable"
                                 fields={[
                                     {
                                         key: "party_id",
                                         label: "Opening customer",
                                         options: customers,
-                                        value:
-                                            area === "sales"
-                                                ? party
-                                                : undefined,
+                                        value: party || undefined,
                                     },
                                     {
                                         key: "warehouse_id",
@@ -3614,78 +3744,164 @@ export default function Trade({
                                         kind: "opening_receivable",
                                     })
                                 }
+                                button="Allocate opening customer balance"
                             />
+                        </TradeDrawer>
+                    </div>
+                )}
+                {tab === "creditors_aging" && (
+                    <div className="trade-card">
+                        <div className="report-subheading" style={{ flexWrap: "wrap", gap: 10 }}>
+                            <div>
+                                <h3>Creditors · Supplier Ageing</h3>
+                                <p className="report-caption">
+                                    Outstanding supplier payables by age bucket · {d.currency} · {d.book} book
+                                </p>
+                            </div>
+                            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                                {d.purchasing && can("purchasing.bill") && (
+                                    <button
+                                        type="button"
+                                        className="primary"
+                                        onClick={() => setShowOpeningSupplier(true)}
+                                    >
+                                        + Allocate Opening Supplier Balance
+                                    </button>
+                                )}
+                                {can("reports.view") && (
+                                    <a
+                                        className="secondary"
+                                        href="/reports?report=creditors"
+                                    >
+                                        Open report centre
+                                    </a>
+                                )}
+                            </div>
+                        </div>
+                        {d.report.parties ? (
+                            <AgingReport
+                                data={d.report as AgingSnapshot}
+                                role="payable"
+                                currency={d.currency}
+                            />
+                        ) : (
+                            <p className="trade-empty">No supplier ageing data yet.</p>
                         )}
-                    </>
+                        <TradeDrawer
+                            open={d.purchasing && can("purchasing.bill") && showOpeningSupplier}
+                            title="Allocate Opening Supplier Balance"
+                            subtitle="Assign verified control-account payable balances to a supplier without double-posting the GL."
+                            onClose={() => setShowOpeningSupplier(false)}
+                        >
+                            <Form
+                                title="Opening supplier payable"
+                                fields={[
+                                    {
+                                        key: "party_id",
+                                        label: "Opening supplier",
+                                        options: suppliers,
+                                        value: party || undefined,
+                                    },
+                                    {
+                                        key: "warehouse_id",
+                                        label: "Opening branch warehouse",
+                                        options: warehouses,
+                                    },
+                                    ...basic,
+                                    {
+                                        key: "due_on",
+                                        label: "Opening due date",
+                                        type: "date",
+                                        value: d.today,
+                                    },
+                                    {
+                                        key: "amount",
+                                        label: "Opening payable amount",
+                                    },
+                                ]}
+                                save={(v, id) =>
+                                    post("openings", {
+                                        ...v,
+                                        request_id: id,
+                                        kind: "opening_payable",
+                                    })
+                                }
+                                button="Allocate opening supplier balance"
+                            />
+                        </TradeDrawer>
+                    </div>
                 )}
             </div>
-            {history && (
-                <section
-                    className="trade-card trade-table"
-                    aria-label="Document history"
-                >
-                    <h3>History · {history.number}</h3>
-                    <p>One document number. Earlier versions are read-only.</p>
-                    <button onClick={() => setHistory(null)}>
-                        Close history
-                    </button>
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Version</th>
-                                <th>Date</th>
-                                <th>Reference / notes</th>
-                                <th>Total</th>
-                                <th>Status</th>
-                                <th>Document</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {history.versions.map((version, index) => (
-                                <tr key={version.id}>
-                                    <td>
-                                        {version.version ??
-                                            history.versions.length - index}
-                                    </td>
-                                    <td>{version.date}</td>
-                                    <td>
-                                        {version.reference}
-                                        <small>{version.notes}</small>
-                                    </td>
-                                    <td>
-                                        {d.currency} {version.total}
-                                    </td>
-                                    <td>
-                                        {version.superseded
-                                            ? "Previous version"
-                                            : "Current"}
-                                    </td>
-                                    <td>
-                                        <a
-                                            href={`/trade/print/document/${version.id}`}
-                                            target="_blank"
-                                            rel="noreferrer"
-                                        >
-                                            Print version
-                                        </a>
-                                    </td>
+            <TradeDrawer
+                open={Boolean(history)}
+                title={history ? "Document History · " + history.number : "Document History"}
+                subtitle="One document number. Earlier versions are read-only audit snapshots."
+                onClose={() => setHistory(null)}
+                wide
+            >
+                {history && (
+                    <section
+                        className="trade-table"
+                        aria-label="Document history"
+                    >
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Version</th>
+                                    <th>Date</th>
+                                    <th>Reference / notes</th>
+                                    <th>Total</th>
+                                    <th>Status</th>
+                                    <th>Document</th>
                                 </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                    {history.details.length > 0 && (
-                        <>
-                            <h3>Reference and note changes</h3>
-                            {history.details.map((detail, index) => (
-                                <p key={index}>
-                                    {detail.created_at} · {detail.reference} ·{" "}
-                                    {detail.notes}
-                                </p>
-                            ))}
-                        </>
-                    )}
-                </section>
-            )}
+                            </thead>
+                            <tbody>
+                                {history.versions.map((version, index) => (
+                                    <tr key={version.id}>
+                                        <td>
+                                            {version.version ??
+                                                history.versions.length - index}
+                                        </td>
+                                        <td>{version.date}</td>
+                                        <td>
+                                            {version.reference}
+                                            <small>{version.notes}</small>
+                                        </td>
+                                        <td>
+                                            {d.currency} {version.total}
+                                        </td>
+                                        <td>
+                                            {version.superseded
+                                                ? "Previous version"
+                                                : "Current"}
+                                        </td>
+                                        <td>
+                                            <a
+                                                href={`/trade/print/document/${version.id}`}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                            >
+                                                Print version
+                                            </a>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                        {history.details.length > 0 && (
+                            <>
+                                <h4 style={{ marginTop: 16 }}>Reference and note changes</h4>
+                                {history.details.map((detail, index) => (
+                                    <p key={index}>
+                                        {detail.created_at} · {detail.reference} ·{" "}
+                                        {detail.notes}
+                                    </p>
+                                ))}
+                            </>
+                        )}
+                    </section>
+                )}
+            </TradeDrawer>
 
             {openMenu && (
                 <>

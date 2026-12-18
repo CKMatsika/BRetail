@@ -254,12 +254,6 @@ const nav = [
         permission: "sales.view",
     },
     {
-        key: "backoffice",
-        label: "Back office",
-        icon: Landmark,
-        permission: "purchasing.view",
-    },
-    {
         key: "accounting",
         label: "Accounting & finance",
         icon: BookOpen,
