@@ -29,6 +29,9 @@ const formatMoney = (value?: string | number | null): string => {
     });
 };
 
+const money = (value?: string | number | null, currency?: string): string =>
+    `${currency ? currency + " " : ""}${formatMoney(value)}`;
+
 const formatShortDate = (iso?: string | null): string => {
     if (!iso) return "—";
     const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
