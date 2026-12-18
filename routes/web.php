@@ -359,6 +359,11 @@ Route::middleware(['auth', 'tenant'])->controller(\App\Http\Controllers\AuditPra
     Route::post('/accounting/auditor-pass/{id}/revoke', 'revokeAuditorPass')->whereNumber('id');
 });
 
+Route::middleware(['auth', 'tenant'])->controller(\App\Http\Controllers\CommandCenterController::class)->prefix('command-center')->group(function () {
+    Route::get('/search', 'search');
+    Route::get('/reminders', 'reminders');
+});
+
 Route::middleware(['auth', 'tenant'])->controller(\App\Http\Controllers\DivisionController::class)->group(function () {
     Route::get('/divisions', 'index');
     Route::post('/divisions', 'store');

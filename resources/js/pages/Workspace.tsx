@@ -41,6 +41,8 @@ import InternalAuditHub, { InternalAuditData } from "../components/InternalAudit
 import RealEstateHub, { RealEstateData } from "../components/RealEstateHub";
 import AssetManagementHub, { AssetManagementData } from "../components/AssetManagementHub";
 import DivisionsManager from "../components/DivisionsManager";
+import { CommandCenterBar } from "../components/CommandCenterBar";
+import { ActionRemindersPortlet } from "../components/ActionRemindersPortlet";
 import { useDialog } from "../useDialog";
 import { Link, router, useForm, usePage } from "@inertiajs/react";
 import {
@@ -778,8 +780,34 @@ export default function Workspace(p: Props) {
     const [tm, setTm] = useState<Person | true | null>(null);
     const [search, setSearch] = useState("");
     const [failedLogo, setFailedLogo] = useState<string | null>(null);
+    const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+    const toggleGroup = (g: string) =>
+        setCollapsedGroups((prev) => ({ ...prev, [g]: !prev[g] }));
     const can = (s: string) =>
         p.permissions.includes("*") || p.permissions.includes(s);
+    const visibleNav = nav
+        .filter(
+            (n) =>
+                (can(n.permission) ||
+                    (n.key === "backoffice" && can("sales.view"))) &&
+                p.modules.some(
+                    (m) =>
+                        m.key ===
+                            ((
+                                {
+                                    team: "access",
+                                    devices: "access",
+                                    company: "administration",
+                                    modules: "administration",
+                                    audit: "administration",
+                                } as Record<string, string>
+                            )[n.key] ?? n.key) && m.enabled,
+                ),
+        )
+        .sort(
+            (a, b) =>
+                navigationOrder.indexOf(a.key) - navigationOrder.indexOf(b.key),
+        );
     const title = nav.find((n) => n.key === p.section)?.label ?? "Overview";
     const errors = (usePage().props as any).errors ?? {};
     return (
@@ -819,55 +847,51 @@ export default function Workspace(p: Props) {
                 </div>
                 <span className="nav-label">WORKSPACE</span>
                 <nav>
-                    {nav
-                        .filter(
-                            (n) =>
-                                (can(n.permission) ||
-                                    (n.key === "backoffice" &&
-                                        can("sales.view"))) &&
-                                p.modules.some(
-                                    (m) =>
-                                        m.key ===
-                                            ((
-                                                {
-                                                    team: "access",
-                                                    devices: "access",
-                                                    company: "administration",
-                                                    modules: "administration",
-                                                    audit: "administration",
-                                                } as Record<string, string>
-                                            )[n.key] ?? n.key) && m.enabled,
-                                ),
-                        )
-                        .sort(
-                            (a, b) =>
-                                navigationOrder.indexOf(a.key) -
-                                navigationOrder.indexOf(b.key),
-                        )
-                        .map((n, index, visible) => (
+                    {visibleNav.map((n, index, visible) => {
+                        const group = navigationGroup(n.key);
+                        const isNewGroup = index === 0 || navigationGroup(visible[index - 1].key) !== group;
+                        const isActiveGroup = navigationGroup(p.section) === group;
+                        const isCollapsed = !isActiveGroup && Boolean(collapsedGroups[group]);
+                        return (
                             <React.Fragment key={n.key}>
-                                {(index === 0 ||
-                                    navigationGroup(visible[index - 1].key) !==
-                                        navigationGroup(n.key)) && (
-                                    <span className="nav-section-label">
-                                        {navigationGroup(n.key)}
-                                    </span>
+                                {isNewGroup && (
+                                    <button
+                                        type="button"
+                                        className="nav-section-label"
+                                        onClick={() => toggleGroup(group)}
+                                        style={{
+                                            width: "100%",
+                                            display: "flex",
+                                            justifyContent: "space-between",
+                                            alignItems: "center",
+                                            border: "none",
+                                            background: "transparent",
+                                            cursor: "pointer",
+                                            textAlign: "left",
+                                        }}
+                                    >
+                                        <span>{group}</span>
+                                        <span style={{ fontSize: 10, opacity: 0.65 }}>{isCollapsed ? "▸" : "▾"}</span>
+                                    </button>
                                 )}
-                                <Link
-                                    href={"/" + n.key}
-                                    onClick={() => setMenu(false)}
-                                    className={
-                                        p.section === n.key ? "active" : ""
-                                    }
-                                >
-                                    <n.icon size={19} />
-                                    {n.label}
-                                    {p.section === n.key && (
-                                        <span className="nav-active-dot" />
-                                    )}
-                                </Link>
+                                {!isCollapsed && (
+                                    <Link
+                                        href={"/" + n.key}
+                                        onClick={() => setMenu(false)}
+                                        className={
+                                            p.section === n.key ? "active" : ""
+                                        }
+                                    >
+                                        <n.icon size={19} />
+                                        {n.label}
+                                        {p.section === n.key && (
+                                            <span className="nav-active-dot" />
+                                        )}
+                                    </Link>
+                                )}
                             </React.Fragment>
-                        ))}
+                        );
+                    })}
                 </nav>
                 <div className="sidebar-bottom">
                     <div className="profile">
@@ -913,7 +937,12 @@ export default function Workspace(p: Props) {
                         <ChevronRight size={14} />
                         <strong>{title}</strong>
                     </div>
-                    <div className="topbar-right">
+                    <div className="topbar-right" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                        <CommandCenterBar
+                            currentSection={p.section}
+                            availableNav={visibleNav.map((n) => ({ key: n.key, label: n.label }))}
+                            permissions={p.permissions}
+                        />
                         <button
                             className="icon-button"
                             aria-label="Toggle colour theme"
@@ -1026,6 +1055,7 @@ export default function Workspace(p: Props) {
                                     </div>
                                 </div>
                             </section>
+                            <ActionRemindersPortlet />
                             <div className="stat-grid">
                                 {[
                                     {
