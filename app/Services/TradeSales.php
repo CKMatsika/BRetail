@@ -127,6 +127,124 @@ final class TradeSales
         }, 3);
     }
 
+    /**
+     * Create a customer invoice directly without requiring a prior quotation
+     * (controlled by company setting: allow_direct_invoice_without_quote, default true).
+     */
+    public function directInvoice(User $u, array $input): TradeDocument
+    {
+        $company = Company::firstOrFail();
+        $allowed = (bool) ($company->settings['allow_direct_invoice_without_quote'] ?? true);
+        if (! $allowed) {
+            TradeLedger::fail('Direct invoicing without a quotation is disabled in Company Settings.');
+        }
+
+        $d = Validator::make($input, [
+            'request_id' => 'required|uuid',
+            'warehouse_id' => 'required|integer',
+            'customer_id' => 'required|integer',
+            'date' => 'required|date_format:Y-m-d',
+            'due_on' => 'nullable|date_format:Y-m-d|after_or_equal:date',
+            'reference' => 'nullable|string|max:100',
+            'notes' => 'nullable|string|max:1000',
+            'currency' => 'nullable|string|size:3',
+            'prices_include_vat' => 'nullable|boolean',
+            'items' => 'required|array|min:1|max:500',
+            'items.*.variant_id' => 'required|integer',
+            'items.*.quantity' => ['required', 'string', 'regex:/^\d{1,9}(\.\d{1,3})?$/'],
+            'items.*.unit_price' => ['required', 'string', PosMath::MONEY],
+            'items.*.discount_percent' => ['nullable', 'string', 'regex:/^\d{1,3}(\.\d{1,2})?$/'],
+        ])->validate();
+
+        return DB::transaction(function () use ($u, $d, $company) {
+            $t = app(TradeLedger::class);
+            $t->lock($u, 'sales.invoice');
+            InventoryAccess::warehouse($u, (int) $d['warehouse_id']);
+            if ($old = $t->existing($d['request_id'], $d)) {
+                return $old;
+            }
+            $customer = PosCustomer::findOrFail((int) $d['customer_id']);
+            $items = [];
+            foreach ($d['items'] as $i) {
+                $v = ProductVariant::with('product')->findOrFail($i['variant_id']);
+                if (! $v->active || ! $v->product->active || ! BigDecimal::of($i['quantity'])->isPositive()) {
+                    TradeLedger::fail('Choose active products and positive quantities.');
+                }
+                $tax = TaxRateResolver::forClass($company, $v->product->tax_class);
+                $disc = $i['discount_percent'] ?? '0';
+                $items[] = [
+                    ...$i,
+                    'discount_percent' => $disc,
+                    'prices_include_vat' => (bool) ($d['prices_include_vat'] ?? false),
+                    'description' => $v->product->name.' / '.$v->name,
+                    'sku' => $v->sku,
+                    'tax_rate' => $tax,
+                    ...PosMath::line($i['quantity'], $i['unit_price'], $disc, $tax, (bool) ($d['prices_include_vat'] ?? false)),
+                ];
+            }
+            $converted = app(TradeCurrency::class)->convert($items, $d['currency'] ?? null, $d['date']);
+            $items = $converted['items'];
+            $net = PosMath::sum(array_column($items, 'net'));
+            $taxSum = PosMath::sum(array_column($items, 'tax'));
+            $total = PosMath::sum(array_column($items, 'total'));
+            $book = AccountingAccess::book();
+
+            // Auto-create an active credit profile if missing so direct invoicing works smoothly
+            $profile = CustomerCredit::where('customer_id', $customer->id)->first();
+            if (! $profile) {
+                $profile = CustomerCredit::create([
+                    'customer_id' => $customer->id,
+                    'credit_limit' => '1000000.0000',
+                    'terms_days' => 30,
+                    'active' => true,
+                ]);
+            }
+            $this->assertCredit($customer->id, $d['date'], $total, $book);
+
+            $stock = app(StockLedger::class)->trade($u, [
+                'request_id' => $d['request_id'],
+                'warehouse_id' => (int) $d['warehouse_id'],
+                'type' => 'credit_sale',
+                'reference' => $d['reference'] ?: 'DIRECT-INV',
+                'reason' => 'Direct customer invoice (no quotation)',
+                'lines' => array_map(fn ($i) => ['variant_id' => $i['variant_id'], 'quantity' => (string) BigDecimal::of($i['quantity'])->negated()], $items),
+            ]);
+            $costs = $stock->movements->keyBy('variant_id');
+            $items = array_map(fn ($i) => [...$i, 'cost_value' => (string) BigDecimal::of($costs->get($i['variant_id'])?->value ?? '0')->negated()], $items);
+            $due = $d['due_on'] ?? CarbonImmutable::parse($d['date'])->addDays($profile->terms_days)->toDateString();
+
+            $doc = $t->document($u, 'invoice', [
+                'request_id' => $d['request_id'],
+                'date' => $d['date'],
+                'due_on' => $due,
+                'reference' => $d['reference'] ?? 'Direct Invoice',
+                'notes' => $d['notes'] ?? null,
+                'warehouse_id' => (int) $d['warehouse_id'],
+                'customer_id' => $customer->id,
+                'party_name' => $customer->name,
+                'currency_snapshot' => $converted['snapshot'],
+            ], $items, $net, $taxSum, $total, $d);
+
+            $l = app(AccountingLedger::class);
+            $cost = PosMath::sum(array_column($items, 'cost_value'), 4);
+            $t->post($u, $doc, [
+                $l->line('receivable', $total),
+                $l->line('sales', '0', $net),
+                $l->line('tax_payable', '0', $taxSum),
+                $l->line('cogs', $cost),
+                $l->line('inventory', '0', $cost),
+            ]);
+
+            if (\Illuminate\Support\Facades\Schema::hasTable('crm_leads')) {
+                \App\Models\CrmLead::where('customer_id', $customer->id)
+                    ->whereNotIn('stage', ['won', 'lost'])
+                    ->update(['stage' => 'won']);
+            }
+
+            return $doc;
+        }, 3);
+    }
+
     public function deleteQuote(User $u, int $id, ?string $reason = null): void
     {
         DB::transaction(function () use ($u, $id, $reason) {

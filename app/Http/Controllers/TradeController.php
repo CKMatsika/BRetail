@@ -55,7 +55,9 @@ final class TradeController
         $closedQuotes = TradeDocument::whereIn('parent_id', $documents->where('kind', 'quote')->pluck('id'))->whereIn('kind', ['quote', 'invoice'])->pluck('parent_id')->flip();
         $documents = $documents->map(fn ($d) => [...app(\App\Services\TradeDocuments::class)->present($d), 'quote_closed' => $d->kind === 'quote' && $closedQuotes->has($d->id), 'original_outstanding' => $d->currency_snapshot && in_array($d->kind, ['invoice', 'bill']) ? app(TradeCurrency::class)->outstandingOriginal($d) : null, 'outstanding' => in_array($d->kind, ['bill', 'invoice', 'opening_payable', 'opening_receivable']) ? $t->outstanding($d) : null, 'unallocated_credit' => $d->kind === 'customer_receipt' ? $t->unallocatedCredit($d) : null]);
 
-        return ['company_logo_url' => Company::firstOrFail()->logo_url, 'book' => $book, 'today' => AccountingLedger::today(), 'currencies' => TenantModule::where('key', 'currencies')->where('enabled', true)->exists() ? Currency::where('active', true)->get(['code', 'name']) : [], 'currency' => AccountingAccess::setting()->currency, 'purchasing' => $purchase, 'sales' => $sales, 'warehouses' => $w, 'suppliers' => $purchase ? Supplier::orderBy('name')->get() : [], 'customers' => $sales ? PosCustomer::orderBy('name')->get(['id', 'name', 'email', 'phone', 'address']) : [], 'credits' => $sales && $r->user()->canDo('sales.configure') ? CustomerCredit::get() : [], 'orders' => $purchase ? PurchaseOrder::whereIn('warehouse_id', $w->pluck('id'))->where('book', $book)->latest('id')->limit(200)->get() : [], 'documents' => $documents, 'variants' => ProductVariant::with('product:id,name,item_type')->where('active', true)->get(['id', 'product_id', 'name', 'sku', 'selling_price']), 'foreign_accounts' => TenantModule::where('key', 'currencies')->where('enabled', true)->exists() && $r->user()->canDo('currencies.post') ? ForeignAccount::whereIn('branch_id', $w->pluck('branch_id'))->whereIn('kind', ['bank', 'safe', 'mobile'])->get()->map(fn ($a) => [...$a->only('id', 'branch_id', 'name'), 'currency' => Currency::findOrFail($a->currency_id)->code]) : [], 'cash_accounts' => ChartAccount::whereNotIn('id', ForeignAccount::select('account_id'))->where('active', true)->where('is_cash', true)->get(['id', 'code', 'name']), 'accounts' => ChartAccount::where('active', true)->where('is_cash', false)->orderBy('code')->get(['id', 'code', 'name', 'type', 'report_group']), 'report' => $t->report($r->user())];
+        $company = Company::firstOrFail();
+
+        return ['company_logo_url' => $company->logo_url, 'allow_direct_invoice_without_quote' => (bool) ($company->settings['allow_direct_invoice_without_quote'] ?? true), 'allow_direct_grv_without_po' => (bool) ($company->settings['allow_direct_grv_without_po'] ?? true), 'book' => $book, 'today' => AccountingLedger::today(), 'currencies' => TenantModule::where('key', 'currencies')->where('enabled', true)->exists() ? Currency::where('active', true)->get(['code', 'name']) : [], 'currency' => AccountingAccess::setting()->currency, 'purchasing' => $purchase, 'sales' => $sales, 'warehouses' => $w, 'suppliers' => $purchase ? Supplier::orderBy('name')->get() : [], 'customers' => $sales ? PosCustomer::orderBy('name')->get(['id', 'name', 'email', 'phone', 'address']) : [], 'credits' => $sales && $r->user()->canDo('sales.configure') ? CustomerCredit::get() : [], 'orders' => $purchase ? PurchaseOrder::whereIn('warehouse_id', $w->pluck('id'))->where('book', $book)->latest('id')->limit(200)->get() : [], 'documents' => $documents, 'variants' => ProductVariant::with('product:id,name,item_type')->where('active', true)->get(['id', 'product_id', 'name', 'sku', 'selling_price']), 'foreign_accounts' => TenantModule::where('key', 'currencies')->where('enabled', true)->exists() && $r->user()->canDo('currencies.post') ? ForeignAccount::whereIn('branch_id', $w->pluck('branch_id'))->whereIn('kind', ['bank', 'safe', 'mobile'])->get()->map(fn ($a) => [...$a->only('id', 'branch_id', 'name'), 'currency' => Currency::findOrFail($a->currency_id)->code]) : [], 'cash_accounts' => ChartAccount::whereNotIn('id', ForeignAccount::select('account_id'))->where('active', true)->where('is_cash', true)->get(['id', 'code', 'name']), 'accounts' => ChartAccount::where('active', true)->where('is_cash', false)->orderBy('code')->get(['id', 'code', 'name', 'type', 'report_group']), 'report' => $t->report($r->user())];
     }
 
     public function page(Request $r)
@@ -79,7 +81,7 @@ final class TradeController
         $u = $r->user();
         $d = $r->all();
         $result = match ($action) {
-            'suppliers' => app(Suppliers::class)->save($u, $d, $id ? (int) $id : null),'orders' => app(PurchaseOrders::class)->create($u, $d),'approve','cancel' => app(PurchaseOrders::class)->transition($u, (int) $id, $action),'receipts' => app(TradePurchasing::class)->receive($u, (int) $id, $d),'bills' => app(TradePurchasing::class)->bill($u, (int) $id, $d),'direct-bills' => app(TradePurchasing::class)->directBill($u, $d),'customers' => app(\App\Services\Customers::class)->save($u, $d, $id ? (int) $id : null),'credits' => app(TradeLedger::class)->credit($u, $d),'quote-preview' => app(TradeSales::class)->quote($u, $d, $id ? (int) $id : null, true),'quotes' => app(TradeSales::class)->quote($u, $d, $id ? (int) $id : null),'invoice-preview' => app(\App\Services\TradeInvoiceEdits::class)->amend($u, (int) $id, $d, true),'invoice-edits' => app(\App\Services\TradeInvoiceEdits::class)->amend($u, (int) $id, $d),'invoice-details' => app(\App\Services\TradeInvoiceEdits::class)->details($u, (int) $id, $d),'invoices' => app(TradeSales::class)->invoice($u, (int) $id, $d),'settlements' => app(TradeLedger::class)->settle($u, (int) $id, $d),'advance-receipts' => app(TradeLedger::class)->advanceReceipt($u, $d),'allocate-receipt' => app(TradeLedger::class)->allocateReceipt($u, (int) $id, $d),'returns' => app(TradeSales::class)->creditReturn($u, (int) $id, $d),'openings' => app(TradeLedger::class)->opening($u, $d),default => abort(404)
+            'suppliers' => app(Suppliers::class)->save($u, $d, $id ? (int) $id : null),'orders' => app(PurchaseOrders::class)->create($u, $d),'approve','cancel' => app(PurchaseOrders::class)->transition($u, (int) $id, $action),'receipts' => app(TradePurchasing::class)->receive($u, (int) $id, $d),'direct-receipts' => app(TradePurchasing::class)->directReceipt($u, $d),'bills' => app(TradePurchasing::class)->bill($u, (int) $id, $d),'direct-bills' => app(TradePurchasing::class)->directBill($u, $d),'customers' => app(\App\Services\Customers::class)->save($u, $d, $id ? (int) $id : null),'credits' => app(TradeLedger::class)->credit($u, $d),'quote-preview' => app(TradeSales::class)->quote($u, $d, $id ? (int) $id : null, true),'quotes' => app(TradeSales::class)->quote($u, $d, $id ? (int) $id : null),'invoice-preview' => app(\App\Services\TradeInvoiceEdits::class)->amend($u, (int) $id, $d, true),'invoice-edits' => app(\App\Services\TradeInvoiceEdits::class)->amend($u, (int) $id, $d),'invoice-details' => app(\App\Services\TradeInvoiceEdits::class)->details($u, (int) $id, $d),'invoices' => app(TradeSales::class)->invoice($u, (int) $id, $d),'direct-invoices' => app(TradeSales::class)->directInvoice($u, $d),'settlements' => app(TradeLedger::class)->settle($u, (int) $id, $d),'advance-receipts' => app(TradeLedger::class)->advanceReceipt($u, $d),'allocate-receipt' => app(TradeLedger::class)->allocateReceipt($u, (int) $id, $d),'returns' => app(TradeSales::class)->creditReturn($u, (int) $id, $d),'openings' => app(TradeLedger::class)->opening($u, $d),default => abort(404)
         };
 
         return ['data' => $result instanceof TradeDocument ? app(\App\Services\TradeDocuments::class)->present($result) : $result, 'message' => $action === 'quote-preview' ? 'Preview calculated.' : 'Saved successfully.'];
@@ -340,5 +342,88 @@ final class TradeController
             'success' => true,
             'message' => "{$kind} successfully emailed to {$validated['email']}.",
         ]);
+    }
+
+    private function buildPartyStatement(Request $r, string $role, int $partyId): array
+    {
+        $isCustomer = $role === 'customer';
+        abort_unless($this->allowed($r, $isCustomer ? 'sales' : 'purchasing'), 403);
+
+        $party = $isCustomer ? PosCustomer::findOrFail($partyId) : Supplier::findOrFail($partyId);
+        $book = AccountingAccess::book();
+        $t = app(TradeLedger::class);
+        $kinds = $isCustomer
+            ? ['invoice', 'opening_receivable', 'customer_receipt', 'credit_return']
+            : ['bill', 'opening_payable', 'supplier_payment'];
+
+        $docs = TradeDocument::current()
+            ->where('book', $book)
+            ->where($isCustomer ? 'customer_id' : 'supplier_id', $party->id)
+            ->whereIn('kind', $kinds)
+            ->orderBy('date')
+            ->orderBy('id')
+            ->get();
+
+        $running = 0.0;
+        $totalDebit = 0.0;
+        $totalCredit = 0.0;
+        $entries = [];
+
+        foreach ($docs as $doc) {
+            $amt = (float) $doc->total;
+            $isDebit = $isCustomer
+                ? in_array($doc->kind, ['invoice', 'opening_receivable'], true)
+                : ($doc->kind === 'supplier_payment');
+
+            $dr = $isDebit ? $amt : 0.0;
+            $cr = $isDebit ? 0.0 : $amt;
+            $running = round($running + ($isCustomer ? ($dr - $cr) : ($cr - $dr)), 2);
+            $totalDebit += $dr;
+            $totalCredit += $cr;
+
+            $entries[] = [
+                'id' => $doc->id,
+                'date' => $doc->date,
+                'due_on' => $doc->due_on,
+                'number' => $doc->display_number,
+                'kind' => $doc->kind,
+                'reference' => $doc->reference,
+                'debit' => round($dr, 2),
+                'credit' => round($cr, 2),
+                'running_balance' => $running,
+                'outstanding' => in_array($doc->kind, ['invoice', 'opening_receivable', 'bill', 'opening_payable'], true)
+                    ? (float) $t->outstanding($doc)
+                    : 0.0,
+                'unallocated_credit' => $doc->kind === 'customer_receipt'
+                    ? (float) $t->unallocatedCredit($doc)
+                    : 0.0,
+            ];
+        }
+
+        return [
+            'role' => $role,
+            'party' => $party->only('id', 'name', 'email', 'phone', 'address'),
+            'company' => Company::firstOrFail(),
+            'currency' => AccountingAccess::setting()->currency,
+            'book' => $book,
+            'as_at' => AccountingLedger::today(),
+            'entries' => $entries,
+            'totals' => [
+                'debit' => round($totalDebit, 2),
+                'credit' => round($totalCredit, 2),
+                'closing_balance' => round($running, 2),
+                'unallocated_credit' => round(array_sum(array_column($entries, 'unallocated_credit')), 2),
+            ],
+        ];
+    }
+
+    public function partyStatement(Request $r, string $role, int $partyId)
+    {
+        return response()->json($this->buildPartyStatement($r, $role, $partyId));
+    }
+
+    public function partyStatementPrint(Request $r, string $role, int $partyId)
+    {
+        return view('trade.party-statement', $this->buildPartyStatement($r, $role, $partyId));
     }
 }

@@ -16,6 +16,84 @@ use Illuminate\Support\Facades\Validator;
 
 final class TradePurchasing
 {
+    /**
+     * Record a direct Goods Received Voucher (GRV) without requiring a prior Purchase Order
+     * (controlled by company setting: allow_direct_grv_without_po, default true).
+     */
+    public function directReceipt(User $u, array $input): TradeDocument
+    {
+        $company = \App\Models\Company::firstOrFail();
+        if (! (bool) ($company->settings['allow_direct_grv_without_po'] ?? true)) {
+            TradeLedger::fail('Direct GRV without a Purchase Order is disabled in Company Settings.');
+        }
+
+        $d = Validator::make($input, [
+            'request_id' => 'required|uuid',
+            'warehouse_id' => 'required|integer',
+            'supplier_id' => 'required|integer',
+            'date' => 'required|date_format:Y-m-d',
+            'reference' => 'required|string|max:100',
+            'items' => 'required|array|min:1|max:500',
+            'items.*.variant_id' => 'required|integer',
+            'items.*.quantity' => ['required', 'string', 'regex:/^\d{1,9}(\.\d{1,3})?$/'],
+            'items.*.unit_cost' => ['required', 'string', PosMath::MONEY],
+        ])->validate();
+
+        return DB::transaction(function () use ($u, $d) {
+            $t = app(TradeLedger::class);
+            $t->lock($u, 'purchasing.receive');
+            InventoryAccess::warehouse($u, (int) $d['warehouse_id']);
+            if ($old = $t->existing($d['request_id'], $d)) {
+                return $old;
+            }
+            $supplier = Supplier::findOrFail((int) $d['supplier_id']);
+            $items = [];
+            $net = BigDecimal::zero();
+            foreach ($d['items'] as $i) {
+                $v = ProductVariant::with('product')->findOrFail($i['variant_id']);
+                $q = BigDecimal::of($i['quantity']);
+                $uc = BigDecimal::of($i['unit_cost']);
+                if (! $q->isPositive() || $uc->isNegative()) {
+                    TradeLedger::fail('Enter positive quantities and valid unit costs.');
+                }
+                $val = $q->multipliedBy($uc)->toScale(4, RoundingMode::HalfUp);
+                $items[] = [
+                    'variant_id' => $v->id,
+                    'sku' => $v->sku,
+                    'description' => $v->product->name.' / '.$v->name,
+                    'quantity' => (string) $q->toScale(3),
+                    'unit_cost' => (string) $uc->toScale(4),
+                    'value' => (string) $val,
+                ];
+                $net = $net->plus($val);
+            }
+
+            $doc = $t->document($u, 'receipt', [
+                'request_id' => $d['request_id'],
+                'date' => $d['date'],
+                'reference' => $d['reference'],
+                'warehouse_id' => (int) $d['warehouse_id'],
+                'supplier_id' => $supplier->id,
+                'party_name' => $supplier->name,
+            ], $items, (string) $net, '0', (string) $net, $d);
+
+            app(StockLedger::class)->trade($u, [
+                'request_id' => $d['request_id'],
+                'warehouse_id' => (int) $d['warehouse_id'],
+                'type' => 'goods_receipt',
+                'reference' => $doc->number,
+                'reason' => 'Direct GRV (no PO)',
+                'lines' => array_map(fn ($i) => ['variant_id' => $i['variant_id'], 'quantity' => $i['quantity'], 'unit_cost' => $i['unit_cost']], $items),
+            ]);
+
+            $l = app(AccountingLedger::class);
+            $accrual = $t->accrual();
+            $t->post($u, $doc, [$l->line('inventory', (string) $net), $l->line($accrual->id, '0', (string) $net)]);
+
+            return $doc;
+        }, 3);
+    }
+
     public function receive(User $u, int $orderId, array $input): TradeDocument
     {
         $d = Validator::make($input, ['request_id' => 'required|uuid', 'date' => 'required|date_format:Y-m-d', 'reference' => 'required|string|max:100', 'items' => 'required|array|min:1|max:500', 'items.*.variant_id' => 'nullable|integer', 'items.*.account_id' => 'nullable|integer', 'items.*.quantity' => ['required', 'string', 'regex:/^\d{1,9}(\.\d{1,3})?$/']])->validate();

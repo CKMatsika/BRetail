@@ -469,6 +469,48 @@ export default function StatutoriesHub({
                         </div>
                     </div>
 
+                    {/* ZIMRA $25,000 VAT Registration Threshold Monitor */}
+                    {(data as any).vat_threshold_monitor && (() => {
+                        const vt = (data as any).vat_threshold_monitor;
+                        const isUrgent = vt.status === "mandatory_registration_required";
+                        const isWatch = vt.status === "approaching_threshold";
+                        return (
+                            <div
+                                className="panel"
+                                style={{
+                                    borderLeft: `4px solid ${isUrgent ? "#b91c1c" : isWatch ? "#d97706" : "#0d5c46"}`,
+                                    background: isUrgent ? "#fef2f2" : isWatch ? "#fffbeb" : "#f0fdf4",
+                                }}
+                            >
+                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+                                    <div>
+                                        <strong style={{ fontSize: 14.5, color: isUrgent ? "#991b1b" : isWatch ? "#92400e" : "#065f46" }}>
+                                            ZIMRA VAT Registration Threshold Monitor (USD $25,000 Rolling 12 Months)
+                                        </strong>
+                                        <div style={{ fontSize: 13, marginTop: 4, color: "#1e293b" }}>{vt.advisory}</div>
+                                    </div>
+                                    <div style={{ textAlign: "right" }}>
+                                        <strong style={{ fontSize: 18 }}>
+                                            {cur} {fmt(vt.rolling_12m_sales_usd)} / $25,000
+                                        </strong>
+                                        <div style={{ fontSize: 11.5, color: "#475569" }}>
+                                            {vt.utilization_pct}% of threshold · {vt.vat_registered ? "VAT Registered" : "Not Yet Registered"}
+                                        </div>
+                                    </div>
+                                </div>
+                                <div style={{ marginTop: 8, height: 8, background: "#e2e8f0", borderRadius: 999, overflow: "hidden" }}>
+                                    <div
+                                        style={{
+                                            width: `${Math.min(100, Number(vt.utilization_pct || 0))}%`,
+                                            height: "100%",
+                                            background: isUrgent ? "#dc2626" : isWatch ? "#d97706" : "#0d5c46",
+                                        }}
+                                    />
+                                </div>
+                            </div>
+                        );
+                    })()}
+
                     {/* Cashflow Opinion Banner */}
                     <div className="panel" style={{ background: cfColors.bg, borderColor: cfColors.border, color: cfColors.fg }}>
                         <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 700, marginBottom: 6 }}>

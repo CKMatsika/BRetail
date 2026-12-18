@@ -740,6 +740,30 @@ function CompanyForm({
                 </p>
             </section>
             <section style={{ borderTop: "1px solid var(--line)", paddingTop: 20, marginTop: 20 }}>
+                <h3>Commercial Document Controls (Invoicing &amp; GRV Policy)</h3>
+                <p className="muted">Choose whether staff can create Invoices directly without a Quotation, or receive stock (GRV) directly without a Purchase Order.</p>
+                <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 8 }}>
+                    <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", fontSize: 13.5 }}>
+                        <input
+                            type="checkbox"
+                            disabled={!editable}
+                            checked={(f.data.settings.allow_direct_invoice_without_quote ?? true) !== false}
+                            onChange={(e) => f.setData("settings", { ...f.data.settings, allow_direct_invoice_without_quote: e.target.checked })}
+                        />
+                        <span><strong>Allow Direct Customer Invoices without a Quotation</strong> (uncheck to require approved quotations first)</span>
+                    </label>
+                    <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", fontSize: 13.5 }}>
+                        <input
+                            type="checkbox"
+                            disabled={!editable}
+                            checked={(f.data.settings.allow_direct_grv_without_po ?? true) !== false}
+                            onChange={(e) => f.setData("settings", { ...f.data.settings, allow_direct_grv_without_po: e.target.checked })}
+                        />
+                        <span><strong>Allow Direct Goods Received (GRV) without a Purchase Order</strong> (uncheck to enforce mandatory PO approval)</span>
+                    </label>
+                </div>
+            </section>
+            <section style={{ borderTop: "1px solid var(--line)", paddingTop: 20, marginTop: 20 }}>
                 <h3>Tax settings</h3>
                 <p className="muted">Set the tax rates available on sales and purchase documents. Use zero-rated for VAT at 0% and exempt for items outside VAT.</p>
                 {(f.data.settings.tax_rates ?? []).map((tax: any, index: number) => (

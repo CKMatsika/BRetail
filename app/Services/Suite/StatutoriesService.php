@@ -169,10 +169,13 @@ final class StatutoriesService
 
         $effectiveCorpRate = round((float) $profile->corporate_tax_rate * (1 + ((float) $profile->aids_levy_rate / 100)), 2);
 
+        $vatThreshold = $this->computeVatThresholdMonitor($user->tenant_id, $profile);
+
         return [
             'tax_year' => $year,
             'currency' => $currency,
             'profile' => $profile,
+            'vat_threshold_monitor' => $vatThreshold,
             'effective_corporate_tax_rate' => $effectiveCorpRate,
             'sectors' => self::SECTORS,
             'tax_classes' => self::TAX_CLASSES,
@@ -1268,6 +1271,53 @@ PROMPT;
             'revenue' => $revenue,
             'expenses' => $expenses,
             'profit_before_tax' => round($revenue - $expenses, 2),
+        ];
+    }
+
+    private function computeVatThresholdMonitor(int $tenantId, StatutoryProfile $profile): array
+    {
+        $threshold = 25000.00; // Zimbabwe ZIMRA statutory VAT registration threshold (USD $25,000 rolling 12 months)
+        $since = now()->subDays(365)->toDateString();
+
+        $invoiceSales = (float) TradeDocument::withoutGlobalScopes()
+            ->where('tenant_id', $tenantId)
+            ->where('kind', 'invoice')
+            ->where('date', '>=', $since)
+            ->sum('net');
+
+        $posSales = \Illuminate\Support\Facades\Schema::hasTable('pos_sales')
+            ? (float) DB::table('pos_sales')
+                ->where('tenant_id', $tenantId)
+                ->where('created_at', '>=', now()->subDays(365))
+                ->sum('total')
+            : 0.0;
+
+        $rolling12m = round($invoiceSales + $posSales, 2);
+        $pct = round(min(999.0, ($rolling12m / $threshold) * 100), 1);
+        $registered = (bool) $profile->vat_registered;
+
+        if ($registered) {
+            $status = 'registered';
+            $advisory = 'VAT Registered with ZIMRA (Category '.($profile->vat_category ?: 'C').'). Rolling 12-month taxable sales stand at $'.number_format($rolling12m, 2).' ('.$pct.'% of the $25,000 threshold). Ensure monthly/bi-monthly VAT 7 returns and FDMS fiscalisation remain current.';
+        } elseif ($rolling12m >= $threshold) {
+            $status = 'mandatory_registration_required';
+            $advisory = 'URGENT: Rolling 12-month sales ($'.number_format($rolling12m, 2).') have EXCEEDED the ZIMRA mandatory VAT registration threshold of USD $25,000 (VAT Act [Chapter 23:12]). Register for VAT immediately on ZIMRA TaRMS (Form REV1) and enable ZIMRA FDMS fiscalisation to avoid 100% penalties and backdated assessments.';
+        } elseif ($rolling12m >= ($threshold * 0.8)) {
+            $status = 'approaching_threshold';
+            $advisory = 'WATCH: Rolling 12-month sales ($'.number_format($rolling12m, 2).' — '.$pct.'% of $25,000) are approaching ZIMRA\'s mandatory VAT registration threshold. Prepare your ZIMRA TaRMS VAT application and Virtual Fiscal Device (FDMS) before crossing $25,000.';
+        } else {
+            $status = 'below_threshold';
+            $advisory = 'Rolling 12-month sales ($'.number_format($rolling12m, 2).' — '.$pct.'% of $25,000) are currently below ZIMRA\'s mandatory $25,000 VAT registration threshold. Betterlink One tracks every invoice and POS sale automatically and will alert you at 80% ($20,000) and 100% ($25,000).';
+        }
+
+        return [
+            'rolling_12m_sales_usd' => $rolling12m,
+            'threshold_usd' => $threshold,
+            'utilization_pct' => $pct,
+            'remaining_headroom_usd' => round(max(0.0, $threshold - $rolling12m), 2),
+            'vat_registered' => $registered,
+            'status' => $status,
+            'advisory' => $advisory,
         ];
     }
 

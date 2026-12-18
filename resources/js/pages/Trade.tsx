@@ -2,6 +2,7 @@ import { AgingReport, AgingSnapshot } from "../components/ReportViews";
 import React, { useState } from "react";
 import axios from "axios";
 import {
+    BookOpen,
     CheckCircle2,
     CreditCard,
     Download,
@@ -18,6 +19,7 @@ import {
     Zap,
 } from "lucide-react";
 import TradeShareModal from "../components/TradeShareModal";
+import PartyGlModal from "../components/PartyGlModal";
 import "./Trade.css";
 
 const formatMoney = (value?: string | number | null): string => {
@@ -133,6 +135,8 @@ type Customer = {
 };
 export type TradeData = {
     company_logo_url?: string | null;
+    allow_direct_invoice_without_quote?: boolean;
+    allow_direct_grv_without_po?: boolean;
     book: string;
     currencies?: { code: string; name: string }[];
     today: string;
@@ -497,6 +501,9 @@ export default function Trade({
     const [search, setSearch] = useState("");
     const [showNewCustomerForm, setShowNewCustomerForm] = useState(false);
     const [showAdvanceForm, setShowAdvanceForm] = useState(false);
+    const [showDirectInvoice, setShowDirectInvoice] = useState(false);
+    const [showDirectGrv, setShowDirectGrv] = useState(false);
+    const [partyGlModal, setPartyGlModal] = useState<{ role: "customer" | "supplier"; partyId: number } | null>(null);
     const [documentStatus, setDocumentStatus] = useState(initialStatusParam);
     const [d, setD] = useState(initial),
         [tab, setTab] = useState(
@@ -2031,10 +2038,40 @@ export default function Trade({
                 {tab === "receipts" && (
                     <>
                         {!selected && (
-                            <button onClick={() => navigate("orders")}>
-                                {" "}
-                                Choose an approved purchase order{" "}
-                            </button>
+                            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: "0.75rem" }}>
+                                {can("purchasing.receive") && d.allow_direct_grv_without_po !== false && (
+                                    <button type="button" className="primary" onClick={() => setShowDirectGrv((v) => !v)}>
+                                        {showDirectGrv ? "Hide Direct GRV Form" : "+ Direct GRV (No PO)"}
+                                    </button>
+                                )}
+                                <button onClick={() => navigate("orders")}>
+                                    Choose an approved purchase order
+                                </button>
+                            </div>
+                        )}
+                        {!selected && showDirectGrv && can("purchasing.receive") && d.allow_direct_grv_without_po !== false && (
+                            <Form
+                                key={"direct-grv-" + (party || "all")}
+                                title="Direct Goods Received Voucher (GRV — No PO)"
+                                fields={[
+                                    { key: "warehouse_id", label: "Warehouse", options: d.warehouses.map((w) => ({ value: String(w.id), label: w.name })), value: d.warehouses[0] ? String(d.warehouses[0].id) : "" },
+                                    { key: "supplier_id", label: "Supplier", options: d.suppliers.map((s) => ({ value: String(s.id), label: s.name })), value: party || (d.suppliers[0] ? String(d.suppliers[0].id) : "") },
+                                    { key: "date", label: "Receipt date", type: "date", value: d.today },
+                                    { key: "reference", label: "Delivery note / GRV ref", value: "GRV-DIRECT" },
+                                ]}
+                                save={async (v, id) => {
+                                    await post("direct-receipts", {
+                                        ...v,
+                                        request_id: id,
+                                        items: items.map((x) => ({ variant_id: x.variant_id, quantity: x.quantity, unit_cost: x.unit_cost || "0" })),
+                                    });
+                                    setShowDirectGrv(false);
+                                }}
+                                button="Post Direct GRV"
+                            >
+                                <p>Receives stock directly into inventory without a Purchase Order (configurable in Company Settings).</p>
+                                {lines("cost")}
+                            </Form>
                         )}
                         {selected && can("purchasing.receive") && (
                             <Form
@@ -2067,7 +2104,21 @@ export default function Trade({
                                           onClick: () => choose(r, "bills"),
                                       }
                                     : undefined,
-                                menu: [],
+                                menu: b.supplier_id
+                                    ? [
+                                          {
+                                              label: "Supplier General Ledger (GL)",
+                                              icon: <BookOpen size={14} />,
+                                              onClick: () => setPartyGlModal({ role: "supplier", partyId: Number(b.supplier_id) }),
+                                          },
+                                          {
+                                              label: "Supplier Statement (PDF Print)",
+                                              icon: <Printer size={14} />,
+                                              href: `/trade/statement/supplier/${b.supplier_id}/print`,
+                                              target: "_blank",
+                                          },
+                                      ]
+                                    : [],
                             }),
                         )}
                     </>
@@ -2192,7 +2243,21 @@ export default function Trade({
                                               onClick: () => setSelected(b),
                                           }
                                         : undefined,
-                                menu: [],
+                                menu: b.supplier_id
+                                    ? [
+                                          {
+                                              label: "Supplier General Ledger (GL)",
+                                              icon: <BookOpen size={14} />,
+                                              onClick: () => setPartyGlModal({ role: "supplier", partyId: Number(b.supplier_id) }),
+                                          },
+                                          {
+                                              label: "Supplier Statement (PDF Print)",
+                                              icon: <Printer size={14} />,
+                                              href: `/trade/statement/supplier/${b.supplier_id}/print`,
+                                              target: "_blank",
+                                          },
+                                      ]
+                                    : [],
                             }),
                         )}
                     </>
@@ -2914,10 +2979,46 @@ export default function Trade({
                             );
                         })()}
                         {!selected && (
-                            <button onClick={() => navigate("quotes")}>
-                                {" "}
-                                Choose a quotation to invoice{" "}
-                            </button>
+                            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: "0.75rem" }}>
+                                {can("sales.invoice") && d.allow_direct_invoice_without_quote !== false && (
+                                    <button type="button" className="primary" onClick={() => setShowDirectInvoice((v) => !v)}>
+                                        {showDirectInvoice ? "Hide Direct Invoice Form" : "+ Create Direct Invoice (No Quote)"}
+                                    </button>
+                                )}
+                                <button onClick={() => navigate("quotes")}>
+                                    Choose a quotation to invoice
+                                </button>
+                            </div>
+                        )}
+                        {!selected && showDirectInvoice && can("sales.invoice") && d.allow_direct_invoice_without_quote !== false && (
+                            <Form
+                                key={"direct-inv-" + (party || "all")}
+                                title="Create Direct Customer Invoice (No Quotation)"
+                                fields={[
+                                    { key: "warehouse_id", label: "Warehouse", options: d.warehouses.map((w) => ({ value: String(w.id), label: w.name })), value: d.warehouses[0] ? String(d.warehouses[0].id) : "" },
+                                    { key: "customer_id", label: "Customer", options: d.customers.map((c) => ({ value: String(c.id), label: c.name })), value: party || (d.customers[0] ? String(d.customers[0].id) : "") },
+                                    { key: "date", label: "Invoice date", type: "date", value: d.today },
+                                    { key: "reference", label: "Reference / PO #", optional: true, value: "" },
+                                    { key: "notes", label: "Notes (optional)", optional: true, value: "" },
+                                ]}
+                                save={async (v, id) => {
+                                    await post("direct-invoices", {
+                                        ...v,
+                                        request_id: id,
+                                        items: items.map((x) => ({
+                                            variant_id: x.variant_id,
+                                            quantity: x.quantity,
+                                            unit_price: x.unit_price || "0",
+                                            discount_percent: x.discount_percent || "0",
+                                        })),
+                                    });
+                                    setShowDirectInvoice(false);
+                                }}
+                                button="Post Direct Invoice"
+                            >
+                                <p>Creates and posts a customer invoice directly to GL &amp; Stock without requiring a prior quotation (configurable in Company Settings).</p>
+                                {lines("price")}
+                            </Form>
                         )}
                         {selected?.kind === "quote" && can("sales.invoice") && (
                             <Form
@@ -2975,6 +3076,21 @@ export default function Trade({
                             ),
                             (i) => {
                                 const menu: MenuAction[] = [];
+                                if (i.customer_id) {
+                                    menu.push(
+                                        {
+                                            label: "Customer General Ledger (GL)",
+                                            icon: <BookOpen size={14} />,
+                                            onClick: () => setPartyGlModal({ role: "customer", partyId: Number(i.customer_id) }),
+                                        },
+                                        {
+                                            label: "Customer Statement (PDF Print)",
+                                            icon: <Printer size={14} />,
+                                            href: `/trade/statement/customer/${i.customer_id}/print`,
+                                            target: "_blank",
+                                        },
+                                    );
+                                }
                                 if (i.kind === "invoice") {
                                     menu.push(
                                         {
@@ -3645,6 +3761,47 @@ export default function Trade({
                     currency={d.currency}
                     initialEmail={shareDoc.customer_email}
                     initialPhone={shareDoc.customer_phone}
+                />
+            )}
+            {partyGlModal && (
+                <PartyGlModal
+                    role={partyGlModal.role}
+                    partyId={partyGlModal.partyId}
+                    onClose={() => setPartyGlModal(null)}
+                    onCreateDirectInvoice={
+                        can("sales.invoice") && d.allow_direct_invoice_without_quote !== false
+                            ? (cid) => {
+                                  setParty(String(cid));
+                                  navigate("invoices");
+                                  setShowDirectInvoice(true);
+                              }
+                            : undefined
+                    }
+                    onCreateDirectGrv={
+                        can("purchasing.receive") && d.allow_direct_grv_without_po !== false
+                            ? (sid) => {
+                                  setParty(String(sid));
+                                  navigate("receipts");
+                                  setShowDirectGrv(true);
+                              }
+                            : undefined
+                    }
+                    onAllocateCredit={
+                        can("sales.receive")
+                            ? (cid) => {
+                                  setParty(String(cid));
+                                  navigate("customer_receipts");
+                              }
+                            : undefined
+                    }
+                    onCreateCreditNote={
+                        can("sales.return")
+                            ? (cid) => {
+                                  setParty(String(cid));
+                                  navigate("returns");
+                              }
+                            : undefined
+                    }
                 />
             )}
         </div>
