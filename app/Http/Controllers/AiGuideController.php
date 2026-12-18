@@ -34,4 +34,21 @@ class AiGuideController extends Controller
             ),
         ]);
     }
+
+    public function onboardingAsk(Request $request, AiGuideService $guide)
+    {
+        $data = $request->validate([
+            'question' => 'required|string|max:400',
+            'step' => 'nullable|integer|min:0|max:5',
+            'industry' => 'nullable|string|max:80',
+        ]);
+
+        return response()->json([
+            'data' => $guide->askOnboarding(
+                $data['question'],
+                (int) ($data['step'] ?? 0),
+                $data['industry'] ?? null,
+            ),
+        ]);
+    }
 }

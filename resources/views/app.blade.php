@@ -11,14 +11,14 @@
 
     @php
         $seoTitle = 'Betterlink One — Unified Enterprise ERP for Zimbabwe & Africa';
-        $seoDesc = 'Betterlink One by Betterlink Industries Pvt Ltd is a unified multi-currency Enterprise ERP for Zimbabwe & Africa: Accounting (USD/ZWG/ZAR), ZIMRA Statutories, Construction BOQ & IPCs, Microfinance (RBZ & IFRS 9), Law Firm LSZ Trust, TIMB Tobacco & Agro-Inputs, and Board Strategy OKRs.';
+        $seoDesc = 'Betterlink One by Betterlink Industries Pvt Ltd is a unified multi-currency Enterprise ERP for Zimbabwe & Africa: CFO Accounting (USD/ZWG/ZAR), ZIMRA Statutories & $25k VAT Threshold Monitor, Multi-Division Management, Construction BOQ & IPCs, Farming & Agricultural Estates, Medical/Dental & Mobile Wound Care House-Call App, Microfinance (RBZ & IFRS 9), Law Firm LSZ Trust, Accounting & Audit Firms (PAAB/ICAZ), Real Estate (EACZ), Asset Management, Logistics Load Exchange & Board Strategy OKRs.';
         $seoImage = url('/icons/linkedin-launch-post.jpg');
         $isPublicSeo = request()->is('/', 'login', 'register');
     @endphp
 
     <title inertia>{{ $seoTitle }}</title>
     <meta name="description" content="{{ $seoDesc }}">
-    <meta name="keywords" content="Betterlink One, Betterlinkone, Betterlink Industries, Zimbabwe ERP, Enterprise ERP Africa, ZIMRA VAT7 Software, Construction ERP Zimbabwe, Microfinance Software Zimbabwe, RBZ IFRS 9, Law Firm Trust Accounting LSZ, TIMB Tobacco Software, Multi-Currency Accounting USD ZWG">
+    <meta name="keywords" content="Betterlink One, Betterlinkone, Betterlink Industries, Zimbabwe ERP, Enterprise ERP Africa, ZIMRA VAT7 Software, ZIMRA VAT Threshold, Construction ERP Zimbabwe, Farm Management Software Zimbabwe, Medical Practice Wound Care App Zimbabwe, Dental Clinic Software Zimbabwe, Microfinance Software Zimbabwe, RBZ IFRS 9, Law Firm Trust Accounting LSZ, Accounting Audit Firm Software PAAB ICAZ, Real Estate Property Management EACZ, Logistics Load Exchange Zimbabwe, TIMB Tobacco Software, Multi-Currency Accounting USD ZWG">
     <meta name="author" content="Betterlink Industries Private Limited">
     <meta name="robots" content="{{ $isPublicSeo ? 'index, follow' : 'noindex, nofollow' }}">
     <link rel="canonical" href="{{ url()->current() }}">

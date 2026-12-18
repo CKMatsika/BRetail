@@ -11,6 +11,7 @@ import {
     ShieldCheck,
 } from "lucide-react";
 import { BrandMark } from "../components/BrandMark";
+import OnboardingAiGuide from "../components/OnboardingAiGuide";
 
 const ENTERPRISE_PILLARS = [
     {
@@ -46,13 +47,15 @@ const ENTERPRISE_PILLARS = [
 ];
 
 const SECTORS = [
-    "Construction",
-    "Law Firms",
-    "Manufacturing",
-    "Mining",
-    "Agriculture",
-    "Retail & Wholesale",
-    "Transport & Fleet",
+    "Construction & Civil",
+    "Farming & Estates",
+    "Medical, Dental & Wound Care",
+    "Law Firms & CoSec",
+    "Accounting & Audit Firms",
+    "Microfinance (RBZ)",
+    "Real Estate & Asset Mgmt",
+    "Logistics, 3PL & Fuel",
+    "Manufacturing & Retail",
     "Corporate Groups",
 ];
 type TemplateInfo = {
@@ -435,6 +438,13 @@ export default function Auth({
                     © 2026 Betterlink Industries Pvt Ltd
                 </footer>
             </main>
+            {register && (
+                <OnboardingAiGuide
+                    step={step}
+                    selectedIndustry={f.data.industry}
+                    industryLabel={activeTemplate?.label}
+                />
+            )}
         </div>
     );
 }

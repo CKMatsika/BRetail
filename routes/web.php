@@ -121,6 +121,7 @@ Route::middleware(['auth', 'tenant'])->group(base_path('routes/inventory.php'));
 Route::middleware(['auth', 'tenant'])->group(base_path('routes/pos.php'));
 Route::middleware(['auth', 'tenant'])->group(base_path('routes/accounting.php'));
 Route::middleware(['auth', 'tenant'])->group(base_path('routes/trade.php'));
+Route::post('/ai-guide/onboarding-ask', [\App\Http\Controllers\AiGuideController::class, 'onboardingAsk'])->middleware('throttle:30,1');
 Route::middleware(['auth', 'tenant'])->prefix('ai-guide')->controller(\App\Http\Controllers\AiGuideController::class)->group(function () {
     Route::get('/brief', 'brief');
     Route::post('/ask', 'ask');

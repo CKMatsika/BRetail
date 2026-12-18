@@ -18,6 +18,11 @@ import {
     Globe,
     MessageCircle,
     Send,
+    Stethoscope,
+    Truck,
+    Building2,
+    FileSearch,
+    Layers,
 } from "lucide-react";
 import { BrandMark } from "../components/BrandMark";
 
@@ -93,6 +98,76 @@ const INDUSTRIES = [
         ],
     },
     {
+        key: "medical_practice",
+        label: "Medical, Dental & Wound Care",
+        icon: Stethoscope,
+        headline: "Clinic EMR, serial wound healing photos, Medical Aid split billing & a Mobile House-Call App.",
+        description:
+            "Built for Dental Clinics, GP Surgeries, Specialists, and Mobile Wound Care Practitioners. Run house calls from a smartphone with camera wound progress photos, Kit-Bag consumables tracking, Medical Aid + Co-pay split invoicing, and 1-tap WhatsApp receipts.",
+        bullets: [
+            "Installable Mobile Clinician House-Call App (PWA) for smartphones & tablets",
+            "Wound care charting (L × W × D cm), serial progress photos & dressing reminders",
+            "Split billing for Zimbabwean Medical Aids (CIMAS, PSMAS, First Mutual, BonVie) + Co-pay",
+            "Kit-Bag consumables billing & live sync to Inventory and Accounting GL",
+        ],
+    },
+    {
+        key: "farm_estate",
+        label: "Farming & Estates",
+        icon: Layers,
+        headline: "From small-scale farms to multi-section commercial estates, livestock & TIMB integration.",
+        description:
+            "Manage land blocks, centre-pivot irrigation, seasonal crop budgets, cattle, dairy, and poultry herds, store-to-field input costing, and harvest margins—integrated seamlessly with TIMB Tobacco and Fertiliser Plant modules.",
+        bullets: [
+            "Land blocks, irrigation types & seasonal crop budgets with live Cost-per-Hectare",
+            "Livestock, dairy & poultry herd tracking (births, mortality, vaccinations & dipping)",
+            "Store-to-field seed, fertiliser, chemical, diesel & casual labour job costing",
+            "Live integration with TIMB Tobacco Contracting & Fertiliser Plant modules",
+        ],
+    },
+    {
+        key: "transport_logistics",
+        label: "Logistics, 3PL & Fuel",
+        icon: Truck,
+        headline: "Direct Load Exchange, Transporter App, ZIMRA border clearing & Fuel Forecourt.",
+        description:
+            "Eliminate middlemen with a direct load-bidding marketplace and driver mobile app, manage cross-border ZIMRA clearing, fuel advances, anti-theft telemetry, per-truck P&Ls, in-house driver chat, and service station forecourts.",
+        bullets: [
+            "Direct Load Exchange & installable Transporter/Driver Mobile App with in-house chat",
+            "Cross-border ZIMRA clearing, duty, demurrage, fuel advances & POD settlements",
+            "Per-load & per-truck live Income Statements, tyre AI analytics & trip bonuses",
+            "Fuel Service Station Forecourt (tank dipping, pump shifts, express kiosk & fitment)",
+        ],
+    },
+    {
+        key: "real_estate_property",
+        label: "Real Estate & Wealth",
+        icon: Building2,
+        headline: "EACZ landlord trust, QR-code Tenant App, property developments & Asset Management.",
+        description:
+            "Manage rental portfolios, EACZ landlord trust disbursements, stand/unit instalment sales, and wealth/investment funds with live NAV, IPEC/SECZ prescribed asset monitoring, and automated AUM fee billing.",
+        bullets: [
+            "Properties, units, lease rolls, EACZ landlord trust & maintenance ticketing",
+            "QR-Code Installable Tenant Mobile App (invoices, statements & payment receipts)",
+            "Property developments, stand/unit instalment plans & construction BOQ integration",
+            "Asset Management funds, ZSE/VFEX holdings, live NAV & IPEC/SECZ compliance",
+        ],
+    },
+    {
+        key: "accounting_audit_practice",
+        label: "Accounting & Audit Firms",
+        icon: FileSearch,
+        headline: "PAAB/ICAZ ISA working papers, 100% AI GL forensics & Read-Only External Auditor Portal.",
+        description:
+            "Built for accounting practices, external auditors, and internal audit teams. Manage multi-client engagements, ISA 320 materiality, PBC requests, 100% AI transaction anomaly scanning, and 1-click adjusting journal entries.",
+        bullets: [
+            "Multi-client practice desk, ZIMRA statutory radar & ISA working papers",
+            "100% AI General Ledger forensics (duplicate, weekend, round-number & Benford checks)",
+            "Read-only External Auditor Portal with PBC document exchange & audit trail",
+            "1-click Audit Adjusting Journal Entries (AAJEs) synced straight to CFO Accounting",
+        ],
+    },
+    {
         key: "general",
         label: "Board Strategy & Groups",
         icon: Target,
@@ -111,23 +186,23 @@ const INDUSTRIES = [
 const CORE_CAPABILITIES = [
     {
         icon: Scale,
-        title: "Finance & ZIMRA Statutories",
-        detail: "Double-entry multi-currency GL, VAT7 working files, PAYE P2, NSSA P4, ZIMDEF, SDF, QPDs & 4th Schedule SIA.",
+        title: "CFO Accounting & ZIMRA Statutories",
+        detail: "30/60/90 Cashflow Forecast, Budgets, Interactive Party GL, VAT7, ZIMRA $25k VAT Threshold Monitor, PAYE, NSSA, QPDs & SIA.",
     },
     {
-        icon: ShieldCheck,
-        title: "Governance, Compliance & Tenders",
-        detail: "PRAZ tender studio, compliance expiry radar, digital e-signatures, COBE Act registers & full audit trails.",
+        icon: Smartphone,
+        title: "4 Purpose-Built Mobile PWAs",
+        detail: "Installable apps for Clinician House Calls, Microfinance Borrowers, Real Estate Tenants & Logistics Transporters/Drivers.",
     },
     {
         icon: Sparkles,
-        title: "Built-In Enterprise AI",
-        detail: "OCR document capture, tender & supplier quote analysis, legal contract review & Board strategy briefs.",
+        title: "Built-In AI & Global Tour Guide",
+        detail: "Interactive AI Tour Guide & Onboarding Assistant, 100% AI GL Forensics, Legal AI Vault, Tender Analysis & CRM Coach.",
     },
     {
         icon: Globe,
-        title: "Multi-Branch & Multi-Currency",
-        detail: "Native USD, ZWG & ZAR operations with branch-scoped permissions and Head Office real-time consolidation.",
+        title: "Multi-Division & Multi-Currency",
+        detail: "Company → Divisions → Branches → Warehouses with Historical Transaction Division Reallocation & native USD, ZWG & ZAR.",
     },
 ];
 
@@ -178,12 +253,12 @@ const PLANS = [
         badge: "Regulated & Groups",
         description: "For microfinance houses, construction firms, law firms, agri-corporates & groups.",
         features: [
-            "Unlimited Branches, Warehouses & Users",
-            "Microfinance Suite (IFRS 9, RBZ & Client Mobile App)",
-            "Construction ERP (BOQs, IPCs, Site Stores, Gantt)",
-            "Law Firm Suite (LSZ Trust, 3-Way Recon & Legal AI)",
-            "Agriculture Suite (TIMB Tobacco, Fertiliser, Seed Co)",
-            "Board Strategy & OKRs + Dedicated Onboarding",
+            "Unlimited Divisions, Branches, Warehouses & Users",
+            "All 11 Industry Suites (Construction, MFI, Law, Audit, Real Estate, Wealth)",
+            "Medical, Dental & Wound Care + Installable House-Call App",
+            "Farming & Estates, TIMB Tobacco, Fertiliser Plant & Logistics 3PL",
+            "Board Strategy & OKRs + Historical Division Reallocation",
+            "Global AI Tour Guide + Dedicated Enterprise Onboarding",
         ],
         ctaLabel: "Contact Sales",
         href: "#contact",
@@ -601,10 +676,14 @@ export default function Landing({
                                 >
                                     <option>General Enterprise</option>
                                     <option>Construction &amp; Civil Engineering</option>
+                                    <option>Medical, Dental &amp; Mobile Wound Care Practice</option>
+                                    <option>Farming &amp; Agricultural Estate</option>
                                     <option>Microfinance Institution (RBZ)</option>
                                     <option>Law Firm / Company Secretary</option>
-                                    <option>Tobacco Contracting / Agriculture</option>
-                                    <option>Fertiliser / Seed / Agro-Inputs</option>
+                                    <option>Accounting &amp; External Audit Firm (PAAB/ICAZ)</option>
+                                    <option>Real Estate, Property Management &amp; Asset Management</option>
+                                    <option>Transport, Logistics 3PL &amp; Fuel Forecourt</option>
+                                    <option>Tobacco Contracting / Fertiliser / Seed / Agro-Inputs</option>
                                     <option>Manufacturing &amp; Retail</option>
                                 </select>
                             </label>

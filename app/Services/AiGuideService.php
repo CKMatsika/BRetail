@@ -437,4 +437,61 @@ final class AiGuideService
             'source' => 'guide',
         ];
     }
+
+    /**
+     * Public onboarding & registration assistant for prospective users setting up their workspace.
+     *
+     * @return array{answer: string, source: string}
+     */
+    public function askOnboarding(string $question, int $step = 0, ?string $selectedIndustry = null): array
+    {
+        $q = strtolower(trim($question));
+
+        $mistral = app(MistralClient::class);
+        if ($mistral->shouldUseAsPrimary()) {
+            $system = 'You are the Betterlink One ERP Onboarding Assistant helping a new organisation register. '
+                .'Answer warmly and clearly in 2-4 short sentences. Mention exact field tips where helpful. '
+                .'Return ONLY valid JSON: {"answer": "..."}. '
+                .'Key facts: Betterlink One supports USD, ZWG, and ZAR multi-currency; industry selection auto-recommends the right modules (Construction, Microfinance, Law Firm, Accounting & Audit, Real Estate, Asset Management, Farming & Estates, Medical/Dental/Wound Care, Logistics & Fuel, Manufacturing, Retail); users can add Divisions, branches, and extra modules anytime later in Company Settings or Modules; financial year start is MM-DD (e.g. 01-01 for Jan 1); ZIMRA VAT standard rate is 15.5% and VAT registration threshold is USD $25,000/12 months.';
+
+            $prompt = "Onboarding step index: {$step} (0=Owner Account, 1=Company & Industry, 2=Branch, Tax & Modules)\n"
+                ."Currently selected industry: ".($selectedIndustry ?: 'not chosen yet')."\n"
+                ."User question: {$question}";
+
+            $ai = $mistral->chatJson($prompt, $system, [], 7);
+            if (is_array($ai) && ! empty($ai['answer'])) {
+                return ['answer' => (string) $ai['answer'], 'source' => 'ai'];
+            }
+        }
+
+        if (str_contains($q, 'industry') || str_contains($q, 'which') || str_contains($q, 'sector') || str_contains($q, 'module')) {
+            return [
+                'answer' => 'Choose the industry closest to your core business (e.g., Construction, Farming & Estate, Medical/Dental/Wound Care, Law Firm, Microfinance, Real Estate, Logistics, Audit Firm, or General Retail). Betterlink One automatically recommends the best modules for that industry, and you can turn any extra module on or off anytime later under Modules.',
+                'source' => 'guide',
+            ];
+        }
+        if (str_contains($q, 'currency') || str_contains($q, 'usd') || str_contains($q, 'zwg') || str_contains($q, 'zig')) {
+            return [
+                'answer' => 'Set your primary reporting currency (most Zimbabwean organisations choose USD) as Base Currency, and tick any additional currencies you trade in (such as ZWG or ZAR). You can post multi-currency invoices, receipts, and bank accounts immediately after setup.',
+                'source' => 'guide',
+            ];
+        }
+        if (str_contains($q, 'division') || str_contains($q, 'branch') || str_contains($q, 'later')) {
+            return [
+                'answer' => 'Start with your primary branch and warehouse during registration. Once inside your workspace, go to Company Settings to add Organisational Divisions, extra branches, and even reallocate historical transactions across Divisions.',
+                'source' => 'guide',
+            ];
+        }
+        if (str_contains($q, 'vat') || str_contains($q, 'tax') || str_contains($q, 'zimra') || str_contains($q, 'financial year')) {
+            return [
+                'answer' => 'Enter your Financial Year Start as MM-DD (e.g. 01-01 for January 1) and your VAT rate (15.5% in Zimbabwe). If you are not yet VAT-registered, Betterlink One will automatically track your rolling 12-month sales and alert you as you approach the ZIMRA USD $25,000 VAT threshold.',
+                'source' => 'guide',
+            ];
+        }
+
+        return [
+            'answer' => 'Fill in your owner details, select your industry so Betterlink One auto-configures the right modules, and enter your main branch & base currency. Everything — including Divisions, extra modules, logo, and tax settings — can be customized anytime after you sign in.',
+            'source' => 'guide',
+        ];
+    }
 }
