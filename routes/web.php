@@ -421,6 +421,7 @@ Route::middleware(['auth', 'tenant', 'module:crm'])->controller(\App\Http\Contro
     Route::patch('/crm/leads/{id}', 'update')->whereNumber('id');
     Route::post('/crm/leads/{id}/activities', 'addActivity')->whereNumber('id');
     Route::post('/crm/leads/{id}/convert-customer', 'convertCustomer')->whereNumber('id');
+    Route::post('/crm/leads/{id}/ai-followup', 'aiFollowUp')->whereNumber('id');
     Route::delete('/crm/leads/{id}', 'destroy')->whereNumber('id');
 });
 

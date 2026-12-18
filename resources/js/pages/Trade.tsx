@@ -475,8 +475,10 @@ export default function Trade({
         (v) =>
             initialArea !== "purchasing" || v.product?.item_type !== "service",
     );
+    const urlParams = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+    const initialPartyParam = urlParams?.get("customer_id") || urlParams?.get("supplier_id") || "";
     const [area, setArea] = useState(initialArea);
-    const [party, setParty] = useState("");
+    const [party, setParty] = useState(initialPartyParam);
     const [editingCustomer, setEditingCustomer] = useState<Customer | null>(
         null,
     );
@@ -487,7 +489,6 @@ export default function Trade({
         null,
     );
     const [deleting, setDeleting] = useState(false);
-    const urlParams = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
     const initialTabParam = urlParams?.get("tab") || "";
     const initialStatusParam = urlParams?.get("status") || "all";
     const [search, setSearch] = useState("");

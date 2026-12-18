@@ -47,12 +47,17 @@ class CrmController
 
     public function convertCustomer(Request $request, string $id, CrmService $service)
     {
-        $result = $service->convertToCustomer($request->user(), (int) $id);
+        $result = $service->convertToCustomer($request->user(), (int) $id, $request->boolean('for_quote'));
 
         return response()->json([
             ...$result,
             'data' => $service->list($request->user()),
         ]);
+    }
+
+    public function aiFollowUp(Request $request, string $id, CrmService $service)
+    {
+        return response()->json($service->aiFollowUp($request->user(), (int) $id));
     }
 
     public function destroy(Request $request, string $id, CrmService $service)

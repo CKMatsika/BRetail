@@ -68,6 +68,13 @@ final class TradeSales
             $doc = $t->document($u, 'quote', [...collect($d)->except('items', 'currency', 'prices_include_vat')->all(), 'parent_id' => $revises, 'party_name' => $customer->name, 'currency_snapshot' => $converted['snapshot']], $items, PosMath::sum(array_column($items, 'net')), PosMath::sum(array_column($items, 'tax')), PosMath::sum(array_column($items, 'total')), $payload);
             Audit::record($revises ? 'sales.quote_revised' : 'sales.quote_created', (string) $doc->id);
 
+            // Auto-advance linked open CRM lead to 'proposal'
+            if (\Illuminate\Support\Facades\Schema::hasTable('crm_leads')) {
+                \App\Models\CrmLead::where('customer_id', $customer->id)
+                    ->whereIn('stage', ['new', 'contacted', 'qualified'])
+                    ->update(['stage' => 'proposal']);
+            }
+
             return $doc;
         });
     }
@@ -102,6 +109,19 @@ final class TradeSales
             $l = app(AccountingLedger::class);
             $cost = PosMath::sum(array_column($items, 'cost_value'), 4);
             $t->post($u, $doc, [$l->line('receivable', $q->total), $l->line('sales', '0', $q->net), $l->line('tax_payable', '0', $q->tax), $l->line('cogs', $cost), $l->line('inventory', '0', $cost)]);
+
+            // Auto-advance linked open CRM lead to 'won' when invoiced
+            if (\Illuminate\Support\Facades\Schema::hasTable('crm_leads')) {
+                $openLeads = \App\Models\CrmLead::where('customer_id', $q->customer_id)
+                    ->whereNotIn('stage', ['won', 'lost'])
+                    ->get();
+                foreach ($openLeads as $lead) {
+                    $lead->update([
+                        'stage' => 'won',
+                        'expected_value' => (float) $lead->expected_value > 0 ? $lead->expected_value : (float) $q->total,
+                    ]);
+                }
+            }
 
             return $doc;
         }, 3);
