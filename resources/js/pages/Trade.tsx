@@ -491,6 +491,8 @@ export default function Trade({
     const initialTabParam = urlParams?.get("tab") || "";
     const initialStatusParam = urlParams?.get("status") || "all";
     const [search, setSearch] = useState("");
+    const [showNewCustomerForm, setShowNewCustomerForm] = useState(false);
+    const [showAdvanceForm, setShowAdvanceForm] = useState(false);
     const [documentStatus, setDocumentStatus] = useState(initialStatusParam);
     const [d, setD] = useState(initial),
         [tab, setTab] = useState(
@@ -499,7 +501,7 @@ export default function Trade({
                 : initialArea === "backoffice"
                   ? "aging"
                   : initialArea === "sales"
-                    ? "customers"
+                    ? "invoices"
                     : "suppliers",
         ),
         [notice, setNotice] = useState(""),
@@ -701,7 +703,7 @@ export default function Trade({
         setDocumentStatus("all");
         navigate(
             next === "sales"
-                ? "customers"
+                ? "invoices"
                 : next === "purchasing"
                   ? "suppliers"
                   : "aging",
@@ -1377,6 +1379,58 @@ export default function Trade({
                     ))}
                 </ol>
             )}
+            {area === "sales" && (() => {
+                const openQuotes = d.documents.filter((x) => x.kind === "quote" && !x.quote_closed);
+                const unpaidInvs = d.documents.filter((x) => ["invoice", "opening_receivable"].includes(x.kind) && Number(x.outstanding ?? 0) > 0.0001);
+                const overdueInvs = unpaidInvs.filter((x) => Boolean(x.due_on) && String(x.due_on) < d.today);
+                const unallocCredits = d.documents.filter((x) => x.kind === "customer_receipt" && Number(x.unallocated_credit ?? 0) > 0.0001);
+                const sumField = (arr: Doc[], key: "total" | "outstanding" | "unallocated_credit") =>
+                    arr.reduce((s, x) => s + Number((x as any)[key] ?? 0), 0);
+                return (
+                    <div className="stat-grid" style={{ marginBottom: "1rem" }}>
+                        <section
+                            className="stat-card"
+                            style={{ cursor: "pointer", borderColor: tab === "quotes" ? "#0d5c46" : undefined }}
+                            onClick={() => { navigate("quotes"); }}
+                        >
+                            <div><span>Open Quotations</span><FileText size={17} /></div>
+                            <strong>{money(String(sumField(openQuotes, "total")), d.currency)}</strong>
+                            <small>{openQuotes.length} open quote(s) · Click to view</small>
+                        </section>
+                        <section
+                            className="stat-card"
+                            style={{ cursor: "pointer", borderColor: tab === "invoices" && documentStatus === "outstanding" ? "#0d5c46" : undefined }}
+                            onClick={() => { navigate("invoices"); setDocumentStatus("outstanding"); }}
+                        >
+                            <div><span>Awaiting Payment</span><CreditCard size={17} /></div>
+                            <strong>{money(String(sumField(unpaidInvs, "outstanding")), d.currency)}</strong>
+                            <small>{unpaidInvs.length} unpaid invoice(s)</small>
+                        </section>
+                        <section
+                            className="stat-card"
+                            style={{ cursor: "pointer", borderColor: tab === "invoices" && documentStatus === "overdue" ? "#b91c1c" : undefined }}
+                            onClick={() => { navigate("invoices"); setDocumentStatus("overdue"); }}
+                        >
+                            <div><span>Overdue Invoices</span><CreditCard size={17} /></div>
+                            <strong style={{ color: overdueInvs.length > 0 ? "#b91c1c" : "#065f46" }}>
+                                {money(String(sumField(overdueInvs, "outstanding")), d.currency)}
+                            </strong>
+                            <small>{overdueInvs.length} past due date</small>
+                        </section>
+                        <section
+                            className="stat-card"
+                            style={{ cursor: "pointer", borderColor: tab === "customer_receipts" ? "#0d5c46" : undefined }}
+                            onClick={() => { navigate("customer_receipts"); }}
+                        >
+                            <div><span>Unallocated Credits</span><CreditCard size={17} /></div>
+                            <strong style={{ color: "#0d5c46" }}>
+                                {money(String(sumField(unallocCredits, "unallocated_credit")), d.currency)}
+                            </strong>
+                            <small>{unallocCredits.length} overpayment / advance credit(s)</small>
+                        </section>
+                    </div>
+                );
+            })()}
             {area !== "backoffice" && (
                 <div className="trade-toolbar">
                     <label>
@@ -1503,6 +1557,17 @@ export default function Trade({
                 ) && (
                     <>
                         {tab === "customer_receipts" && can("sales.receive") && (
+                            <div style={{ marginBottom: "0.75rem", display: "flex", gap: 8, flexWrap: "wrap" }}>
+                                <button
+                                    type="button"
+                                    className="primary"
+                                    onClick={() => setShowAdvanceForm((v) => !v)}
+                                >
+                                    {showAdvanceForm ? "Hide Advance Receipt Form" : "+ Record Advance / Standalone Receipt"}
+                                </button>
+                            </div>
+                        )}
+                        {tab === "customer_receipts" && can("sales.receive") && showAdvanceForm && (
                             <Form
                                 key={"advance-receipt-" + (party || "all")}
                                 title="Raise advance / standalone customer receipt"
@@ -2131,6 +2196,20 @@ export default function Trade({
                 {tab === "customers" && (
                     <>
                         {can("sales.quote") && !editingCustomer && (
+                            <div style={{ marginBottom: "0.75rem", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+                                <span className="muted" style={{ fontSize: 13 }}>
+                                    Showing {d.customers.length} customer(s). Use the top <strong>Customer workspace</strong> dropdown on any tab to filter documents by customer.
+                                </span>
+                                <button
+                                    type="button"
+                                    className="primary"
+                                    onClick={() => setShowNewCustomerForm((v) => !v)}
+                                >
+                                    {showNewCustomerForm ? "Hide New Customer Form" : "+ Add New Customer"}
+                                </button>
+                            </div>
+                        )}
+                        {can("sales.quote") && !editingCustomer && showNewCustomerForm && (
                             <Form
                                 title="Create customer"
                                 fields={[
