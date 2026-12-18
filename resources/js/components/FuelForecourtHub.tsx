@@ -113,7 +113,7 @@ export default function FuelForecourtHub({ initialData }: { initialData?: FuelFo
                 <section className="stat-card"><div><span>Corporate Fleet Accounts</span><Users size={18} /></div><strong>{data.summary.active_fleet_accounts}</strong><small>Fuel coupons &amp; monthly B2B</small></section>
             </div>
 
-            <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+            <div className="erp-tabs" role="tablist">
                 {([["shifts", "1. Pump Shifts & Attendant Cash-Up"], ["dips", "2. Daily Tank Dipping & Variance"], ["tanks", "3. Underground Tanks & Deliveries"], ["fleets", "4. Corporate Fleet Accounts"]] as const).map(([k, l]) => (
                     <button key={k} className={tab === k ? "primary" : "secondary"} onClick={() => setTab(k)}>{l}</button>
                 ))}

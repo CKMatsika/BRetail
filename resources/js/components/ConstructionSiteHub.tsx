@@ -131,7 +131,7 @@ export default function ConstructionSiteHub({ initialData, canManage }: { initia
                 <div className="panel"><small className="muted">MAIN STORES / SITE STORES</small><div style={{ fontSize: 22, fontWeight: 700 }}>{mainStores.length} Main · {siteStores.length} Site</div></div>
             </div>
 
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            <div className="erp-tabs" role="tablist">
                 {[
                     { k: "reconcile", label: `BOQ Reconciliation (${data.reconciliation.length})`, icon: Boxes },
                     { k: "movements", label: `Issue & Transfer Log (${data.issues.length})`, icon: ArrowRightLeft },

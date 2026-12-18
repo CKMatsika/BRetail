@@ -414,7 +414,7 @@ export default function StatutoriesHub({
             {error && <div className="panel" style={{ background: "#fef2f2", borderColor: "#fca5a5", color: "#991b1b" }}>{error}</div>}
 
             {/* Navigation Tabs */}
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            <div className="erp-tabs" role="tablist">
                 {[
                     { k: "overview", label: "Overview & Deadlines", icon: CalendarClock },
                     { k: "vat", label: "VAT & Working Files (VAT7)", icon: FileSpreadsheet },

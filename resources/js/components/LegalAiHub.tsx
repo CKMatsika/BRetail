@@ -104,7 +104,7 @@ export default function LegalAiHub({ initialData, canManage }: { initialData?: L
             {notice && <div className="panel" style={{ background: "#ecfdf5", borderColor: "#6ee7b7", color: "#065f46" }}>{notice}</div>}
             {error && <div className="panel" style={{ background: "#fef2f2", borderColor: "#fca5a5", color: "#991b1b" }}>{error}</div>}
 
-            <div style={{ display: "flex", gap: 8 }}>
+            <div className="erp-tabs" role="tablist">
                 <button type="button" className={tab === "vault" ? "primary" : "secondary"} onClick={() => setTab("vault")} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
                     <FileText size={15} /> Matter Vault &amp; Contract Review ({data.vault_documents.length})
                 </button>

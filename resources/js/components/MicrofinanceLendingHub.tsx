@@ -436,7 +436,7 @@ export default function MicrofinanceLendingHub({
                 </section>
             </div>
 
-            <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+            <div className="erp-tabs" role="tablist">
                 {(
                     [
                         ["loans", "1. Loans & Credit Approvals"],

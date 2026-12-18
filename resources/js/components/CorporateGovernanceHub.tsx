@@ -133,7 +133,7 @@ export default function CorporateGovernanceHub({ initialData, canManage }: { ini
                 <div className="panel"><small className="muted">LITIGATION PROVISIONS (CFO)</small><div style={{ fontSize: 22, fontWeight: 700, color: "#b45309" }}>{cur} {fmt(data.summary.contingent_provisions)}</div></div>
             </div>
 
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            <div className="erp-tabs" role="tablist">
                 {[
                     { k: "contracts", label: `Contracts & Renewals (${data.contracts.length})`, icon: FileText },
                     { k: "meetings", label: `Board, AGM & Resolutions (${data.meetings.length})`, icon: Calendar },

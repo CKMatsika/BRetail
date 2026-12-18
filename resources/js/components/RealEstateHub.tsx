@@ -103,7 +103,7 @@ export default function RealEstateHub({ initialData }: { initialData?: RealEstat
                 <section className="stat-card"><div><span>Stand / Unit Sales</span><KeyRound size={18} /></div><strong>${data.summary.stand_sales_value_usd.toLocaleString()}</strong><small>{data.summary.open_tickets} open maintenance tickets</small></section>
             </div>
 
-            <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+            <div className="erp-tabs" role="tablist">
                 {([
                     ["properties", "1. Properties & Units"],
                     ["leases_roll", "2. Leases, Tenant App & Rent Roll"],

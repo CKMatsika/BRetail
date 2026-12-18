@@ -173,7 +173,7 @@ export default function AuditPracticeHub({ initialData }: { initialData?: AuditP
                 <section className="stat-card"><div><span>Unadjusted SUM / Passes</span><KeyRound size={18} /></div><strong>${data.summary.unadjusted_sum_usd.toLocaleString()}</strong><small>{data.summary.active_auditor_passes} active auditor portals</small></section>
             </div>
 
-            <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+            <div className="erp-tabs" role="tablist">
                 {([
                     ["clients", "1. Client Portfolio & Statutory Radar"],
                     ["engagements", "2. ISA Engagements, Materiality & WPs"],

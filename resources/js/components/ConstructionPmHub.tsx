@@ -157,7 +157,7 @@ export default function ConstructionPmHub({ initialData, canManage }: { initialD
                 </div>
             )}
 
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            <div className="erp-tabs" role="tablist">
                 {[
                     { k: "gantt", label: `Gantt & Delays (${data.gantt_tasks.length})`, icon: CalendarRange },
                     { k: "risks", label: `Risk Register (${data.risks.length})`, icon: ShieldAlert },

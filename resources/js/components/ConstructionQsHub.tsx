@@ -108,7 +108,7 @@ export default function ConstructionQsHub({ initialData, canManage }: { initialD
                         <div className="panel"><small className="muted">CERTIFIED TO DATE (IPCs)</small><div style={{ fontSize: 22, fontWeight: 700, color: "#145e4b" }}>{cur} {fmt(data.total_certified)}</div></div>
                     </div>
 
-                    <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                    <div className="erp-tabs" role="tablist">
                         {[
                             { k: "boq", label: `Master BOQ (${data.boq_items.length})`, icon: FileSpreadsheet },
                             { k: "ipcs", label: `Measured Work & IPCs (${data.ipcs.length})`, icon: Calculator },

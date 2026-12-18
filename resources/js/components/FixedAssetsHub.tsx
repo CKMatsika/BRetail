@@ -481,7 +481,7 @@ export default function FixedAssetsHub({ initialData, canManage }: { initialData
                     </div>
 
                     {/* Sub-Tabs: Fuel | Tyres | Service & Parts | Live Tracking | Settings */}
-                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", borderBottom: "1px solid #e2e8f0", paddingBottom: 10, marginBottom: 14 }}>
+                    <div className="erp-tabs" role="tablist">
                         <button className={`btn ${assetTab === "fuel" ? "primary" : "ghost"}`} onClick={() => setAssetTab("fuel")}>
                             <Fuel size={14} /> Fuel ({active.fuel_logs?.length ?? 0})
                         </button>

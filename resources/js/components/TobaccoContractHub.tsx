@@ -127,7 +127,7 @@ export default function TobaccoContractHub({ initialData }: { initialData?: Toba
                 <section className="stat-card"><div><span>Stop-Order Recovered</span><ClipboardCheck size={18} /></div><strong>${data.summary.total_recovered_usd.toLocaleString()}</strong><small>Outstanding: ${data.summary.outstanding_grower_debt_usd.toLocaleString()}</small></section>
             </div>
 
-            <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+            <div className="erp-tabs" role="tablist">
                 {([["growers", "1. TIMB Growers & Compliance"], ["inputs", "2. Input Packages (Depot → GL)"], ["agronomy", "3. Field Agronomy Visits"], ["floor", "4. Sales Floor Bales & Stop-Order"]] as const).map(([k, l]) => (
                     <button key={k} className={tab === k ? "primary" : "secondary"} onClick={() => setTab(k)}>{l}</button>
                 ))}

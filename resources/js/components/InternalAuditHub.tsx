@@ -114,7 +114,7 @@ export default function InternalAuditHub({ initialData }: { initialData?: Intern
                 <section className="stat-card"><div><span>Remediated Findings</span><CheckCircle2 size={18} /></div><strong>{data.summary.remediated_count}</strong><small>Verified closed for Audit Committee</small></section>
             </div>
 
-            <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+            <div className="erp-tabs" role="tablist">
                 {([
                     ["findings", "1. Audit Findings & Remediation Tracker"],
                     ["plan_controls", "2. Risk-Based Annual Audit Plan"],

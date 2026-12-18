@@ -94,7 +94,7 @@ export default function AssetManagementHub({ initialData }: { initialData?: Asse
                 <section className="stat-card"><div><span>Fee Revenue Billed</span><ShieldCheck size={18} /></div><strong>${data.summary.fee_revenue_usd.toLocaleString()}</strong><small>Auto-posted to GL</small></section>
             </div>
 
-            <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+            <div className="erp-tabs" role="tablist">
                 {([
                     ["mandates", "1. Funds, Mandates & IPEC Compliance"],
                     ["holdings", "2. Multi-Asset Holdings (ZSE / VFEX / PA)"],

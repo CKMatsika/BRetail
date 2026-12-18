@@ -249,7 +249,7 @@ export default function LegalPracticeHub({ initialData, canManage }: { initialDa
                 )}
             </div>
 
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            <div className="erp-tabs" role="tablist">
                 {[
                     { k: "matters", label: `Matters (${data.matters.length})`, icon: Briefcase },
                     { k: "diary", label: `Court & Filing Diary (${data.court_dates.length})`, icon: CalendarClock },

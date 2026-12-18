@@ -694,7 +694,7 @@ export default function StrategyHub({
             </div>
 
             {/* Navigation Tabs */}
-            <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+            <div className="erp-tabs" role="tablist">
                 {(
                     [
                         ["scorecard", "1. Executive Scorecard & Pillars"],

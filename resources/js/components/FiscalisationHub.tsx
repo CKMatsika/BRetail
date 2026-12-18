@@ -423,7 +423,7 @@ export default function FiscalisationHub({ canManage }: { canManage: boolean }) 
                 )}
 
                 {/* Navigation Tabs */}
-                <div style={{ display: "flex", gap: 8, marginTop: 14, flexWrap: "wrap", borderBottom: "1px solid var(--border)", paddingBottom: 10 }}>
+                <div className="erp-tabs" role="tablist">
                     {[
                         { id: "overview", label: "Overview & Fiscal Day" },
                         { id: "receipts", label: `Fiscal Receipts (${data?.receipts.length ?? 0})` },

@@ -2270,3 +2270,112 @@ input[type="radio"] {
         align-items: flex-start;
     }
 }
+
+
+/* ==========================================================================
+   Global Underline Tab Bar System (Betterlink One)
+   Replaces boxy lined-up buttons with sleek, single-row underline tabs
+   ========================================================================== */
+.workspace .erp-tabs,
+.workspace .trade-areas,
+.workspace .finance-tabs,
+.workspace .report-view-tabs {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 2px;
+    border-bottom: 2px solid var(--line, #e2e8f0);
+    padding: 0 !important;
+    margin: 0 0 14px 0 !important;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+.workspace .erp-tabs::-webkit-scrollbar,
+.workspace .trade-areas::-webkit-scrollbar,
+.workspace .finance-tabs::-webkit-scrollbar,
+.workspace .report-view-tabs::-webkit-scrollbar {
+    display: none;
+}
+
+.workspace .erp-tabs button,
+.workspace .trade-areas button,
+.workspace .finance-tabs button,
+.workspace .report-view-tabs button,
+.workspace .finance .finance-tabs button,
+.workspace .finance .report-view-tabs button {
+    position: relative;
+    flex: 0 0 auto;
+    white-space: nowrap;
+    background: transparent !important;
+    border: none !important;
+    border-bottom: 2.5px solid transparent !important;
+    border-radius: 6px 6px 0 0 !important;
+    margin-bottom: -2px;
+    padding: 10px 14px !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    color: var(--muted, #64748b) !important;
+    box-shadow: none !important;
+    cursor: pointer;
+    transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.workspace .erp-tabs button:hover,
+.workspace .trade-areas button:hover,
+.workspace .finance-tabs button:hover,
+.workspace .report-view-tabs button:hover {
+    color: var(--erp-ink, #0f172a) !important;
+    background: rgba(13, 92, 70, 0.05) !important;
+}
+
+.workspace .erp-tabs button.active,
+.workspace .erp-tabs button.selected,
+.workspace .erp-tabs button.primary,
+.workspace .trade-areas button.selected,
+.workspace .trade-areas button[aria-current="page"],
+.workspace .finance-tabs button.selected,
+.workspace .finance .finance-tabs button.selected,
+.workspace .report-view-tabs button.selected,
+.workspace .finance .report-view-tabs button.selected {
+    color: #0d5c46 !important;
+    background: rgba(13, 92, 70, 0.06) !important;
+    border-bottom: 2.5px solid #0d5c46 !important;
+    font-weight: 700 !important;
+}
+
+.workspace.dark .erp-tabs button.active,
+.workspace.dark .erp-tabs button.selected,
+.workspace.dark .erp-tabs button.primary,
+.workspace.dark .trade-areas button.selected,
+.workspace.dark .finance-tabs button.selected,
+.workspace.dark .report-view-tabs button.selected {
+    color: #34d399 !important;
+    border-bottom-color: #34d399 !important;
+    background: rgba(52, 211, 153, 0.08) !important;
+}
+
+.workspace .erp-tabs .tab-badge {
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(13, 92, 70, 0.12);
+    color: #0d5c46;
+}
+
+/* Above-the-fold compactness: tighter KPI cards & panel headers */
+.workspace .stat-grid,
+.workspace .stats-grid {
+    gap: 12px;
+    margin: 8px 0 10px 0;
+}
+.workspace .stat-card {
+    padding: 13px 16px !important;
+}
+.workspace .stat-card > strong {
+    font-size: 22px !important;
+    margin: 4px 0 2px !important;
+}

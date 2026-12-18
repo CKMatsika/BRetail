@@ -120,7 +120,7 @@ export default function FertiliserPlantHub({ initialData }: { initialData?: Fert
                 <section className="stat-card"><div><span>Soil Tests &amp; Prescriptions</span><Sprout size={18} /></div><strong>{data.summary.soil_tests_count}</strong><small>Farm-to-blend agronomy</small></section>
             </div>
 
-            <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+            <div className="erp-tabs" role="tablist">
                 {([["landed", "1. Import Landed Costing"], ["coa", "2. N-P-K-S Batch CoA"], ["dispatch", "3. Weighbridge Dispatch"], ["soil", "4. Soil Tests & Blends"]] as const).map(([k, l]) => (
                     <button key={k} className={tab === k ? "primary" : "secondary"} onClick={() => setTab(k)}>{l}</button>
                 ))}

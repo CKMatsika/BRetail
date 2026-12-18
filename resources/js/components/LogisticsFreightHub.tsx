@@ -183,7 +183,7 @@ export default function LogisticsFreightHub({ initialData }: { initialData?: Fre
                 <section className="stat-card"><div><span>Active 3PL Warehouse Lots</span><Boxes size={18} /></div><strong>{data.summary.active_3pl_storage}</strong><small>Daily/MT storage billing</small></section>
             </div>
 
-            <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+            <div className="erp-tabs" role="tablist">
                 {([
                     ["loads", "1. Load Board & Bids"],
                     ["clearing", "2. ZIMRA Clearing & Demurrage"],
