@@ -64,6 +64,26 @@ return [
                 'documents', 'signatures', 'statutories', 'compliance', 'strategy', 'hr', 'payroll', 'reports',
             ],
         ],
+        'farm_estate' => [
+            'label' => 'Farming & Agricultural Estate (Small-Scale to Commercial)',
+            'tagline' => 'Land blocks & irrigation, seasonal crop budgets, livestock/dairy/poultry herds, store-to-field input costing, harvest yields & TIMB/agro integration.',
+            'statutory_sector' => 'agriculture',
+            'attributes' => ['Crop / Enterprise', 'Season', 'Grade', 'Unit'],
+            'recommended_modules' => [
+                'farm_estate', 'agri_tobacco', 'inventory', 'sales', 'purchasing', 'accounting',
+                'currencies', 'assets', 'hr', 'payroll', 'statutories', 'reports',
+            ],
+        ],
+        'medical_practice' => [
+            'label' => 'Medical Practice, Dental Clinic, Surgery & Mobile Wound Care',
+            'tagline' => 'Patient EMR, dental & wound care tracking with serial healing photos, mobile kit-bag consumables auto-deduction, Medical Aid + Co-pay split billing & Mobile House-Call App.',
+            'statutory_sector' => 'healthcare',
+            'attributes' => ['Specialty', 'Sterile Pack / Batch', 'Expiry Date', 'Unit'],
+            'recommended_modules' => [
+                'medical_practice', 'inventory', 'sales', 'purchasing', 'accounting',
+                'currencies', 'crm', 'documents', 'hr', 'payroll', 'statutories', 'reports',
+            ],
+        ],
         'construction' => [
             'label' => 'Construction & Civil Engineering',
             'tagline' => 'Surveys, BOQs, Measured Work & IPCs, Site Stores, Gantt Charts, Delays, QA/QC, SHEQ/HIRA & Handovers.',

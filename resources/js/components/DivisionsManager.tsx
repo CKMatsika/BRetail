@@ -39,6 +39,69 @@ export default function DivisionsManager({ canManage }: { canManage: boolean }) 
         invoice_prefix: "",
     });
 
+    const [viewMode, setViewMode] = useState<"structure" | "reallocate">("structure");
+    const [txSource, setTxSource] = useState<"trade_documents" | "purchase_orders" | "pos_sales" | "journal_entries">("trade_documents");
+    const [txFilterDiv, setTxFilterDiv] = useState<string>("unallocated");
+    const [txRows, setTxRows] = useState<Array<{ id: number; type: string; number: string; date: string; party: string; amount: number; division_id: number | null; division_label: string }>>([]);
+    const [selectedIds, setSelectedIds] = useState<number[]>([]);
+    const [targetDivisionId, setTargetDivisionId] = useState<string>("");
+    const [loadingTx, setLoadingTx] = useState(false);
+
+    const loadTransactions = async (src = txSource, filterDiv = txFilterDiv) => {
+        setLoadingTx(true);
+        try {
+            const res = await fetch(`/company/divisions/transactions?source=${encodeURIComponent(src)}&division_id=${encodeURIComponent(filterDiv)}`, {
+                headers: { Accept: "application/json" },
+            });
+            if (res.ok) {
+                const j = await res.json();
+                setTxRows(j.data?.rows || []);
+                setSelectedIds([]);
+            }
+        } finally {
+            setLoadingTx(false);
+        }
+    };
+
+    useEffect(() => {
+        if (viewMode === "reallocate") {
+            void loadTransactions(txSource, txFilterDiv);
+        }
+    }, [viewMode, txSource, txFilterDiv]);
+
+    const runReallocation = async () => {
+        if (!selectedIds.length) return;
+        setBusy(true);
+        setNotice(null);
+        setError(null);
+        try {
+            const res = await fetch("/company/divisions/reallocate", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Accept: "application/json",
+                    "X-CSRF-TOKEN": csrf(),
+                },
+                body: JSON.stringify({
+                    source: txSource,
+                    ids: selectedIds,
+                    division_id: targetDivisionId ? Number(targetDivisionId) : null,
+                }),
+            });
+            const j = await res.json();
+            if (!res.ok) {
+                setError(j.message || "Failed to reallocate transactions.");
+            } else {
+                setNotice(j.message || "Transactions reallocated successfully.");
+                await loadTransactions(txSource, txFilterDiv);
+            }
+        } catch {
+            setError("Network error while reallocating transactions.");
+        } finally {
+            setBusy(false);
+        }
+    };
+
     const load = async () => {
         const res = await fetch("/divisions", { headers: { Accept: "application/json" } });
         if (res.ok) {
@@ -127,6 +190,98 @@ export default function DivisionsManager({ canManage }: { canManage: boolean }) 
             )}
 
             {divisions.length > 0 && (
+                <div className="erp-tabs" style={{ marginTop: 14, marginBottom: 14 }}>
+                    <button type="button" className={`erp-tab${viewMode === "structure" ? " is-active" : ""}`} onClick={() => setViewMode("structure")}>
+                        Divisions & Branch Assignment
+                    </button>
+                    <button type="button" className={`erp-tab${viewMode === "reallocate" ? " is-active" : ""}`} onClick={() => setViewMode("reallocate")}>
+                        Reallocate Historical Transactions
+                    </button>
+                </div>
+            )}
+
+            {viewMode === "reallocate" && divisions.length > 0 && (
+                <div style={{ marginTop: 8 }}>
+                    <p className="muted" style={{ fontSize: 12.5, marginBottom: 10 }}>
+                        Reassign already-posted invoices, receipts, bills, purchase orders, POS sales, or journals to the right Division without restarting or altering any financial amounts. Linked GL journal entries are synced automatically.
+                    </p>
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 12 }}>
+                        <select value={txSource} onChange={(e) => setTxSource(e.target.value as any)} style={{ padding: "7px 10px", borderRadius: 6, border: "1px solid #cbd5e1" }}>
+                            <option value="trade_documents">Invoices, Quotes, Receipts & Supplier Bills</option>
+                            <option value="purchase_orders">Purchase Orders</option>
+                            <option value="pos_sales">POS Sales</option>
+                            <option value="journal_entries">General Ledger Journals</option>
+                        </select>
+                        <select value={txFilterDiv} onChange={(e) => setTxFilterDiv(e.target.value)} style={{ padding: "7px 10px", borderRadius: 6, border: "1px solid #cbd5e1" }}>
+                            <option value="unallocated">Unallocated (No Division)</option>
+                            <option value="all">All Transactions</option>
+                            {divisions.map((d) => (
+                                <option key={d.id} value={String(d.id)}>Currently in: {d.code} — {d.name}</option>
+                            ))}
+                        </select>
+                        <select value={targetDivisionId} onChange={(e) => setTargetDivisionId(e.target.value)} style={{ padding: "7px 10px", borderRadius: 6, border: "1px solid #0d5c46" }}>
+                            <option value="">Target: Unallocated / Corporate HQ</option>
+                            {divisions.map((d) => (
+                                <option key={d.id} value={String(d.id)}>Move to: {d.code} — {d.name}</option>
+                            ))}
+                        </select>
+                        <button type="button" className="primary" disabled={!canManage || busy || selectedIds.length === 0} onClick={() => void runReallocation()}>
+                            Reallocate {selectedIds.length} Selected
+                        </button>
+                    </div>
+
+                    <div className="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th style={{ width: 34 }}>
+                                        <input
+                                            type="checkbox"
+                                            checked={txRows.length > 0 && selectedIds.length === txRows.length}
+                                            onChange={(e) => setSelectedIds(e.target.checked ? txRows.map((r) => r.id) : [])}
+                                            style={{ width: "auto" }}
+                                        />
+                                    </th>
+                                    <th>Number</th>
+                                    <th>Type</th>
+                                    <th>Date</th>
+                                    <th>Party / Description</th>
+                                    <th>Amount</th>
+                                    <th>Current Division</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {loadingTx ? (
+                                    <tr><td colSpan={7} className="muted">Loading historical transactions…</td></tr>
+                                ) : txRows.length === 0 ? (
+                                    <tr><td colSpan={7} className="muted">No transactions match this filter.</td></tr>
+                                ) : (
+                                    txRows.map((r) => (
+                                        <tr key={r.id}>
+                                            <td>
+                                                <input
+                                                    type="checkbox"
+                                                    checked={selectedIds.includes(r.id)}
+                                                    onChange={(e) => setSelectedIds(e.target.checked ? [...selectedIds, r.id] : selectedIds.filter((id) => id !== r.id))}
+                                                    style={{ width: "auto" }}
+                                                />
+                                            </td>
+                                            <td><strong>{r.number}</strong></td>
+                                            <td><span className="pill">{r.type}</span></td>
+                                            <td>{r.date}</td>
+                                            <td>{r.party}</td>
+                                            <td>{r.amount ? r.amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}</td>
+                                            <td><strong>{r.division_label}</strong></td>
+                                        </tr>
+                                    ))
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            )}
+
+            {viewMode === "structure" && divisions.length > 0 && (
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: "1rem" }}>
                     <div className="table-wrap">
                         <table>

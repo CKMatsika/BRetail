@@ -133,6 +133,12 @@ class WorkspaceController
         if ($section === 'real_estate_property' && $r->user()->canDo('property.view')) {
             $data['real_estate_data'] = app(\App\Services\Suite\RealEstateService::class)->dashboard($r->user());
         }
+        if ($section === 'farm_estate') {
+            $data['farm_estate_data'] = app(\App\Services\Suite\FarmEstateService::class)->overview();
+        }
+        if ($section === 'medical_practice') {
+            $data['medical_practice_data'] = app(\App\Services\Suite\MedicalPracticeService::class)->overview();
+        }
         if ($section === 'asset_management' && $r->user()->canDo('asset_mgmt.view')) {
             $data['asset_mgmt_data'] = app(\App\Services\Suite\AssetManagementService::class)->dashboard($r->user());
         }

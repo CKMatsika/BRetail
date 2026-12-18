@@ -618,3 +618,38 @@ Route::middleware(['auth','tenant','module:payroll'])->group(function () {
     Route::get('/payroll/runs/{runId}/lines/{lineId}/payslip', [\App\Http\Controllers\PayrollController::class, 'payslip']);
     Route::post('/payroll/runs/{runId}/lines/{lineId}/payslip/email', [\App\Http\Controllers\PayrollController::class, 'emailPayslip']);
 });
+
+
+// Farm & Agricultural Estates
+Route::get('/farm_estate', [WorkspaceController::class, 'page'])->defaults('section', 'farm_estate')->middleware(['auth', 'tenant', 'module:farm_estate']);
+Route::middleware(['auth', 'tenant', 'module:farm_estate'])->prefix('farm-estate')->controller(\App\Http\Controllers\FarmEstateController::class)->group(function () {
+    Route::get('/overview', 'overview');
+    Route::post('/blocks', 'storeBlock');
+    Route::post('/seasons', 'storeSeason');
+    Route::post('/herds', 'storeHerd');
+    Route::post('/operations', 'storeOperation');
+});
+
+// Medical, Dental, Surgery & Mobile Wound Care Practice
+Route::get('/medical_practice', [WorkspaceController::class, 'page'])->defaults('section', 'medical_practice')->middleware(['auth', 'tenant', 'module:medical_practice']);
+Route::middleware(['auth', 'tenant', 'module:medical_practice'])->prefix('medical-practice')->controller(\App\Http\Controllers\MedicalPracticeController::class)->group(function () {
+    Route::get('/overview', 'overview');
+    Route::post('/patients', 'storePatient');
+    Route::post('/appointments', 'storeAppointment');
+    Route::post('/encounters', 'storeEncounter');
+    Route::patch('/encounters/{id}/claim', 'updateClaimStatus')->whereNumber('id');
+});
+
+// Installable Mobile Clinician House-Call App (PWA)
+Route::prefix('clinic-app/{slug}')->controller(\App\Http\Controllers\ClinicMobileAppController::class)->group(function () {
+    Route::get('/', 'show');
+    Route::get('/bootstrap', 'bootstrap');
+    Route::post('/patients', 'createPatient')->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class, \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class]);
+    Route::post('/house-call', 'recordHouseCall')->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class, \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class]);
+});
+
+// Historical Transaction Division Reallocation
+Route::middleware(['auth', 'tenant'])->prefix('company/divisions')->controller(\App\Http\Controllers\DivisionReallocationController::class)->group(function () {
+    Route::get('/transactions', 'transactions');
+    Route::post('/reallocate', 'reallocate');
+});

@@ -201,6 +201,35 @@ final class AiGuideService
                 ],
                 'keywords' => ['hr', 'payroll', 'salary', 'staff', 'employee', 'leave', 'payslip'],
             ],
+            'farm_estate' => [
+                'title' => 'Farm & Agricultural Estate',
+                'href' => '/farm_estate',
+                'summary' => 'Manage farm blocks/paddocks, seasonal crops, livestock & poultry herds, store-to-field input costing, harvest yields, and live TIMB Tobacco & Fertiliser integration.',
+                'highlights' => [
+                    'Register blocks/fields with hectarage & irrigation type, then run crop seasons with Cost-per-Ha tracking.',
+                    'Track cattle, dairy, broilers, layers, pigs & vaccination schedules.',
+                    'Syncs directly with Tobacco TIMB and Fertiliser Plant modules.',
+                ],
+                'quick_prompts' => [
+                    'How do I log seed or fertiliser issued to a farm block?',
+                    'Where do I track livestock herds and vaccinations?',
+                ],
+                'keywords' => ['farm', 'estate', 'crop', 'livestock', 'poultry', 'cattle', 'harvest', 'hectare', 'agriculture'],
+            ],
+            'medical_practice' => [
+                'title' => 'Medical, Dental & Wound Care Practice',
+                'href' => '/medical_practice',
+                'summary' => 'Patient EMR, Dental & Wound Care procedures with camera healing photos, Mobile Kit-Bag consumables, Medical Aid + Cash split billing, and the Installable Mobile House-Call App.',
+                'highlights' => [
+                    'Copy or open the Mobile House-Call App (PWA) link at the top to use on a phone during house calls.',
+                    'Record wound dimensions, snap progress photos, log dressings used, and split-bill Medical Aid (CIMAS/PSMAS/First Mutual) + patient co-pay.',
+                ],
+                'quick_prompts' => [
+                    'How do I open the Mobile House-Call App on my phone?',
+                    'How do I split-bill Medical Aid and patient co-payment?',
+                ],
+                'keywords' => ['medical', 'clinic', 'dental', 'surgery', 'wound', 'house call', 'patient', 'medical aid', 'cimas', 'psmas'],
+            ],
         ];
     }
 
@@ -273,10 +302,10 @@ final class AiGuideService
                 'tip' => 'Open Accounting & Finance to post correctional journals, run bank reconciliations, review budgets, and view 30/60/90-day cashflow forecasts.',
             ],
             [
-                'keywords' => ['division', 'divisions', 'company setting', 'policy', 'logo'],
-                'label' => 'Open Company Settings',
+                'keywords' => ['division', 'divisions', 'reallocate', 'historical', 'company setting', 'policy', 'logo'],
+                'label' => 'Open Company Settings (Divisions & Reallocation)',
                 'href' => '/company',
-                'tip' => 'Open Company Settings to manage Organisational Divisions, company logo, VAT/TIN numbers, and Direct Invoice / Direct GRV policies.',
+                'tip' => 'Open Company Settings → Organisational Divisions → "Reallocate Historical Transactions" tab to bulk-assign past invoices, receipts, bills, POS sales, and journals to Divisions without restarting them.',
             ],
             [
                 'keywords' => ['crm', 'lead', 'deal', 'pipeline'],

@@ -47,4 +47,6 @@ return [
     'internal_audit' => ['name' => 'Internal Audit, Controls Testing & AI GL Forensics', 'phase' => 22, 'available' => true, 'depends' => ['accounting']],
     'real_estate_property' => ['name' => 'Real Estate, Property Management, EACZ Trust, Developments & Tenant App', 'phase' => 23, 'available' => true, 'depends' => ['accounting']],
     'asset_management' => ['name' => 'Asset Management, Wealth Funds, NAV & IPEC/SECZ Compliance', 'phase' => 23, 'available' => true, 'depends' => ['accounting']],
+    'farm_estate' => ['name' => 'Farming & Agricultural Estates (Blocks, Crops, Livestock, Costing & Harvest)', 'phase' => 24, 'available' => true, 'depends' => ['branches', 'inventory', 'accounting']],
+    'medical_practice' => ['name' => 'Medical, Dental, Surgery & Mobile Wound Care Practice (EMR & House-Call App)', 'phase' => 24, 'available' => true, 'depends' => ['inventory', 'accounting']],
 ];

@@ -40,6 +40,8 @@ import AuditPracticeHub, { AuditPracticeData } from "../components/AuditPractice
 import InternalAuditHub, { InternalAuditData } from "../components/InternalAuditHub";
 import RealEstateHub, { RealEstateData } from "../components/RealEstateHub";
 import AssetManagementHub, { AssetManagementData } from "../components/AssetManagementHub";
+import FarmEstateHub, { FarmEstateData } from "../components/FarmEstateHub";
+import MedicalPracticeHub, { MedicalPracticeData } from "../components/MedicalPracticeHub";
 import DivisionsManager from "../components/DivisionsManager";
 import { CommandCenterBar } from "../components/CommandCenterBar";
 import { ActionRemindersPortlet } from "../components/ActionRemindersPortlet";
@@ -247,6 +249,8 @@ const nav = [
     { key: "internal_audit", label: "Internal Audit & AI Forensics", icon: ShieldCheck, permission: "internal_audit.view" },
     { key: "real_estate_property", label: "Real Estate & Property", icon: Building2, permission: "property.view" },
     { key: "asset_management", label: "Asset Management & Funds", icon: Landmark, permission: "asset_mgmt.view" },
+    { key: "farm_estate", label: "Farm & Agricultural Estate", icon: Layers, permission: "inventory.view" },
+    { key: "medical_practice", label: "Medical, Dental & Wound Care", icon: Activity, permission: "inventory.view" },
     { key: "manufacturing", label: "Manufacturing", icon: Factory, permission: "manufacturing.view" },
     {
         key: "sales",
@@ -355,6 +359,8 @@ const navigationOrder = [
     "internal_audit",
     "real_estate_property",
     "asset_management",
+    "farm_estate",
+    "medical_practice",
     "inventory",
     "manufacturing",
     "loyalty",
@@ -1731,6 +1737,12 @@ export default function Workspace(p: Props) {
                     )}
                     {p.section === "asset_management" && (
                         <AssetManagementHub initialData={p.asset_mgmt_data} />
+                    )}
+                    {p.section === "farm_estate" && (p as any).farm_estate_data && (
+                        <FarmEstateHub initial={(p as any).farm_estate_data} />
+                    )}
+                    {p.section === "medical_practice" && (p as any).medical_practice_data && (
+                        <MedicalPracticeHub initial={(p as any).medical_practice_data} />
                     )}
                     {p.section === "audit" && (
                         <section className="panel">
