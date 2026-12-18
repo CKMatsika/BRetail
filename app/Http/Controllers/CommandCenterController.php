@@ -184,7 +184,7 @@ class CommandCenterController
                     'count' => $overdueCount,
                     'label' => 'Overdue Customer Invoices',
                     'detail' => '$'.number_format($overdueTotal, 2).' past due date',
-                    'url' => '/sales',
+                    'url' => '/sales?tab=invoices&status=overdue',
                 ];
             }
 
@@ -218,7 +218,7 @@ class CommandCenterController
                     'count' => $unallocCount,
                     'label' => 'Unallocated Customer Credits',
                     'detail' => '$'.number_format($unallocTotal, 2).' ready to allocate to invoices',
-                    'url' => '/sales',
+                    'url' => '/sales?tab=customer_receipts',
                 ];
             }
         }
@@ -236,7 +236,7 @@ class CommandCenterController
                     'count' => $pendingPos,
                     'label' => 'Purchase Orders Awaiting Approval',
                     'detail' => 'Review & approve draft POs',
-                    'url' => '/purchasing',
+                    'url' => '/purchasing?tab=orders',
                 ];
             }
         }

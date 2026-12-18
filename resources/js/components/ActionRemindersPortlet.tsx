@@ -54,12 +54,12 @@ export function ActionRemindersPortlet() {
                         <strong style={{ color: kpis.net_profit_ytd_usd >= 0 ? "#065f46" : "#b91c1c" }}>{fmt(kpis.net_profit_ytd_usd)}</strong>
                         <small>Net Margin: {kpis.net_margin_pct}%</small>
                     </section>
-                    <section className="stat-card" style={{ cursor: "pointer" }} onClick={() => router.visit("/sales")}>
+                    <section className="stat-card" style={{ cursor: "pointer" }} onClick={() => router.visit("/sales?tab=invoices&status=outstanding")}>
                         <div><span>Debtors (AR Owed)</span><ArrowDownLeft size={18} /></div>
                         <strong>{fmt(kpis.ar_owed_usd)}</strong>
                         <small>Click to view invoices</small>
                     </section>
-                    <section className="stat-card" style={{ cursor: "pointer" }} onClick={() => router.visit("/purchasing")}>
+                    <section className="stat-card" style={{ cursor: "pointer" }} onClick={() => router.visit("/purchasing?tab=bills&status=outstanding")}>
                         <div><span>Creditors (AP Owed)</span><ArrowUpRight size={18} /></div>
                         <strong>{fmt(kpis.ap_owed_usd)}</strong>
                         <small>Click to view bills</small>

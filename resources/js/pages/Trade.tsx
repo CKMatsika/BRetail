@@ -487,15 +487,20 @@ export default function Trade({
         null,
     );
     const [deleting, setDeleting] = useState(false);
+    const urlParams = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+    const initialTabParam = urlParams?.get("tab") || "";
+    const initialStatusParam = urlParams?.get("status") || "all";
     const [search, setSearch] = useState("");
-    const [documentStatus, setDocumentStatus] = useState("all");
+    const [documentStatus, setDocumentStatus] = useState(initialStatusParam);
     const [d, setD] = useState(initial),
         [tab, setTab] = useState(
-            initialArea === "backoffice"
-                ? "aging"
-                : initialArea === "sales"
-                  ? "customers"
-                  : "suppliers",
+            initialTabParam
+                ? initialTabParam
+                : initialArea === "backoffice"
+                  ? "aging"
+                  : initialArea === "sales"
+                    ? "customers"
+                    : "suppliers",
         ),
         [notice, setNotice] = useState(""),
         [selected, setSelected] = useState<Doc | null>(null),
@@ -720,7 +725,9 @@ export default function Trade({
         (documentStatus === "all" ||
             (documentStatus === "outstanding"
                 ? Number(doc.outstanding) > 0
-                : doc.status === documentStatus));
+                : documentStatus === "overdue"
+                  ? Number(doc.outstanding) > 0 && Boolean(doc.due_on) && String(doc.due_on) < d.today
+                  : doc.status === documentStatus));
     const partyName =
         area === "sales"
             ? d.customers.find((c) => String(c.id) === party)?.name
@@ -1416,6 +1423,7 @@ export default function Trade({
                             onChange={(e) => setDocumentStatus(e.target.value)}
                         >
                             <option value="all">All statuses</option>
+                            <option value="overdue">Overdue</option>
                             <option value="outstanding">
                                 Outstanding balance
                             </option>
