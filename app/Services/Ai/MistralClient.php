@@ -27,6 +27,7 @@ final class MistralClient
     {
         $client = Http::withToken($apiKey)
             ->acceptJson()
+            ->connectTimeout(min(4, max(2, $timeout)))
             ->timeout($timeout);
 
         $caBundle = $this->resolveCaBundle();
@@ -111,9 +112,20 @@ final class MistralClient
             $messages[] = ['role' => 'user', 'content' => $prompt];
         }
 
-        foreach ($models as $model) {
+        $effectiveBudget = app()->runningInConsole() ? $timeout : min($timeout, 12);
+        $deadline = microtime(true) + $effectiveBudget;
+
+        foreach ($models as $idx => $model) {
+            $remaining = (int) floor($deadline - microtime(true));
+            if ($remaining < 3) {
+                break;
+            }
+            $attemptTimeout = ($idx === 0 && count($models) > 1)
+                ? min(7, $remaining)
+                : $remaining;
+
             try {
-                $response = $this->httpClient($apiKey, $timeout)
+                $response = $this->httpClient($apiKey, $attemptTimeout)
                     ->post("{$baseUrl}/chat/completions", [
                         'model' => $model,
                         'messages' => $messages,
@@ -171,8 +183,9 @@ final class MistralClient
                 'document_url' => "data:{$mimeType};base64,{$base64Data}",
             ];
 
+        $ocrTimeout = app()->runningInConsole() ? $timeout : min($timeout, 8);
         try {
-            $response = $this->httpClient($apiKey, $timeout)
+            $response = $this->httpClient($apiKey, $ocrTimeout)
                 ->post("{$baseUrl}/ocr", [
                     'model' => $model,
                     'document' => $document,

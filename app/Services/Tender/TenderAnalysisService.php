@@ -406,7 +406,7 @@ final class TenderAnalysisService
                             default => null,
                         };
                         if ($mime) {
-                            $ocr = $mistral->extractDocumentOcr(base64_encode(file_get_contents($absPath)), $mime, 60);
+                            $ocr = $mistral->extractDocumentOcr(base64_encode(file_get_contents($absPath)), $mime, 8);
                             if ($ocr) {
                                 $enrichedText .= "\n\n--- OCR EXTRACT: {$doc->file_name} ---\n{$ocr}";
                             }
@@ -452,7 +452,7 @@ DOCUMENT TEXT:
 {$truncatedText}
 PROMPT;
 
-        $decoded = $mistral->chatJson($prompt, null, [], 75);
+        $decoded = $mistral->chatJson($prompt, null, [], 10);
         if (is_array($decoded)) {
             $items = isset($decoded['requirements']) && is_array($decoded['requirements']) ? $decoded['requirements'] : $decoded;
             if (! empty($items) && is_array($items)) {
@@ -533,14 +533,18 @@ PROMPT;
         }
 
         $models = [
-            config('services.gemini.model') ?: 'gemini-1.5-flash',
+            config('services.gemini.model') ?: 'gemini-2.5-flash',
             'gemini-2.0-flash',
-            'gemini-1.5-flash-latest',
         ];
+        $geminiDeadline = microtime(true) + 7;
 
         foreach (array_unique(array_filter($models)) as $model) {
+            $rem = (int) floor($geminiDeadline - microtime(true));
+            if ($rem < 3) {
+                break;
+            }
             try {
-                $response = Http::timeout(60)->post("https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key={$apiKey}", [
+                $response = Http::connectTimeout(3)->timeout(min(6, $rem))->post("https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key={$apiKey}", [
                     'contents' => [
                         ['parts' => $parts],
                     ],
