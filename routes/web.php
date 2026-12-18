@@ -121,6 +121,10 @@ Route::middleware(['auth', 'tenant'])->group(base_path('routes/inventory.php'));
 Route::middleware(['auth', 'tenant'])->group(base_path('routes/pos.php'));
 Route::middleware(['auth', 'tenant'])->group(base_path('routes/accounting.php'));
 Route::middleware(['auth', 'tenant'])->group(base_path('routes/trade.php'));
+Route::middleware(['auth', 'tenant'])->prefix('ai-guide')->controller(\App\Http\Controllers\AiGuideController::class)->group(function () {
+    Route::get('/brief', 'brief');
+    Route::post('/ask', 'ask');
+});
 foreach (['purchasing', 'sales', 'backoffice'] as $section) {
     Route::get('/'.$section, [TradeController::class, 'page'])->defaults('section', $section)->middleware(['auth', 'tenant', 'module:'.$section, 'module:accounting', 'module:inventory']);
 }

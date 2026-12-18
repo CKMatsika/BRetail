@@ -31,6 +31,18 @@ class TradeDocument extends ImmutableInventoryRecord
             ->exists();
     }
 
+    public function isArchived(): bool
+    {
+        if (! \Illuminate\Support\Facades\Schema::hasTable('trade_document_archives')) {
+            return false;
+        }
+
+        return TradeDocumentArchive::withoutGlobalScopes()
+            ->where('tenant_id', $this->tenant_id)
+            ->where('document_id', $this->id)
+            ->exists();
+    }
+
     public function versions(): array
     {
         $versions = [$this];

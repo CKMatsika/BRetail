@@ -53,7 +53,10 @@ final class TradeController
         }$t = app(TradeLedger::class);
         $documents = TradeDocument::current()->whereIn('warehouse_id', $w->pluck('id'))->where('book', $book)->whereIn('kind', $kinds)->latest('id')->limit(200)->get();
         $closedQuotes = TradeDocument::whereIn('parent_id', $documents->where('kind', 'quote')->pluck('id'))->whereIn('kind', ['quote', 'invoice'])->pluck('parent_id')->flip();
-        $documents = $documents->map(fn ($d) => [...app(\App\Services\TradeDocuments::class)->present($d), 'quote_closed' => $d->kind === 'quote' && $closedQuotes->has($d->id), 'original_outstanding' => $d->currency_snapshot && in_array($d->kind, ['invoice', 'bill']) ? app(TradeCurrency::class)->outstandingOriginal($d) : null, 'outstanding' => in_array($d->kind, ['bill', 'invoice', 'opening_payable', 'opening_receivable']) ? $t->outstanding($d) : null, 'unallocated_credit' => $d->kind === 'customer_receipt' ? $t->unallocatedCredit($d) : null]);
+        $archivedQuotes = \Illuminate\Support\Facades\Schema::hasTable('trade_document_archives')
+            ? \App\Models\TradeDocumentArchive::whereIn('document_id', $documents->where('kind', 'quote')->pluck('id'))->pluck('document_id')->flip()
+            : collect();
+        $documents = $documents->map(fn ($d) => [...app(\App\Services\TradeDocuments::class)->present($d), 'quote_closed' => $d->kind === 'quote' && $closedQuotes->has($d->id), 'quote_archived' => $d->kind === 'quote' && $archivedQuotes->has($d->id), 'original_outstanding' => $d->currency_snapshot && in_array($d->kind, ['invoice', 'bill']) ? app(TradeCurrency::class)->outstandingOriginal($d) : null, 'outstanding' => in_array($d->kind, ['bill', 'invoice', 'opening_payable', 'opening_receivable']) ? $t->outstanding($d) : null, 'unallocated_credit' => $d->kind === 'customer_receipt' ? $t->unallocatedCredit($d) : null]);
 
         $company = Company::firstOrFail();
 
@@ -112,6 +115,22 @@ final class TradeController
         app(TradeSales::class)->deleteQuote($r->user(), (int) $id, $r->input('reason'));
 
         return response()->json(['message' => 'Quotation deleted successfully.']);
+    }
+
+    public function archiveQuote(Request $r, string $id)
+    {
+        abort_unless($this->allowed($r, 'sales'), 403);
+        app(TradeSales::class)->archiveQuote($r->user(), (int) $id, $r->input('reason'));
+
+        return response()->json(['message' => 'Quotation archived.']);
+    }
+
+    public function unarchiveQuote(Request $r, string $id)
+    {
+        abort_unless($this->allowed($r, 'sales'), 403);
+        app(TradeSales::class)->unarchiveQuote($r->user(), (int) $id);
+
+        return response()->json(['message' => 'Quotation restored to active quotations.']);
     }
 
     public function history(Request $r, string $id)

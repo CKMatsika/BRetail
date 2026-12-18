@@ -1,7 +1,9 @@
 import { AgingReport, AgingSnapshot } from "../components/ReportViews";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import axios from "axios";
 import {
+    Archive,
+    ArchiveRestore,
     BookOpen,
     CheckCircle2,
     CreditCard,
@@ -93,6 +95,7 @@ type Item = {
 };
 type Doc = {
     invoice_editable?: boolean;
+    quote_archived?: boolean;
     version?: number;
     has_history?: boolean;
     superseded?: boolean;
@@ -739,24 +742,35 @@ export default function Trade({
     const partyMatches = (doc: Doc) =>
         !party ||
         String(area === "sales" ? doc.customer_id : doc.supplier_id) === party;
-    const matches = (doc: Doc) =>
-        partyMatches(doc) &&
-        [
-            doc.number,
-            doc.party_name,
-            doc.supplier_name,
-            doc.reference,
-            doc.status,
-        ]
-            .join(" ")
-            .toLowerCase()
-            .includes(search.toLowerCase()) &&
-        (documentStatus === "all" ||
-            (documentStatus === "outstanding"
-                ? Number(doc.outstanding) > 0
-                : documentStatus === "overdue"
-                  ? Number(doc.outstanding) > 0 && Boolean(doc.due_on) && String(doc.due_on) < d.today
-                  : doc.status === documentStatus));
+    const matches = (doc: Doc) => {
+        if (doc.kind === "quote") {
+            if (documentStatus === "archived") {
+                if (!doc.quote_archived) return false;
+            } else if (doc.quote_archived) {
+                return false;
+            }
+        }
+        return (
+            partyMatches(doc) &&
+            [
+                doc.number,
+                doc.party_name,
+                doc.supplier_name,
+                doc.reference,
+                doc.status,
+            ]
+                .join(" ")
+                .toLowerCase()
+                .includes(search.toLowerCase()) &&
+            (documentStatus === "all" ||
+                documentStatus === "archived" ||
+                (documentStatus === "outstanding"
+                    ? Number(doc.outstanding) > 0
+                    : documentStatus === "overdue"
+                      ? Number(doc.outstanding) > 0 && Boolean(doc.due_on) && String(doc.due_on) < d.today
+                      : doc.status === documentStatus))
+        );
+    };
     const partyName =
         area === "sales"
             ? d.customers.find((c) => String(c.id) === party)?.name
@@ -1139,6 +1153,9 @@ export default function Trade({
                 : { label: "Paid", tone: "paid" };
         }
         if (doc.kind === "quote") {
+            if (doc.quote_archived) {
+                return { label: "Archived", tone: "closed" };
+            }
             return doc.quote_closed
                 ? { label: "Revised / invoiced", tone: "closed" }
                 : { label: "Open quotation", tone: "open" };
@@ -1364,7 +1381,9 @@ export default function Trade({
         <div className="trade">
             <header className="trade-header">
                 <div>
-                    <span className="trade-eyebrow">COMMERCIAL WORKSPACE</span>
+                    <span className="trade-eyebrow">
+                        {area === "sales" ? "REVENUE & RECEIVABLES" : "PROCUREMENT & PAYABLES"}
+                    </span>
                     <h2>{group.title}</h2>
                     <p>{group.description}</p>
                 </div>
@@ -1372,21 +1391,6 @@ export default function Trade({
                     {d.book.toUpperCase()} BOOK · {d.currency}
                 </span>
             </header>
-            <nav className="trade-areas" aria-label="Commercial areas">
-                {[
-                    ...(d.sales ? ["sales"] : []),
-                    ...(d.purchasing ? ["purchasing"] : []),
-                ].map((next) => (
-                    <button
-                        key={next}
-                        aria-current={area === next ? "page" : undefined}
-                        className={area === next ? "selected" : ""}
-                        onClick={() => switchArea(next)}
-                    >
-                        {groups[next as keyof typeof groups].title}
-                    </button>
-                ))}
-            </nav>
             {group.steps.length > 0 && (
                 <ol className="trade-workflow" aria-label="Document workflow">
                     {group.steps.map((step, index) => (
@@ -1406,7 +1410,7 @@ export default function Trade({
                 </ol>
             )}
             {area === "sales" && (() => {
-                const openQuotes = d.documents.filter((x) => x.kind === "quote" && !x.quote_closed);
+                const openQuotes = d.documents.filter((x) => x.kind === "quote" && !x.quote_closed && !x.quote_archived);
                 const unpaidInvs = d.documents.filter((x) => ["invoice", "opening_receivable"].includes(x.kind) && Number(x.outstanding ?? 0) > 0.0001);
                 const overdueInvs = unpaidInvs.filter((x) => Boolean(x.due_on) && String(x.due_on) < d.today);
                 const unallocCredits = d.documents.filter((x) => x.kind === "customer_receipt" && Number(x.unallocated_credit ?? 0) > 0.0001);
@@ -1457,8 +1461,57 @@ export default function Trade({
                     </div>
                 );
             })()}
-            {area !== "backoffice" && (
-                <div className="trade-toolbar">
+            {area === "purchasing" && (() => {
+                const openOrders = d.orders.filter((o) => ["draft", "approved", "partially_received"].includes(o.status ?? ""));
+                const grvDocs = d.documents.filter((x) => x.kind === "receipt");
+                const unpaidBills = d.documents.filter((x) => ["bill", "opening_payable"].includes(x.kind) && Number(x.outstanding ?? 0) > 0.0001);
+                const overdueBills = unpaidBills.filter((x) => Boolean(x.due_on) && String(x.due_on) < d.today);
+                const sumVal = (arr: Doc[], key: "total" | "outstanding") =>
+                    arr.reduce((s, x) => s + Number((x as any)[key] ?? 0), 0);
+                return (
+                    <div className="stat-grid" style={{ marginBottom: "1rem" }}>
+                        <section
+                            className="stat-card"
+                            style={{ cursor: "pointer", borderColor: tab === "orders" ? "#0d5c46" : undefined }}
+                            onClick={() => navigate("orders")}
+                        >
+                            <div><span>Open Purchase Orders</span><FileText size={17} /></div>
+                            <strong>{money(String(sumVal(openOrders, "total")), d.currency)}</strong>
+                            <small>{openOrders.length} active PO(s) · Click to view</small>
+                        </section>
+                        <section
+                            className="stat-card"
+                            style={{ cursor: "pointer", borderColor: tab === "receipts" ? "#0d5c46" : undefined }}
+                            onClick={() => navigate("receipts")}
+                        >
+                            <div><span>Goods Received (GRVs)</span><FileText size={17} /></div>
+                            <strong>{money(String(sumVal(grvDocs, "total")), d.currency)}</strong>
+                            <small>{grvDocs.length} receipt voucher(s)</small>
+                        </section>
+                        <section
+                            className="stat-card"
+                            style={{ cursor: "pointer", borderColor: tab === "bills" && documentStatus === "outstanding" ? "#0d5c46" : undefined }}
+                            onClick={() => { navigate("bills"); setDocumentStatus("outstanding"); }}
+                        >
+                            <div><span>Unpaid Supplier Bills</span><CreditCard size={17} /></div>
+                            <strong>{money(String(sumVal(unpaidBills, "outstanding")), d.currency)}</strong>
+                            <small>{unpaidBills.length} bill(s) awaiting payment</small>
+                        </section>
+                        <section
+                            className="stat-card"
+                            style={{ cursor: "pointer", borderColor: tab === "bills" && documentStatus === "overdue" ? "#b91c1c" : undefined }}
+                            onClick={() => { navigate("bills"); setDocumentStatus("overdue"); }}
+                        >
+                            <div><span>Overdue Payables</span><CreditCard size={17} /></div>
+                            <strong style={{ color: overdueBills.length > 0 ? "#b91c1c" : "#065f46" }}>
+                                {money(String(sumVal(overdueBills, "outstanding")), d.currency)}
+                            </strong>
+                            <small>{overdueBills.length} past due date</small>
+                        </section>
+                    </div>
+                );
+            })()}
+            <div className="trade-toolbar">
                     <label>
                         {area === "sales"
                             ? "Customer workspace"
@@ -1497,16 +1550,25 @@ export default function Trade({
                         Document status
                         <select
                             disabled={
-                                !["orders", "invoices", "bills"].includes(tab)
+                                !["orders", "quotes", "invoices", "bills"].includes(tab)
                             }
                             value={documentStatus}
                             onChange={(e) => setDocumentStatus(e.target.value)}
                         >
-                            <option value="all">All statuses</option>
-                            <option value="overdue">Overdue</option>
-                            <option value="outstanding">
-                                Outstanding balance
+                            <option value="all">
+                                {tab === "quotes" ? "Active quotations" : "All statuses"}
                             </option>
+                            {tab === "quotes" && (
+                                <option value="archived">Archived quotations</option>
+                            )}
+                            {tab !== "quotes" && (
+                                <>
+                                    <option value="overdue">Overdue</option>
+                                    <option value="outstanding">
+                                        Outstanding balance
+                                    </option>
+                                </>
+                            )}
                             {area === "purchasing" && (
                                 <>
                                     <option value="draft">Draft orders</option>
@@ -1527,7 +1589,6 @@ export default function Trade({
                         </select>
                     </label>
                 </div>
-            )}
             {partyName && (
                 <div className="trade-party-banner">
                     <div>
@@ -2990,7 +3051,7 @@ export default function Trade({
                                             onClick: () => setShareDoc(q),
                                         },
                                     ];
-                                    if (!q.quote_closed) {
+                                    if (!q.quote_closed && !q.quote_archived) {
                                         menu.push({
                                             label:
                                                 paynowLoading === q.id
@@ -3021,20 +3082,48 @@ export default function Trade({
                                         }
                                         if (can("sales.quote")) {
                                             menu.push({
+                                                label: "Archive quotation",
+                                                icon: <Archive size={14} />,
+                                                dividerBefore: true,
+                                                onClick: async () => {
+                                                    try {
+                                                        await axios.post(`/trade/quotes/${q.id}/archive`);
+                                                        await reload();
+                                                        setNotice(`Quotation ${q.number} archived.`);
+                                                    } catch (e) {
+                                                        setNotice(error(e));
+                                                    }
+                                                },
+                                            });
+                                            menu.push({
                                                 label: "Delete quotation",
                                                 icon: <Trash2 size={14} />,
                                                 variant: "danger",
-                                                dividerBefore: true,
                                                 onClick: () => {
                                                     setDeletingQuote(q);
                                                     setNotice("");
                                                 },
                                             });
                                         }
+                                    } else if (q.quote_archived && can("sales.quote")) {
+                                        menu.push({
+                                            label: "Restore quotation",
+                                            icon: <ArchiveRestore size={14} />,
+                                            dividerBefore: true,
+                                            onClick: async () => {
+                                                try {
+                                                    await axios.post(`/trade/quotes/${q.id}/unarchive`);
+                                                    await reload();
+                                                    setNotice(`Quotation ${q.number} restored to active quotations.`);
+                                                } catch (e) {
+                                                    setNotice(error(e));
+                                                }
+                                            },
+                                        });
                                     }
                                     return {
                                         primary:
-                                            !q.quote_closed && can("sales.invoice")
+                                            !q.quote_closed && !q.quote_archived && can("sales.invoice")
                                                 ? {
                                                       label: "Invoice",
                                                       onClick: () => {

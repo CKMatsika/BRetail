@@ -43,6 +43,7 @@ import AssetManagementHub, { AssetManagementData } from "../components/AssetMana
 import DivisionsManager from "../components/DivisionsManager";
 import { CommandCenterBar } from "../components/CommandCenterBar";
 import { ActionRemindersPortlet } from "../components/ActionRemindersPortlet";
+import AiTourGuide from "../components/AiTourGuide";
 import { useDialog } from "../useDialog";
 import { Link, router, useForm, usePage } from "@inertiajs/react";
 import {
@@ -1783,6 +1784,7 @@ export default function Workspace(p: Props) {
                     onClose={() => setTm(null)}
                 />
             )}
+            <AiTourGuide section={p.section} />
         </div>
     );
 }

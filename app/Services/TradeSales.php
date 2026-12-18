@@ -95,6 +95,9 @@ final class TradeSales
             if ($q->isDeleted()) {
                 TradeLedger::fail('This quotation has been deleted and cannot be invoiced.');
             }
+            if ($q->isArchived()) {
+                TradeLedger::fail('This quotation is archived. Restore it before invoicing.');
+            }
             if ($q->book !== AccountingAccess::book() || $d['date'] < $q->date || $d['date'] > $q->due_on || AccountingLedger::today() > $q->due_on) {
                 TradeLedger::fail('Quotation expired or belongs to a different operating book.');
             }if (TradeDocument::whereIn('kind', ['invoice', 'quote'])->where('parent_id', $q->id)->exists()) {
@@ -276,6 +279,57 @@ final class TradeSales
             Audit::record('sales.quote_deleted', (string) $q->id, [
                 'number' => $q->display_number,
                 'reason' => $reason,
+            ]);
+        }, 3);
+    }
+
+    public function archiveQuote(User $u, int $id, ?string $reason = null): void
+    {
+        DB::transaction(function () use ($u, $id, $reason) {
+            $t = app(TradeLedger::class);
+            $t->lock($u, 'sales.quote');
+            $q = TradeDocument::where('kind', 'quote')->findOrFail($id);
+            InventoryAccess::warehouse($u, $q->warehouse_id);
+
+            if ($q->book !== AccountingAccess::book()) {
+                TradeLedger::fail('Quotation belongs to a different operating book.');
+            }
+            if ($q->isDeleted()) {
+                TradeLedger::fail('Deleted quotations cannot be archived.');
+            }
+            if (TradeDocument::whereIn('kind', ['invoice', 'quote'])->where('parent_id', $q->id)->exists()) {
+                TradeLedger::fail('Revised or already invoiced quotations do not need archiving.');
+            }
+            if ($q->isArchived()) {
+                return;
+            }
+
+            \App\Models\TradeDocumentArchive::create([
+                'document_id' => $q->id,
+                'actor_id' => $u->id,
+                'reason' => $reason ? trim($reason) : null,
+                'created_at' => now(),
+            ]);
+
+            Audit::record('sales.quote_archived', (string) $q->id, [
+                'number' => $q->display_number,
+                'reason' => $reason,
+            ]);
+        }, 3);
+    }
+
+    public function unarchiveQuote(User $u, int $id): void
+    {
+        DB::transaction(function () use ($u, $id) {
+            $t = app(TradeLedger::class);
+            $t->lock($u, 'sales.quote');
+            $q = TradeDocument::where('kind', 'quote')->findOrFail($id);
+            InventoryAccess::warehouse($u, $q->warehouse_id);
+
+            \App\Models\TradeDocumentArchive::where('document_id', $q->id)->delete();
+
+            Audit::record('sales.quote_unarchived', (string) $q->id, [
+                'number' => $q->display_number,
             ]);
         }, 3);
     }
