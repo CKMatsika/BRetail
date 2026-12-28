@@ -14,7 +14,31 @@ export const dateText = (value: string | null | undefined) =>
               { day: "2-digit", month: "short", year: "numeric" },
           )
         : "—";
+export type DivisionSummaryRow = {
+    division_id: number | null;
+    code: string;
+    name: string;
+    income: string;
+    expense: string;
+    profit: string;
+    cash_movement: string;
+};
 export type FinancialSnapshot = {
+    filters?: {
+        book?: string;
+        from?: string;
+        to?: string;
+        branch_id?: number | null;
+        division_id?: string | null;
+    };
+    divisions?: { id: number; code: string; name: string }[];
+    division_summary?: DivisionSummaryRow[];
+    consolidated_totals?: {
+        income: string;
+        expense: string;
+        profit: string;
+        cash_movement: string;
+    };
     trial_balance: {
         id: number;
         code: string;
@@ -171,20 +195,97 @@ export function FinancialReport({
     );
     if (view === "profit_loss")
         return (
-            <div className="statement-layout">
-                {lines("Revenue", statement("income", true), {
-                    label: "Total revenue",
-                    value: data.profit_loss.income,
-                })}
-                {lines("Expenses", statement("expense", true), {
-                    label: "Total expenses",
-                    value: data.profit_loss.expense,
-                })}
-                {lines("Result", [], {
-                    label: "Net profit / (loss)",
-                    value: data.profit_loss.profit,
-                })}
-            </div>
+            <>
+                <div className="statement-layout">
+                    {lines("Revenue", statement("income", true), {
+                        label: "Total revenue",
+                        value: data.profit_loss.income,
+                    })}
+                    {lines("Expenses", statement("expense", true), {
+                        label: "Total expenses",
+                        value: data.profit_loss.expense,
+                    })}
+                    {lines("Result", [], {
+                        label: "Net profit / (loss)",
+                        value: data.profit_loss.profit,
+                    })}
+                </div>
+                {data.divisions &&
+                    data.divisions.length > 0 &&
+                    data.division_summary &&
+                    data.division_summary.length > 0 &&
+                    data.consolidated_totals && (
+                        <section className="statement-section" style={{ marginTop: 24 }}>
+                            <h3>Profit &amp; Loss by Division → Consolidated</h3>
+                            <div className="report-table-wrap">
+                                <table className="report-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Division</th>
+                                            <th className="num">Revenue ({currency})</th>
+                                            <th className="num">Expenses ({currency})</th>
+                                            <th className="num">Net Profit / (Loss)</th>
+                                            <th className="num">Cash Movement</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {data.division_summary.map((dv) => {
+                                            const active =
+                                                (data.filters?.division_id === "unallocated" &&
+                                                    dv.division_id === null) ||
+                                                (dv.division_id !== null &&
+                                                    data.filters?.division_id ===
+                                                        String(dv.division_id));
+                                            return (
+                                                <tr
+                                                    key={dv.division_id ?? "hq"}
+                                                    style={
+                                                        active
+                                                            ? { background: "#ecfdf5" }
+                                                            : undefined
+                                                    }
+                                                >
+                                                    <td>
+                                                        <strong>{dv.code}</strong> · {dv.name}
+                                                    </td>
+                                                    <td className="num">{amount(dv.income)}</td>
+                                                    <td className="num">{amount(dv.expense)}</td>
+                                                    <td className="num">
+                                                        <strong>{amount(dv.profit)}</strong>
+                                                    </td>
+                                                    <td className="num">
+                                                        {amount(dv.cash_movement)}
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
+                                        <tr
+                                            style={{
+                                                background: "#f8fafc",
+                                                borderTop: "2px solid #0f172a",
+                                                fontWeight: 700,
+                                            }}
+                                        >
+                                            <td>Consolidated Total (All Divisions)</td>
+                                            <td className="num">
+                                                {amount(data.consolidated_totals.income)}
+                                            </td>
+                                            <td className="num">
+                                                {amount(data.consolidated_totals.expense)}
+                                            </td>
+                                            <td className="num">
+                                                {amount(data.consolidated_totals.profit)}
+                                            </td>
+                                            <td className="num">
+                                                {amount(data.consolidated_totals.cash_movement)}
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </section>
+                    )}
+            </>
         );
     if (view === "balance_sheet")
         return (

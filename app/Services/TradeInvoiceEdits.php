@@ -31,7 +31,14 @@ final class TradeInvoiceEdits
 
     public function details(User $user, int $id, array $input): TradeDocument
     {
-        $data = Validator::make($input, ['request_id' => 'required|uuid', 'reference' => 'required|string|max:100', 'notes' => 'nullable|string|max:2000'])->validate();
+        $data = Validator::make($input, [
+            'request_id' => 'required|uuid',
+            'reference' => 'required|string|max:100',
+            'notes' => 'nullable|string|max:2000',
+            'division_id' => 'nullable|integer',
+            'cascade_payments' => 'sometimes|boolean',
+            'division_reason' => 'nullable|string|max:255',
+        ])->validate();
 
         return DB::transaction(function () use ($user, $id, $data) {
             $invoice = $this->invoice($user, $id);
@@ -44,11 +51,67 @@ final class TradeInvoiceEdits
 
                 return $invoice;
             }
-            TradeDocumentDetail::create([...$data, 'document_id' => $id, 'actor_id' => $user->id, 'payload_hash' => $hash, 'created_at' => now()]);
+            TradeDocumentDetail::create([
+                'request_id' => $data['request_id'],
+                'reference' => $data['reference'],
+                'notes' => $data['notes'] ?? null,
+                'document_id' => $id,
+                'actor_id' => $user->id,
+                'payload_hash' => $hash,
+                'created_at' => now(),
+            ]);
+
+            if (array_key_exists('division_id', $data)) {
+                $targetDivisionId = $data['division_id'] !== null && $data['division_id'] !== '' ? (int) $data['division_id'] : null;
+                app(DivisionAllocationService::class)->reallocate(
+                    $user,
+                    'trade_documents',
+                    [$id],
+                    $targetDivisionId,
+                    $data['division_reason'] ?? 'Updated via invoice details',
+                    (bool) ($data['cascade_payments'] ?? true),
+                );
+            }
+
             Audit::record('sales.invoice_details_updated', (string) $id);
 
             return $invoice;
         });
+    }
+
+    /**
+     * Reallocate ANY trade document (including PAID or partially paid invoices, bills,
+     * receipts, and credit returns) to a Division without touching payments, VAT, stock, or amounts.
+     */
+    public function reallocateDivision(User $user, int $id, array $input): array
+    {
+        $data = Validator::make($input, [
+            'division_id' => 'nullable|integer',
+            'reason' => 'nullable|string|max:255',
+            'cascade_payments' => 'sometimes|boolean',
+        ])->validate();
+
+        $doc = TradeDocument::findOrFail($id);
+        $permission = in_array($doc->kind, ['bill', 'receipt', 'supplier_payment', 'opening_payable'], true)
+            ? 'purchasing.bill'
+            : 'sales.invoice';
+        if (! $user->canDo($permission) && ! $user->canDo('company.configure') && ! $user->canDo('accounting.post')) {
+            abort(403, 'You do not have permission to reallocate this document.');
+        }
+        InventoryAccess::warehouse($user, $doc->warehouse_id);
+
+        $targetDivisionId = array_key_exists('division_id', $data) && $data['division_id'] !== null && $data['division_id'] !== ''
+            ? (int) $data['division_id']
+            : null;
+
+        return app(DivisionAllocationService::class)->reallocate(
+            $user,
+            'trade_documents',
+            [$doc->id],
+            $targetDivisionId,
+            $data['reason'] ?? 'Reallocated from Trade workspace',
+            (bool) ($data['cascade_payments'] ?? true),
+        );
     }
 
     public function amend(User $user, int $id, array $input, bool $preview = false): TradeDocument|array

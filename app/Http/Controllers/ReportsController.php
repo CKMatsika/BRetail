@@ -14,7 +14,7 @@ final class ReportsController
 {
     public function page(Request $request, ReportsAnalytics $reports)
     {
-        $data = $reports->run($request->user(), $request->only('from', 'to', 'branch_id', 'book'));
+        $data = $reports->run($request->user(), $request->only('from', 'to', 'branch_id', 'division_id', 'book'));
         $branches = Branch::whereIn('id', collect($data['branches'])->pluck('id'))->with('warehouses')->get();
 
         return Inertia::render('Workspace', [
@@ -32,10 +32,15 @@ final class ReportsController
     public function export(Request $request, ReportsAnalytics $reports)
     {
         abort_unless($request->user()->canDo('reports.export'), 403);
-        $data = $reports->run($request->user(), $request->only('from', 'to', 'branch_id', 'book'));
+        $data = $reports->run($request->user(), $request->only('from', 'to', 'branch_id', 'division_id', 'book'));
         $report = $request->input('report', 'overview');
         abort_unless(in_array($report, ['overview', 'pos_sales', 'sales', 'procurement', 'debtors', 'creditors', 'profit_loss', 'balance_sheet', 'trial_balance', 'general_ledger', 'cash_flow'], true), 422);
-        $rows = [['Company', $data['company_name']], ['Report', $report], ['From', $data['filters']['from']], ['Through / as at', $data['filters']['to']], ['Book', $data['filters']['book']], ['Base currency', $data['base_currency']], ['Branch', $data['filters']['branch_id'] ?? 'All authorised branches'], []];
+        $divisionScope = match ($data['filters']['division_id'] ?? null) {
+            null => 'Consolidated (All divisions)',
+            'unallocated' => 'Unallocated / Corporate HQ',
+            default => collect($data['divisions'] ?? [])->firstWhere('id', (int) $data['filters']['division_id'])['name'] ?? 'Division',
+        };
+        $rows = [['Company', $data['company_name']], ['Report', $report], ['From', $data['filters']['from']], ['Through / as at', $data['filters']['to']], ['Book', $data['filters']['book']], ['Base currency', $data['base_currency']], ['Branch', $data['filters']['branch_id'] ?? 'All authorised branches'], ['Division', $divisionScope], []];
         if (in_array($report, ['overview', 'pos_sales'], true)) {
             $rows[] = ['Currency', 'Transactions', 'Gross POS sales', 'Refunds', 'Net POS total', 'Net VAT'];
             foreach ($data['currency_totals'] as $r) {

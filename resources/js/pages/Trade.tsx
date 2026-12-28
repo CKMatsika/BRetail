@@ -11,6 +11,7 @@ import {
     Eye,
     FileText,
     History,
+    Layers,
     MoreHorizontal,
     Pencil,
     Printer,
@@ -96,6 +97,9 @@ type Item = {
 type Doc = {
     invoice_editable?: boolean;
     quote_archived?: boolean;
+    division_id?: number | null;
+    division_code?: string | null;
+    division_label?: string;
     version?: number;
     has_history?: boolean;
     superseded?: boolean;
@@ -139,6 +143,7 @@ type Customer = {
 };
 export type TradeData = {
     company_logo_url?: string | null;
+    divisions?: { id: number; code: string; name: string; active?: boolean }[];
     allow_direct_invoice_without_quote?: boolean;
     allow_direct_grv_without_po?: boolean;
     book: string;
@@ -516,6 +521,12 @@ export default function Trade({
     const [showOpeningCustomer, setShowOpeningCustomer] = useState(false);
     const [showOpeningSupplier, setShowOpeningSupplier] = useState(false);
     const [partyGlModal, setPartyGlModal] = useState<{ role: "customer" | "supplier"; partyId: number } | null>(null);
+    const [reallocatingDoc, setReallocatingDoc] = useState<Doc | null>(null);
+    const [reallocDivisionId, setReallocDivisionId] = useState<string>("");
+    const [reallocReason, setReallocReason] = useState<string>("");
+    const [reallocCascade, setReallocCascade] = useState<boolean>(true);
+    const [reallocBusy, setReallocBusy] = useState<boolean>(false);
+    const [divisionFilter, setDivisionFilter] = useState<string>("all");
     const [documentStatus, setDocumentStatus] = useState(initialStatusParam);
     const [d, setD] = useState(initial),
         [tab, setTab] = useState(
@@ -749,6 +760,12 @@ export default function Trade({
             } else if (doc.quote_archived) {
                 return false;
             }
+        }
+        if (divisionFilter === "unallocated" && doc.division_id != null) {
+            return false;
+        }
+        if (divisionFilter !== "all" && divisionFilter !== "unallocated" && String(doc.division_id ?? "") !== divisionFilter) {
+            return false;
         }
         return (
             partyMatches(doc) &&
@@ -1272,6 +1289,24 @@ export default function Trade({
                                             {doc.reference && (
                                                 <span className="xero-sub">{doc.reference}</span>
                                             )}
+                                            {d.divisions && d.divisions.length > 0 && (
+                                                <span
+                                                    style={{
+                                                        display: "inline-block",
+                                                        marginTop: 3,
+                                                        padding: "1px 7px",
+                                                        borderRadius: 999,
+                                                        fontSize: 10.5,
+                                                        fontWeight: 600,
+                                                        background: doc.division_code ? "#ecfdf5" : "#f1f5f9",
+                                                        color: doc.division_code ? "#065f46" : "#64748b",
+                                                        border: `1px solid ${doc.division_code ? "#a7f3d0" : "#e2e8f0"}`,
+                                                    }}
+                                                    title={doc.division_label || "Unallocated"}
+                                                >
+                                                    {doc.division_code ? `${doc.division_code}` : "Unallocated"}
+                                                </span>
+                                            )}
                                             {related(doc) && (
                                                 <button
                                                     type="button"
@@ -1537,6 +1572,23 @@ export default function Trade({
                             )}
                         </select>
                     </label>
+                    {d.divisions && d.divisions.length > 0 && (
+                        <label>
+                            Division
+                            <select
+                                value={divisionFilter}
+                                onChange={(e) => setDivisionFilter(e.target.value)}
+                            >
+                                <option value="all">All divisions</option>
+                                <option value="unallocated">Unallocated / HQ</option>
+                                {d.divisions.map((div) => (
+                                    <option key={div.id} value={String(div.id)}>
+                                        {div.code} · {div.name}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                    )}
                     <label>
                         Search documents
                         <input
@@ -2392,8 +2444,36 @@ export default function Trade({
                                               href: `/trade/statement/supplier/${b.supplier_id}/print`,
                                               target: "_blank",
                                           },
+                                          ...(d.divisions && d.divisions.length > 0 && (can("purchasing.bill") || can("company.configure") || can("accounting.post"))
+                                              ? [
+                                                    {
+                                                        label: "Reallocate division",
+                                                        icon: <Layers size={14} />,
+                                                        dividerBefore: true,
+                                                        onClick: () => {
+                                                            setReallocatingDoc(b);
+                                                            setReallocDivisionId(b.division_id ? String(b.division_id) : "");
+                                                            setReallocReason("");
+                                                            setReallocCascade(true);
+                                                        },
+                                                    },
+                                                ]
+                                              : []),
                                       ]
-                                    : [],
+                                    : d.divisions && d.divisions.length > 0 && (can("purchasing.bill") || can("company.configure") || can("accounting.post"))
+                                      ? [
+                                            {
+                                                label: "Reallocate division",
+                                                icon: <Layers size={14} />,
+                                                onClick: () => {
+                                                    setReallocatingDoc(b);
+                                                    setReallocDivisionId(b.division_id ? String(b.division_id) : "");
+                                                    setReallocReason("");
+                                                    setReallocCascade(true);
+                                                },
+                                            },
+                                        ]
+                                      : [],
                             }),
                         )}
                     </>
@@ -3391,12 +3471,31 @@ export default function Trade({
                                             });
                                         }
                                         menu.push({
-                                            label: "Edit reference / notes",
+                                            label:
+                                                d.divisions && d.divisions.length > 0
+                                                    ? "Edit details / division"
+                                                    : "Edit reference / notes",
                                             icon: <FileText size={14} />,
                                             onClick: () => {
                                                 setSelected(i);
                                                 setPreview(null);
                                                 setTab("invoice_details");
+                                            },
+                                        });
+                                    }
+                                    if (
+                                        d.divisions &&
+                                        d.divisions.length > 0 &&
+                                        (can("sales.invoice") || can("company.configure") || can("accounting.post"))
+                                    ) {
+                                        menu.push({
+                                            label: "Reallocate division",
+                                            icon: <Layers size={14} />,
+                                            onClick: () => {
+                                                setReallocatingDoc(i);
+                                                setReallocDivisionId(i.division_id ? String(i.division_id) : "");
+                                                setReallocReason("");
+                                                setReallocCascade(true);
                                             },
                                         });
                                     }
@@ -3453,10 +3552,34 @@ export default function Trade({
                                     value: selected.notes ?? "",
                                     optional: true,
                                 },
+                                ...(d.divisions && d.divisions.length > 0
+                                    ? [
+                                          {
+                                              key: "division_id",
+                                              label: "Allocated division",
+                                              value: selected.division_id ? String(selected.division_id) : "",
+                                              optional: true,
+                                              options: [
+                                                  { value: "", label: "Unallocated / Corporate HQ" },
+                                                  ...d.divisions.map((div) => ({
+                                                      value: String(div.id),
+                                                      label: `${div.code} · ${div.name}`,
+                                                  })),
+                                              ],
+                                          },
+                                      ]
+                                    : []),
                             ]}
                             save={async (v, id) => {
                                 await post(`invoice-details/${selected.id}`, {
                                     ...v,
+                                    division_id:
+                                        d.divisions && d.divisions.length > 0
+                                            ? v.division_id
+                                                ? Number(v.division_id)
+                                                : null
+                                            : undefined,
+                                    cascade_payments: true,
                                     request_id: id,
                                 });
                                 setTab("invoices");
@@ -3464,8 +3587,12 @@ export default function Trade({
                             button="Save invoice details"
                         >
                             <p>
-                                The invoice number, amounts, payment allocations
-                                and stock remain unchanged.
+                                The invoice number, amounts, VAT, stock and all
+                                received payments remain 100% intact. Selecting a
+                                division automatically updates the linked GL
+                                journals (revenue, VAT, COGS, and exclusively
+                                linked payments) for divisional and consolidated
+                                reporting.
                             </p>
                             <button
                                 type="button"
@@ -4053,6 +4180,114 @@ export default function Trade({
                     </div>
                 </>
             )}
+
+            <TradeDrawer
+                open={Boolean(reallocatingDoc)}
+                title={reallocatingDoc ? `Reallocate Division · ${reallocatingDoc.number}` : "Reallocate Division"}
+                subtitle="Assign this document (even if already paid) to the right division for divisional & consolidated reports."
+                onClose={() => setReallocatingDoc(null)}
+            >
+                {reallocatingDoc && (
+                    <form
+                        className="trade-card"
+                        onSubmit={async (e) => {
+                            e.preventDefault();
+                            if (reallocBusy) return;
+                            setReallocBusy(true);
+                            try {
+                                const res = await axios.post(`/trade/invoice-division/${reallocatingDoc.id}`, {
+                                    division_id: reallocDivisionId ? Number(reallocDivisionId) : null,
+                                    reason: reallocReason || null,
+                                    cascade_payments: reallocCascade,
+                                });
+                                await reload();
+                                setNotice(res.data?.message || "Division updated cleanly.");
+                                setReallocatingDoc(null);
+                            } catch (err) {
+                                setNotice(error(err));
+                            } finally {
+                                setReallocBusy(false);
+                            }
+                        }}
+                    >
+                        <p style={{ marginTop: 0 }}>
+                            <strong>{reallocatingDoc.number}</strong> · {reallocatingDoc.party_name}{" "}
+                            {reallocatingDoc.total != null && (
+                                <>· <strong>{d.currency} {formatMoney(reallocatingDoc.total)}</strong></>
+                            )}
+                            {reallocatingDoc.outstanding != null && Number(reallocatingDoc.outstanding) <= 0 && (
+                                <span
+                                    style={{
+                                        marginLeft: 8,
+                                        padding: "2px 8px",
+                                        borderRadius: 999,
+                                        fontSize: 11,
+                                        fontWeight: 600,
+                                        background: "#dcfce7",
+                                        color: "#166534",
+                                    }}
+                                >
+                                    Paid
+                                </span>
+                            )}
+                        </p>
+                        <p className="muted" style={{ fontSize: 12.5, lineHeight: 1.5 }}>
+                            All payments received, invoice amounts, VAT, stock movements, and customer balances
+                            remain <strong>100% untouched</strong>. Linked posted GL journals (Revenue, VAT, AR/AP,
+                            COGS &amp; Inventory) are synced immediately for accurate <strong>By-Division</strong> and{" "}
+                            <strong>Consolidated</strong> reports.
+                        </p>
+                        <div className="trade-fields" style={{ marginTop: 12 }}>
+                            <label>
+                                Target Division
+                                <select
+                                    value={reallocDivisionId}
+                                    onChange={(e) => setReallocDivisionId(e.target.value)}
+                                >
+                                    <option value="">Unallocated / Corporate HQ</option>
+                                    {(d.divisions ?? []).map((div) => (
+                                        <option key={div.id} value={String(div.id)}>
+                                            {div.code} · {div.name}
+                                        </option>
+                                    ))}
+                                </select>
+                            </label>
+                            <label>
+                                Reason / Audit note (optional)
+                                <input
+                                    type="text"
+                                    maxLength={255}
+                                    placeholder="e.g. Belongs to Construction Division"
+                                    value={reallocReason}
+                                    onChange={(e) => setReallocReason(e.target.value)}
+                                />
+                            </label>
+                            <label style={{ display: "flex", alignItems: "center", gap: 8, gridColumn: "1 / -1", cursor: "pointer" }}>
+                                <input
+                                    type="checkbox"
+                                    checked={reallocCascade}
+                                    onChange={(e) => setReallocCascade(e.target.checked)}
+                                    style={{ width: "auto" }}
+                                />
+                                <span>
+                                    Also move exclusively-linked payments, receipts &amp; credit returns for this invoice
+                                    <small style={{ display: "block", color: "#64748b" }}>
+                                        Shared lump-sum payments covering multiple invoices are automatically left untouched to protect other divisions.
+                                    </small>
+                                </span>
+                            </label>
+                        </div>
+                        <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
+                            <button type="submit" className="primary" disabled={reallocBusy}>
+                                {reallocBusy ? "Saving…" : "Save division allocation"}
+                            </button>
+                            <button type="button" onClick={() => setReallocatingDoc(null)} disabled={reallocBusy}>
+                                Cancel
+                            </button>
+                        </div>
+                    </form>
+                )}
+            </TradeDrawer>
 
             {shareDoc && (
                 <TradeShareModal

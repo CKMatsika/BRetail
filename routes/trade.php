@@ -18,5 +18,5 @@ Route::middleware(['module:accounting', 'module:inventory'])->prefix('trade')->c
     Route::get('/download/{kind}/{id}', 'download')->where('kind', 'order|document');
     Route::get('/statement/{role}/{partyId}', 'partyStatement')->where('role', 'customer|supplier')->whereNumber('partyId');
     Route::get('/statement/{role}/{partyId}/print', 'partyStatementPrint')->where('role', 'customer|supplier')->whereNumber('partyId');
-    Route::post('/{action}/{id?}', 'action')->where('action', 'suppliers|orders|approve|cancel|receipts|direct-receipts|bills|direct-bills|customers|credits|quote-preview|quotes|invoices|direct-invoices|invoice-preview|invoice-edits|invoice-details|settlements|advance-receipts|allocate-receipt|returns|openings');
+    Route::post('/{action}/{id?}', 'action')->where('action', 'suppliers|orders|approve|cancel|receipts|direct-receipts|bills|direct-bills|customers|credits|quote-preview|quotes|invoices|direct-invoices|invoice-preview|invoice-edits|invoice-details|invoice-division|settlements|advance-receipts|allocate-receipt|returns|openings');
 });

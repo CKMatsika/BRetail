@@ -184,6 +184,13 @@ class FarmMedicalAndDivisionReallocationTest extends TestCase
             'division_id' => $division->id,
         ])->assertOk()->assertJsonPath('data.updated', 1);
 
-        $this->assertEquals($division->id, (int) DB::table('trade_documents')->where('id', $inv['id'])->value('division_id'));
+        $this->assertEquals(
+            $division->id,
+            (int) DB::table('division_allocations')
+                ->where('tenant_id', $owner->tenant_id)
+                ->where('entity_type', 'trade_document')
+                ->where('entity_id', $inv['id'])
+                ->value('division_id'),
+        );
     }
 }

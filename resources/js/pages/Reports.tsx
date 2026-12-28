@@ -76,8 +76,10 @@ export type AnalyticsData = {
         from: string;
         to: string;
         branch_id: number | null;
+        division_id?: string | null;
         book: "training" | "live";
     };
+    divisions?: { id: number; code: string; name: string }[];
     branches: { id: number; name: string }[];
     currency_totals: {
         currency: string;
@@ -187,9 +189,21 @@ export default function Reports({
     });
     if (d.filters.branch_id)
         query.set("branch_id", String(d.filters.branch_id));
+    if (d.filters.division_id)
+        query.set("division_id", String(d.filters.division_id));
     const branch =
         d.branches.find((b) => b.id === Number(d.filters.branch_id))?.name ??
         "All authorised branches";
+    const divisionLabel = !d.filters.division_id
+        ? "Consolidated (All divisions)"
+        : d.filters.division_id === "unallocated"
+          ? "Unallocated / Corporate HQ"
+          : (() => {
+                const found = (d.divisions ?? []).find(
+                    (dv) => String(dv.id) === String(d.filters.division_id),
+                );
+                return found ? `${found.code} · ${found.name}` : "Division";
+            })();
     const switchTab = (next: string) => {
         setTab(next);
         setSearch("");
@@ -401,6 +415,23 @@ export default function Reports({
                             ))}
                         </select>
                     </label>
+                    {d.divisions && d.divisions.length > 0 && (
+                        <label>
+                            Division
+                            <select
+                                name="division_id"
+                                defaultValue={d.filters.division_id ?? ""}
+                            >
+                                <option value="">Consolidated (All divisions)</option>
+                                <option value="unallocated">Unallocated / Corporate HQ</option>
+                                {d.divisions.map((dv) => (
+                                    <option key={dv.id} value={dv.id}>
+                                        {dv.code} · {dv.name}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                    )}
                     <label>
                         Book
                         <select name="book" defaultValue={d.filters.book}>
@@ -430,6 +461,9 @@ export default function Reports({
                             </p>
                             <div className="report-scope">
                                 <span>{branch}</span>
+                                {d.divisions && d.divisions.length > 0 && (
+                                    <span>{divisionLabel}</span>
+                                )}
                                 <span>
                                     {d.filters.book === "live"
                                         ? "Live book"

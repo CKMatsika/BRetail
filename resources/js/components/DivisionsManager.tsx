@@ -40,7 +40,7 @@ export default function DivisionsManager({ canManage }: { canManage: boolean }) 
     });
 
     const [viewMode, setViewMode] = useState<"structure" | "reallocate">("structure");
-    const [txSource, setTxSource] = useState<"trade_documents" | "purchase_orders" | "pos_sales" | "journal_entries">("trade_documents");
+    const [txSource, setTxSource] = useState<"trade_documents" | "purchase_orders" | "pos_sales" | "journal_batches">("trade_documents");
     const [txFilterDiv, setTxFilterDiv] = useState<string>("unallocated");
     const [txRows, setTxRows] = useState<Array<{ id: number; type: string; number: string; date: string; party: string; amount: number; division_id: number | null; division_label: string }>>([]);
     const [selectedIds, setSelectedIds] = useState<number[]>([]);
@@ -210,7 +210,7 @@ export default function DivisionsManager({ canManage }: { canManage: boolean }) 
                             <option value="trade_documents">Invoices, Quotes, Receipts & Supplier Bills</option>
                             <option value="purchase_orders">Purchase Orders</option>
                             <option value="pos_sales">POS Sales</option>
-                            <option value="journal_entries">General Ledger Journals</option>
+                            <option value="journal_batches">General Ledger Journals</option>
                         </select>
                         <select value={txFilterDiv} onChange={(e) => setTxFilterDiv(e.target.value)} style={{ padding: "7px 10px", borderRadius: 6, border: "1px solid #cbd5e1" }}>
                             <option value="unallocated">Unallocated (No Division)</option>

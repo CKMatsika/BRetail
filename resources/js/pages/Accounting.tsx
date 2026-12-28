@@ -84,6 +84,7 @@ export type AccountingData = {
         date: string;
     }[];
     cashbook_transactions?: CashbookTransaction[];
+    divisions?: { id: number; code: string; name: string }[];
 };
 type Values = Record<string, string | boolean>;
 type Field = {
@@ -227,6 +228,7 @@ type Report = FinancialSnapshot & {
         from: string;
         to: string;
         branch_id?: number | null;
+        division_id?: string | null;
     };
 };
 export default function Accounting({
@@ -245,6 +247,7 @@ export default function Accounting({
     const [from, setFrom] = useState(initial.today.slice(0, 4) + "-01-01");
     const [to, setTo] = useState(initial.today);
     const [branch, setBranch] = useState("");
+    const [division, setDivision] = useState("");
     const [edit, setEdit] = useState<Account | null>(null);
     const [reverse, setReverse] = useState<Journal | null>(null);
     const [jlines, setJlines] = useState([
@@ -331,7 +334,13 @@ export default function Accounting({
             ),
         },
     ];
-    const reportParams = { book, from, to, branch_id: branch || undefined };
+    const reportParams = {
+        book,
+        from,
+        to,
+        branch_id: branch || undefined,
+        division_id: division || undefined,
+    };
     const openStatement = async (id: number) => {
         const r = await axios.get("/accounting/statements/" + id);
         setStatement(r.data.data.statement);
@@ -498,6 +507,32 @@ export default function Accounting({
                                         ))}
                                     </select>
                                 </label>
+                                {d.divisions && d.divisions.length > 0 && (
+                                    <label>
+                                        Division
+                                        <select
+                                            value={division}
+                                            onChange={(e) =>
+                                                setDivision(e.target.value)
+                                            }
+                                        >
+                                            <option value="">
+                                                Consolidated (All divisions)
+                                            </option>
+                                            <option value="unallocated">
+                                                Unallocated / Corporate HQ
+                                            </option>
+                                            {d.divisions.map((dv) => (
+                                                <option
+                                                    key={dv.id}
+                                                    value={String(dv.id)}
+                                                >
+                                                    {dv.code} · {dv.name}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </label>
+                                )}
                             </div>
                             <button
                                 onClick={() =>
@@ -531,6 +566,38 @@ export default function Accounting({
                                                     ? "Branch " +
                                                       report.filters.branch_id
                                                     : "All authorised branches"}
+                                                {d.divisions &&
+                                                    d.divisions.length > 0 && (
+                                                        <>
+                                                            {" · "}
+                                                            {!report.filters
+                                                                .division_id
+                                                                ? "Consolidated (All divisions)"
+                                                                : report.filters
+                                                                        .division_id ===
+                                                                    "unallocated"
+                                                                  ? "Unallocated / Corporate HQ"
+                                                                  : (() => {
+                                                                        const found =
+                                                                            d.divisions?.find(
+                                                                                (
+                                                                                    dv,
+                                                                                ) =>
+                                                                                    String(
+                                                                                        dv.id,
+                                                                                    ) ===
+                                                                                    String(
+                                                                                        report
+                                                                                            .filters
+                                                                                            .division_id,
+                                                                                    ),
+                                                                            );
+                                                                        return found
+                                                                            ? `${found.code} · ${found.name}`
+                                                                            : "Division";
+                                                                    })()}
+                                                        </>
+                                                    )}
                                             </p>
                                         </div>
                                         <button

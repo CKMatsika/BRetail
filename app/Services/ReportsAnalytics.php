@@ -36,6 +36,7 @@ final class ReportsAnalytics
             'from' => ['nullable', 'date_format:Y-m-d'],
             'to' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:'.$today],
             'branch_id' => ['nullable', 'integer'],
+            'division_id' => ['nullable', 'string', 'max:32'],
             'book' => ['nullable', Rule::in(['training', 'live'])],
         ])->validate();
         $from = $data['from'] ?? CarbonImmutable::now($timezone)->startOfMonth()->format('Y-m-d');
@@ -124,8 +125,10 @@ final class ReportsAnalytics
         }
         $accounting = null;
         if (AccountingSetting::exists() && $user->canDo('accounting.view') && TenantModule::where('key', 'accounting')->where('enabled', true)->exists()) {
-            $accounting = app(AccountingReports::class)->run($user, ['book' => $book, 'from' => $from, 'to' => $to, 'branch_id' => $data['branch_id'] ?? null]);
+            $accounting = app(AccountingReports::class)->run($user, ['book' => $book, 'from' => $from, 'to' => $to, 'branch_id' => $data['branch_id'] ?? null, 'division_id' => $data['division_id'] ?? null]);
         }
+        $divisions = app(DivisionAllocationService::class)->divisions(app(TenantContext::class)->requireId())
+            ->map(fn ($dv) => ['id' => $dv->id, 'code' => $dv->code, 'name' => $dv->name])->values()->all();
         $days = [];
         for ($day = CarbonImmutable::parse($from, $timezone); $day->format('Y-m-d') <= $to; $day = $day->addDay()) {
             $key = $day->format('Y-m-d');
@@ -133,7 +136,8 @@ final class ReportsAnalytics
         }
 
         return [
-            'filters' => ['from' => $from, 'to' => $to, 'branch_id' => $data['branch_id'] ?? null, 'book' => $book],
+            'filters' => ['from' => $from, 'to' => $to, 'branch_id' => $data['branch_id'] ?? null, 'division_id' => ($data['division_id'] ?? '') !== '' ? (string) $data['division_id'] : null, 'book' => $book],
+            'divisions' => $divisions,
             'branches' => AccountingAccess::branches($user)->orderBy('name')->get(['id', 'name'])->map(fn ($branch) => ['id' => $branch->id, 'name' => $branch->name])->all(),
             'currency_totals' => array_values($salesByCurrency),
             'sales_count' => $salesCount,
@@ -141,7 +145,7 @@ final class ReportsAnalytics
             'top_items' => $topItems,
             'inventory' => $inventory,
             'accounting' => $accounting,
-            'business' => app(BusinessReports::class)->run($user, ['from' => $from, 'to' => $to, 'book' => $book, 'branch_id' => $data['branch_id'] ?? null]),
+            'business' => app(BusinessReports::class)->run($user, ['from' => $from, 'to' => $to, 'book' => $book, 'branch_id' => $data['branch_id'] ?? null, 'division_id' => $data['division_id'] ?? null]),
             'company_name' => Company::first()?->name,
             'generated_at' => now()->toIso8601String(),
             'base_currency' => AccountingSetting::first()?->currency ?? Company::first()?->base_currency,

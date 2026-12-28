@@ -2,8 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Division;
-use App\Services\Audit;
+use App\Services\DivisionAllocationService;
 use App\Services\TenantContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -11,93 +10,146 @@ use Illuminate\Support\Facades\Schema;
 
 class DivisionReallocationController extends Controller
 {
-    public function transactions(Request $request)
+    public function transactions(Request $request, DivisionAllocationService $allocator)
     {
         abort_unless($request->user()->canDo('company.configure') || $request->user()->canDo('accounting.view'), 403);
         $tid = app(TenantContext::class)->requireId();
         $source = (string) $request->query('source', 'trade_documents');
+        if ($source === 'journal_entries') {
+            $source = 'journal_batches';
+        }
         $filterDivision = $request->query('division_id', 'all');
 
-        $divisions = Division::where('tenant_id', $tid)->orderBy('code')->get(['id', 'code', 'name']);
+        $divisions = $allocator->divisions($tid);
         $divMap = $divisions->keyBy('id');
+
+        $matchesFilter = function (?int $divId) use ($filterDivision): bool {
+            if ($filterDivision === 'unallocated') {
+                return $divId === null;
+            }
+            if (is_numeric($filterDivision)) {
+                return $divId === (int) $filterDivision;
+            }
+
+            return true;
+        };
 
         $rows = collect();
 
         if ($source === 'trade_documents' && Schema::hasTable('trade_documents')) {
-            $q = DB::table('trade_documents')
+            $docs = DB::table('trade_documents')
+                ->where('tenant_id', $tid)
+                ->where('kind', '!=', 'invoice_reversal')
+                ->orderByDesc('id')
+                ->limit(300)
+                ->get();
+
+            $divLookup = $allocator->resolveForDocuments($tid, $docs);
+
+            $rows = $docs
+                ->filter(fn ($r) => $matchesFilter($divLookup[(int) $r->id]['division_id'] ?? null))
+                ->map(function ($r) use ($divLookup) {
+                    $meta = $divLookup[(int) $r->id] ?? ['division_id' => null, 'division_label' => 'Unallocated'];
+
+                    return [
+                        'id' => $r->id,
+                        'source' => 'trade_documents',
+                        'type' => str_replace('_', ' ', (string) $r->kind),
+                        'number' => $r->number,
+                        'date' => $r->date,
+                        'party' => $r->party_name ?? $r->reference ?? '—',
+                        'amount' => (float) ($r->total ?? 0),
+                        'division_id' => $meta['division_id'],
+                        'division_label' => $meta['division_label'],
+                    ];
+                });
+        } elseif ($source === 'purchase_orders' && Schema::hasTable('purchase_orders')) {
+            $orders = DB::table('purchase_orders')
                 ->where('tenant_id', $tid)
                 ->orderByDesc('id')
-                ->limit(250);
-            if ($filterDivision === 'unallocated') {
-                $q->whereNull('division_id');
-            } elseif (is_numeric($filterDivision)) {
-                $q->where('division_id', (int) $filterDivision);
-            }
-            $rows = $q->get()->map(fn ($r) => [
-                'id' => $r->id,
-                'source' => 'trade_documents',
-                'type' => str_replace('_', ' ', (string) $r->kind),
-                'number' => $r->number,
-                'date' => $r->date,
-                'party' => $r->party_name ?? $r->reference ?? '—',
-                'amount' => (float) ($r->total ?? 0),
-                'division_id' => $r->division_id ? (int) $r->division_id : null,
-                'division_label' => $r->division_id && isset($divMap[$r->division_id]) ? $divMap[$r->division_id]->code.' · '.$divMap[$r->division_id]->name : 'Unallocated',
-            ]);
-        } elseif ($source === 'purchase_orders' && Schema::hasTable('purchase_orders')) {
-            $q = DB::table('purchase_orders')->where('tenant_id', $tid)->orderByDesc('id')->limit(250);
-            if ($filterDivision === 'unallocated') {
-                $q->whereNull('division_id');
-            } elseif (is_numeric($filterDivision)) {
-                $q->where('division_id', (int) $filterDivision);
-            }
-            $rows = $q->get()->map(fn ($r) => [
-                'id' => $r->id,
-                'source' => 'purchase_orders',
-                'type' => 'purchase order',
-                'number' => $r->number,
-                'date' => $r->date,
-                'party' => $r->supplier_name ?? '—',
-                'amount' => (float) ($r->total ?? 0),
-                'division_id' => $r->division_id ? (int) $r->division_id : null,
-                'division_label' => $r->division_id && isset($divMap[$r->division_id]) ? $divMap[$r->division_id]->code.' · '.$divMap[$r->division_id]->name : 'Unallocated',
-            ]);
+                ->limit(300)
+                ->get();
+
+            $divLookup = $allocator->resolveForOrders($tid, $orders);
+
+            $rows = $orders
+                ->filter(fn ($r) => $matchesFilter($divLookup[(int) $r->id]['division_id'] ?? null))
+                ->map(function ($r) use ($divLookup) {
+                    $meta = $divLookup[(int) $r->id] ?? ['division_id' => null, 'division_label' => 'Unallocated'];
+
+                    return [
+                        'id' => $r->id,
+                        'source' => 'purchase_orders',
+                        'type' => 'purchase order',
+                        'number' => $r->number,
+                        'date' => $r->date,
+                        'party' => $r->supplier_name ?? '—',
+                        'amount' => (float) ($r->total ?? 0),
+                        'division_id' => $meta['division_id'],
+                        'division_label' => $meta['division_label'],
+                    ];
+                });
         } elseif ($source === 'pos_sales' && Schema::hasTable('pos_sales')) {
-            $q = DB::table('pos_sales')->where('tenant_id', $tid)->orderByDesc('id')->limit(250);
-            if ($filterDivision === 'unallocated') {
-                $q->whereNull('division_id');
-            } elseif (is_numeric($filterDivision)) {
-                $q->where('division_id', (int) $filterDivision);
-            }
-            $rows = $q->get()->map(fn ($r) => [
-                'id' => $r->id,
-                'source' => 'pos_sales',
-                'type' => 'pos sale',
-                'number' => $r->receipt_number ?? ('POS-'.$r->id),
-                'date' => substr((string) ($r->sold_at ?? $r->created_at ?? ''), 0, 10),
-                'party' => 'Walk-in / POS',
-                'amount' => (float) ($r->total ?? 0),
-                'division_id' => $r->division_id ? (int) $r->division_id : null,
-                'division_label' => $r->division_id && isset($divMap[$r->division_id]) ? $divMap[$r->division_id]->code.' · '.$divMap[$r->division_id]->name : 'Unallocated',
-            ]);
-        } elseif ($source === 'journal_entries' && Schema::hasTable('journal_entries')) {
-            $q = DB::table('journal_entries')->where('tenant_id', $tid)->orderByDesc('id')->limit(250);
-            if ($filterDivision === 'unallocated') {
-                $q->whereNull('division_id');
-            } elseif (is_numeric($filterDivision)) {
-                $q->where('division_id', (int) $filterDivision);
-            }
-            $rows = $q->get()->map(fn ($r) => [
-                'id' => $r->id,
-                'source' => 'journal_entries',
-                'type' => $r->source_type ?? 'journal',
-                'number' => $r->entry_number ?? ('JE-'.$r->id),
-                'date' => $r->entry_date ?? substr((string) ($r->created_at ?? ''), 0, 10),
-                'party' => $r->description ?? $r->reference ?? '—',
-                'amount' => 0.0,
-                'division_id' => $r->division_id ? (int) $r->division_id : null,
-                'division_label' => $r->division_id && isset($divMap[$r->division_id]) ? $divMap[$r->division_id]->code.' · '.$divMap[$r->division_id]->name : 'Unallocated',
-            ]);
+            $sales = DB::table('pos_sales')
+                ->where('tenant_id', $tid)
+                ->orderByDesc('id')
+                ->limit(300)
+                ->get();
+
+            $divLookup = $allocator->resolveForPosSales($tid, $sales);
+
+            $rows = $sales
+                ->filter(fn ($r) => $matchesFilter($divLookup[(int) $r->id]['division_id'] ?? null))
+                ->map(function ($r) use ($divLookup) {
+                    $meta = $divLookup[(int) $r->id] ?? ['division_id' => null, 'division_label' => 'Unallocated'];
+
+                    return [
+                        'id' => $r->id,
+                        'source' => 'pos_sales',
+                        'type' => 'pos sale',
+                        'number' => $r->receipt_number ?? ('POS-'.$r->id),
+                        'date' => substr((string) ($r->sold_at ?? $r->created_at ?? ''), 0, 10),
+                        'party' => 'Walk-in / POS',
+                        'amount' => (float) ($r->total ?? 0),
+                        'division_id' => $meta['division_id'],
+                        'division_label' => $meta['division_label'],
+                    ];
+                });
+        } elseif ($source === 'journal_batches' && Schema::hasTable('journal_batches')) {
+            $batches = DB::table('journal_batches')
+                ->where('tenant_id', $tid)
+                ->where('status', 'posted')
+                ->orderByDesc('id')
+                ->limit(300)
+                ->get();
+
+            $divLookup = $allocator->resolveForJournalBatches($tid, $batches);
+            $totals = DB::table('journal_lines')
+                ->where('tenant_id', $tid)
+                ->whereIn('batch_id', $batches->pluck('id')->all())
+                ->selectRaw('batch_id, SUM(debit) AS total_debit')
+                ->groupBy('batch_id')
+                ->pluck('total_debit', 'batch_id')
+                ->all();
+
+            $rows = $batches
+                ->filter(fn ($r) => $matchesFilter($divLookup[(int) $r->id] ?? null))
+                ->map(function ($r) use ($divLookup, $divMap, $totals) {
+                    $divId = $divLookup[(int) $r->id] ?? null;
+                    $div = $divId !== null ? $divMap->get($divId) : null;
+
+                    return [
+                        'id' => $r->id,
+                        'source' => 'journal_batches',
+                        'type' => str_replace('_', ' ', (string) ($r->source_type ?? 'journal')),
+                        'number' => $r->number ?? ('JE-'.$r->id),
+                        'date' => (string) ($r->date ?? ''),
+                        'party' => $r->description ?? $r->reference ?? '—',
+                        'amount' => (float) ($totals[$r->id] ?? 0),
+                        'division_id' => $divId,
+                        'division_label' => $div ? $div->code.' · '.$div->name : 'Unallocated',
+                    ];
+                });
         }
 
         return response()->json([
@@ -108,77 +160,40 @@ class DivisionReallocationController extends Controller
         ]);
     }
 
-    public function reallocate(Request $request)
+    public function reallocate(Request $request, DivisionAllocationService $allocator)
     {
-        abort_unless($request->user()->canDo('company.configure') || $request->user()->canDo('accounting.post'), 403);
-        $tid = app(TenantContext::class)->requireId();
+        abort_unless($request->user()->canDo('company.configure') || $request->user()->canDo('accounting.post') || $request->user()->canDo('sales.invoice'), 403);
 
         $data = $request->validate([
-            'source' => 'required|in:trade_documents,purchase_orders,pos_sales,journal_entries',
+            'source' => 'required|in:trade_documents,purchase_orders,pos_sales,journal_batches,journal_entries',
             'ids' => 'required|array|min:1|max:500',
             'ids.*' => 'integer',
             'division_id' => 'nullable|integer',
+            'reason' => 'nullable|string|max:255',
+            'cascade_payments' => 'sometimes|boolean',
         ]);
 
-        $divisionId = $data['division_id'] ? (int) $data['division_id'] : null;
-        if ($divisionId !== null) {
-            abort_unless(Division::where('tenant_id', $tid)->where('id', $divisionId)->exists(), 422, 'Selected division does not exist.');
+        $divisionId = ! empty($data['division_id']) ? (int) $data['division_id'] : null;
+        $result = $allocator->reallocate(
+            $request->user(),
+            $data['source'],
+            $data['ids'],
+            $divisionId,
+            $data['reason'] ?? null,
+            (bool) ($data['cascade_payments'] ?? true),
+        );
+
+        $msg = "Reallocated {$result['updated']} record(s) and synced {$result['synced_journals']} posted GL journal(s) without removing any payments or altering financial amounts.";
+        if ($result['cascaded_payments'] > 0) {
+            $msg .= " {$result['cascaded_payments']} exclusively-linked payment/credit document(s) were also moved.";
+        }
+        if (! empty($result['skipped_shared_payments'])) {
+            $msg .= ' Note: shared multi-invoice payment(s) '.implode(', ', $result['skipped_shared_payments']).' were left untouched to protect other invoices.';
         }
 
-        $source = $data['source'];
-        $ids = array_values(array_unique(array_map('intval', $data['ids'])));
-
-        $updatedCount = 0;
-        $syncedJournals = 0;
-
-        DB::transaction(function () use ($tid, $source, $ids, $divisionId, &$updatedCount, &$syncedJournals) {
-            $updatedCount = DB::table($source)
-                ->where('tenant_id', $tid)
-                ->whereIn('id', $ids)
-                ->update(['division_id' => $divisionId]);
-
-            // Sync linked journal entries automatically so Divisional P&L & GL reports match 100%
-            if ($source === 'trade_documents' && Schema::hasTable('journal_entries')) {
-                $numbers = DB::table('trade_documents')
-                    ->where('tenant_id', $tid)
-                    ->whereIn('id', $ids)
-                    ->pluck('number')
-                    ->filter()
-                    ->all();
-
-                $syncedJournals = DB::table('journal_entries')
-                    ->where('tenant_id', $tid)
-                    ->where(function ($q) use ($ids, $numbers) {
-                        if (Schema::hasColumn('journal_entries', 'source_id')) {
-                            $q->whereIn('source_id', $ids);
-                        }
-                        if (! empty($numbers) && Schema::hasColumn('journal_entries', 'reference')) {
-                            $q->orWhereIn('reference', $numbers);
-                        }
-                    })
-                    ->update(['division_id' => $divisionId]);
-            } elseif ($source === 'pos_sales' && Schema::hasTable('journal_entries') && Schema::hasColumn('journal_entries', 'source_id')) {
-                $syncedJournals = DB::table('journal_entries')
-                    ->where('tenant_id', $tid)
-                    ->where('source_type', 'pos_sale')
-                    ->whereIn('source_id', $ids)
-                    ->update(['division_id' => $divisionId]);
-            }
-
-            Audit::record('divisions.transactions_reallocated', $source, [
-                'division_id' => $divisionId,
-                'count' => $updatedCount,
-                'synced_journals' => $syncedJournals,
-                'sample_ids' => array_slice($ids, 0, 20),
-            ]);
-        });
-
         return response()->json([
-            'message' => "Reallocated {$updatedCount} record(s) (and synced {$syncedJournals} linked GL journal(s)) without altering posted financial amounts.",
-            'data' => [
-                'updated' => $updatedCount,
-                'synced_journals' => $syncedJournals,
-            ],
+            'message' => $msg,
+            'data' => $result,
         ]);
     }
 }
