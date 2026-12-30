@@ -18,15 +18,17 @@ export type SchoolAcademicsData = {
     results: any[];
     divisions: { id: number; code: string; name: string }[];
     timetable?: { slots: any[] };
+    p3?: { candidates: any[] };
 };
 
 export default function SchoolAcademicsHub({ initial }: { initial: SchoolAcademicsData }) {
     const [d, setD] = useState<SchoolAcademicsData>(initial);
-    const [tab, setTab] = useState<"classes" | "subjects" | "exams" | "results" | "timetable">("results");
+    const [tab, setTab] = useState<"classes" | "subjects" | "exams" | "results" | "timetable" | "candidates">("results");
     const [notice, setNotice] = useState("");
     const [busy, setBusy] = useState(false);
 
     const [ttForm, setTtForm] = useState({ class_id: "", academic_year: String(new Date().getFullYear()), term: "Term 1", periods_per_day: "6" });
+    const [candForm, setCandForm] = useState({ exam_id: "", student_id: "", board: "ZIMSEC", centre_number: "", subjects_csv: "" });
 
     const [classForm, setClassForm] = useState({ code: "", name: "", level: "o_level", stream: "A", division_id: "", capacity: "40", class_teacher: "" });
     const [subjectForm, setSubjectForm] = useState({ code: "", name: "", level: "o_level", board: "ZIMSEC", department: "Sciences", is_compulsory: false });
@@ -83,6 +85,7 @@ export default function SchoolAcademicsHub({ initial }: { initial: SchoolAcademi
             <div className="erp-tabs" style={{ marginBottom: 16 }}>
                 <button type="button" className={`erp-tab${tab === "results" ? " is-active" : ""}`} onClick={() => setTab("results")}>Marks &amp; Report Cards</button>
                 <button type="button" className={`erp-tab${tab === "timetable" ? " is-active" : ""}`} onClick={() => setTab("timetable")}><CalendarDays size={14} style={{ marginRight: 4, verticalAlign: -2 }} /> Timetable Builder</button>
+                <button type="button" className={`erp-tab${tab === "candidates" ? " is-active" : ""}`} onClick={() => setTab("candidates")}>ZIMSEC / HEXCO Candidates</button>
                 <button type="button" className={`erp-tab${tab === "exams" ? " is-active" : ""}`} onClick={() => setTab("exams")}>Examinations</button>
                 <button type="button" className={`erp-tab${tab === "classes" ? " is-active" : ""}`} onClick={() => setTab("classes")}>Classes &amp; Streams</button>
                 <button type="button" className={`erp-tab${tab === "subjects" ? " is-active" : ""}`} onClick={() => setTab("subjects")}>Subjects &amp; Curriculum</button>
@@ -346,6 +349,54 @@ export default function SchoolAcademicsHub({ initial }: { initial: SchoolAcademi
                     </div>
                 );
             })()}
+
+            {tab === "candidates" && (
+                <div style={{ display: "grid", gap: 16 }}>
+                    <section className="panel">
+                        <h3>Register ZIMSEC / HEXCO / Cambridge Exam Candidate</h3>
+                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(155px, 1fr))", gap: 10 }}>
+                            <select value={candForm.exam_id} onChange={(e) => setCandForm({ ...candForm, exam_id: e.target.value })}>
+                                <option value="">Select Exam…</option>
+                                {d.exams.map((ex) => <option key={ex.id} value={ex.id}>{ex.name}</option>)}
+                            </select>
+                            <select value={candForm.student_id} onChange={(e) => setCandForm({ ...candForm, student_id: e.target.value })}>
+                                <option value="">Select Student…</option>
+                                {d.students.map((s) => <option key={s.id} value={s.id}>{s.admission_number} · {s.full_name}</option>)}
+                            </select>
+                            <select value={candForm.board} onChange={(e) => setCandForm({ ...candForm, board: e.target.value })}>
+                                <option value="ZIMSEC">ZIMSEC</option>
+                                <option value="HEXCO">HEXCO</option>
+                                <option value="Cambridge">Cambridge</option>
+                            </select>
+                            <input placeholder="Centre # (e.g. 040123)" value={candForm.centre_number} onChange={(e) => setCandForm({ ...candForm, centre_number: e.target.value })} />
+                            <input placeholder="Subjects (Maths, Eng, Sci)" value={candForm.subjects_csv} onChange={(e) => setCandForm({ ...candForm, subjects_csv: e.target.value })} />
+                            <button type="button" className="primary" disabled={busy || !candForm.exam_id || !candForm.student_id} onClick={() => void submit("/education/candidates", candForm, () => setCandForm({ ...candForm, subjects_csv: "" }))}>Register Candidate</button>
+                        </div>
+                    </section>
+                    <section className="panel">
+                        <h3>Registered Candidates &amp; Fee Clearance</h3>
+                        <div className="table-wrap">
+                            <table>
+                                <thead><tr><th>Candidate #</th><th>Student</th><th>Exam</th><th>Board</th><th>Subjects</th><th>Fee Status</th><th>Status</th></tr></thead>
+                                <tbody>
+                                    {(d.p3?.candidates || []).map((c) => (
+                                        <tr key={c.id}>
+                                            <td><strong>{c.candidate_number}</strong></td>
+                                            <td>{c.student_name}<br /><small className="muted">{c.admission_number}</small></td>
+                                            <td>{c.exam_name}</td>
+                                            <td>{c.board}</td>
+                                            <td>{c.subjects_csv || "—"}</td>
+                                            <td><span className="pill">{c.exam_fee_status}</span></td>
+                                            <td><span className="pill">{c.status}</span></td>
+                                        </tr>
+                                    ))}
+                                    {!(d.p3?.candidates || []).length && <tr><td colSpan={7} className="muted">No exam candidates registered yet.</td></tr>}
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+                </div>
+            )}
         </div>
     );
 }

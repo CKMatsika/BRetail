@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Company;
 use App\Services\Suite\EducationPhase2Service;
+use App\Services\Suite\EducationPhase3Service;
 use App\Services\Suite\EducationService;
 use App\Services\TenantContext;
 use Illuminate\Http\Request;
@@ -303,5 +304,115 @@ class EducationController extends Controller
         ]);
 
         return response()->json(['data' => $p2->parentPortalLookup($tid, $data['admission_number'], $data['phone_tail'] ?? '')]);
+    }
+
+    // ─── PHASE 3: Exam Candidates, Welfare/Exeat, Library, Transport, MoPSE CSV ───
+
+    public function registerCandidate(Request $request, EducationPhase3Service $p3)
+    {
+        $data = $request->validate([
+            'exam_id' => 'required|integer',
+            'student_id' => 'required|integer',
+            'board' => 'nullable|string|max:32',
+            'centre_number' => 'nullable|string|max:32',
+            'candidate_number' => 'nullable|string|max:32',
+            'subjects_csv' => 'nullable|string|max:500',
+            'exam_fee_status' => 'nullable|in:pending,paid,exempt',
+        ]);
+
+        return response()->json(['data' => $p3->registerCandidate($data), 'message' => 'Exam candidate registered.']);
+    }
+
+    public function storeWelfareLog(Request $request, EducationPhase3Service $p3)
+    {
+        $data = $request->validate([
+            'student_id' => 'required|integer',
+            'log_type' => 'required|in:exeat,discipline,sickbay',
+            'category' => 'nullable|string|max:40',
+            'points' => 'nullable|integer|min:-50|max:50',
+            'summary' => 'required|string|max:200',
+            'details' => 'nullable|string|max:1000',
+            'destination' => 'nullable|string|max:140',
+            'due_back_at' => 'nullable|date',
+            'parent_notified' => 'nullable|boolean',
+        ]);
+
+        return response()->json(['data' => $p3->storeWelfareLog($data, $request->user()->name), 'message' => 'Welfare log recorded.']);
+    }
+
+    public function closeWelfareLog(int $id, EducationPhase3Service $p3)
+    {
+        return response()->json(['data' => $p3->closeWelfareLog($id), 'message' => 'Welfare log updated.']);
+    }
+
+    public function storeBook(Request $request, EducationPhase3Service $p3)
+    {
+        $data = $request->validate([
+            'isbn' => 'nullable|string|max:40',
+            'title' => 'required|string|max:160',
+            'author' => 'nullable|string|max:120',
+            'subject' => 'nullable|string|max:80',
+            'total_copies' => 'required|integer|min:1',
+            'replacement_usd' => 'nullable|numeric|min:0',
+        ]);
+
+        return response()->json(['data' => $p3->storeBook($data), 'message' => 'Book added to library catalog.']);
+    }
+
+    public function issueBook(Request $request, EducationPhase3Service $p3)
+    {
+        $data = $request->validate([
+            'book_id' => 'required|integer',
+            'student_id' => 'required|integer',
+            'due_on' => 'nullable|date',
+        ]);
+
+        return response()->json(['data' => $p3->issueBook($data), 'message' => 'Book issued to student.']);
+    }
+
+    public function returnBook(Request $request, int $id, EducationPhase3Service $p3)
+    {
+        $data = $request->validate(['fine_usd' => 'nullable|numeric|min:0']);
+
+        return response()->json(['data' => $p3->returnBook($id, (float) ($data['fine_usd'] ?? 0)), 'message' => 'Book returned.']);
+    }
+
+    public function storeRoute(Request $request, EducationPhase3Service $p3)
+    {
+        $data = $request->validate([
+            'code' => 'required|string|max:32',
+            'name' => 'required|string|max:140',
+            'driver_name' => 'nullable|string|max:120',
+            'vehicle_reg' => 'nullable|string|max:40',
+            'capacity' => 'nullable|integer|min:1',
+            'term_fee_usd' => 'nullable|numeric|min:0',
+            'stops_csv' => 'nullable|string|max:500',
+        ]);
+
+        return response()->json(['data' => $p3->storeRoute($data), 'message' => 'Bus route saved.']);
+    }
+
+    public function assignRoute(Request $request, EducationPhase3Service $p3)
+    {
+        $data = $request->validate([
+            'route_id' => 'required|integer',
+            'student_id' => 'required|integer',
+            'pickup_stop' => 'nullable|string|max:120',
+        ]);
+
+        return response()->json(['data' => $p3->assignStudentRoute($data), 'message' => 'Student assigned to bus route.']);
+    }
+
+    public function feeReminders(EducationPhase3Service $p3)
+    {
+        return response()->json(['data' => $p3->feeReminders()]);
+    }
+
+    public function mopseCsv(EducationPhase3Service $p3)
+    {
+        return response($p3->mopseCsv(), 200, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="mopse-term-return.csv"',
+        ]);
     }
 }

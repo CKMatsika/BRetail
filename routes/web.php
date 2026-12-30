@@ -680,6 +680,17 @@ Route::middleware(['auth', 'tenant'])->prefix('education')->controller(\App\Http
     Route::get('/timetable/overview', 'timetableOverview')->middleware('module:school_academics');
     Route::post('/timetable/generate', 'generateTimetable')->middleware('module:school_academics');
     Route::post('/timetable/slots', 'storeTimetableSlot')->middleware('module:school_academics');
+    // Phase 3: Exam Candidates, Welfare/Exeat, Library, Transport, Reminders & MoPSE CSV
+    Route::post('/candidates', 'registerCandidate')->middleware('module:school_academics');
+    Route::post('/welfare', 'storeWelfareLog')->middleware('module:school_sis');
+    Route::post('/welfare/{id}/close', 'closeWelfareLog')->whereNumber('id')->middleware('module:school_sis');
+    Route::post('/library/books', 'storeBook')->middleware('module:school_sis');
+    Route::post('/library/issue', 'issueBook')->middleware('module:school_sis');
+    Route::post('/library/loans/{id}/return', 'returnBook')->whereNumber('id')->middleware('module:school_sis');
+    Route::post('/transport/routes', 'storeRoute')->middleware('module:school_sis');
+    Route::post('/transport/assign', 'assignRoute')->middleware('module:school_sis');
+    Route::get('/fees/reminders', 'feeReminders')->middleware('module:school_sis');
+    Route::get('/reports/mopse-csv', 'mopseCsv')->middleware('module:school_sis');
 });
 
 // Parent / Student Mobile PWA (/school-app/{slug})
@@ -698,15 +709,21 @@ Route::middleware(['auth', 'tenant', 'module:water_catchment'])->prefix('water-c
     Route::post('/boreholes', 'storeBorehole');
     Route::post('/permits', 'storePermit');
     Route::post('/permits/{id}/decide', 'decidePermit')->whereNumber('id');
+    Route::post('/permits/{id}/renew', 'renewPermit')->whereNumber('id');
+    Route::post('/permits/{id}/transfer', 'transferPermit')->whereNumber('id');
     Route::get('/permits/{id}/certificate', 'permitCertificate')->whereNumber('id');
     Route::post('/meters', 'recordMeter');
     Route::post('/meters/bill-to-gl', 'billMetersToGl');
+    Route::post('/quality-samples', 'storeQualitySample');
+    Route::post('/wetlands', 'storeWetland');
+    Route::get('/reports/executive-csv', 'executiveCsv');
     Route::post('/compliance', 'storeComplianceCase');
 });
 
 // Public QR Permit Verification, Stakeholder Portal, Field Officer PWA & IoT Telemetry API
 Route::get('/water/verify/{token}', [\App\Http\Controllers\WaterCatchmentController::class, 'verifyPermit']);
 Route::get('/water-portal/{slug}', [\App\Http\Controllers\WaterCatchmentController::class, 'stakeholderPortal']);
+Route::post('/water-portal/{slug}/apply', [\App\Http\Controllers\WaterCatchmentController::class, 'publicApplyPermit'])->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class, \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class]);
 Route::prefix('water-app/{slug}')->controller(\App\Http\Controllers\WaterCatchmentController::class)->group(function () {
     Route::get('/', 'fieldApp');
     Route::get('/bootstrap', 'fieldBootstrap');

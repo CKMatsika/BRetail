@@ -45,6 +45,23 @@
     </div>
 
     <section class="card">
+        <h3 style="margin:0 0 10px;">Apply Online for a Water Permit (Self-Service)</h3>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;">
+            <input id="apName" placeholder="Applicant / Farm / Company *" style="padding:10px;border:1px solid var(--border);border-radius:10px;">
+            <input id="apPhone" placeholder="Phone Number" style="padding:10px;border:1px solid var(--border);border-radius:10px;">
+            <input id="apEmail" placeholder="Email Address" style="padding:10px;border:1px solid var(--border);border-radius:10px;">
+            <select id="apType" style="padding:10px;border:1px solid var(--border);border-radius:10px;">
+                <option value="abstraction">Abstraction Permit</option>
+                <option value="drilling">Borehole Drilling</option>
+                <option value="effluent">Effluent Discharge</option>
+            </select>
+            <input id="apMl" type="number" placeholder="Requested ML/yr *" style="padding:10px;border:1px solid var(--border);border-radius:10px;">
+            <button onclick="applyPermit()" style="padding:10px 14px;background:var(--accent);color:#fff;border:0;border-radius:10px;font-weight:700;cursor:pointer;">Submit Application</button>
+        </div>
+        <div id="applyOut" style="margin-top:8px;font-size:13px;"></div>
+    </section>
+
+    <section class="card">
         <h3 style="margin:0 0 10px;">Verify Water Permit Certificate (QR Token)</h3>
         <div class="verify">
             <input id="tok" placeholder="Enter permit QR verification token…">
@@ -94,6 +111,29 @@
     </section>
 </main>
 <script>
+const PORTAL_SLUG = @json($slug ?? '');
+async function applyPermit() {
+    const out = document.getElementById("applyOut");
+    const name = document.getElementById("apName").value.trim();
+    const ml = document.getElementById("apMl").value;
+    if (!name || !ml) { out.innerHTML = `<span style="color:#991b1b;">Enter applicant name and requested ML/yr.</span>`; return; }
+    try {
+        const res = await fetch(`/water-portal/${encodeURIComponent(PORTAL_SLUG)}/apply`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Accept": "application/json" },
+            body: JSON.stringify({
+                applicant_name: name,
+                applicant_phone: document.getElementById("apPhone").value.trim(),
+                applicant_email: document.getElementById("apEmail").value.trim(),
+                permit_type: document.getElementById("apType").value,
+                requested_ml_yr: Number(ml),
+            }),
+        });
+        const json = await res.json();
+        if (!res.ok) { out.innerHTML = `<span style="color:#991b1b;">${json.message || "Unable to submit."}</span>`; return; }
+        out.innerHTML = `<span style="color:#0d5c46;font-weight:700;">SUBMITTED:</span> Reference <strong>${json.data.permit_number}</strong> (Tracking Token: <code>${json.data.verification_token}</code>) — now in Tier 1 review.`;
+    } catch { out.textContent = "Unable to submit application."; }
+}
 async function checkPermit() {
     const t = document.getElementById("tok").value.trim();
     const out = document.getElementById("verifyOut");

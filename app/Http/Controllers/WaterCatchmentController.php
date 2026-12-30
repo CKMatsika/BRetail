@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Company;
 use App\Services\Suite\WaterCatchmentPhase2Service;
+use App\Services\Suite\WaterCatchmentPhase3Service;
 use App\Services\Suite\WaterCatchmentService;
 use App\Services\TenantContext;
 use Illuminate\Http\Request;
@@ -293,7 +294,94 @@ class WaterCatchmentController extends Controller
         [$tid] = $this->resolveSlug($slug);
 
         return view('water.stakeholder-portal', [
+            'slug' => $slug,
             'portal' => $p2->publicPortalData($tid),
+        ]);
+    }
+
+    // ─── PHASE 3: Water Quality Lab, Wetlands, Forecasting, Renewals/Transfers, Self-Service Portal, CSV ───
+
+    public function storeQualitySample(Request $request, WaterCatchmentPhase3Service $p3)
+    {
+        $data = $request->validate([
+            'water_body_id' => 'nullable|integer',
+            'borehole_id' => 'nullable|integer',
+            'sample_code' => 'nullable|string|max:40',
+            'sampled_on' => 'nullable|date',
+            'lab_name' => 'nullable|string|max:120',
+            'ph' => 'nullable|numeric|min:0|max:14',
+            'turbidity_ntu' => 'nullable|numeric|min:0',
+            'tds_mg_l' => 'nullable|numeric|min:0',
+            'bod_mg_l' => 'nullable|numeric|min:0',
+            'ecoli_cfu' => 'nullable|numeric|min:0',
+            'nitrate_mg_l' => 'nullable|numeric|min:0',
+        ]);
+        $s = $p3->storeQualitySample($data);
+
+        return response()->json([
+            'data' => $s,
+            'message' => $s->compliance_status === 'breach'
+                ? "Lab sample logged — EMA/WHO BREACH ({$s->breach_notes})! Compliance case auto-opened."
+                : 'Lab sample logged — compliant with EMA/WHO thresholds.',
+        ]);
+    }
+
+    public function storeWetland(Request $request, WaterCatchmentPhase3Service $p3)
+    {
+        $data = $request->validate([
+            'code' => 'required|string|max:32',
+            'name' => 'required|string|max:140',
+            'sub_catchment' => 'nullable|string|max:120',
+            'area_ha' => 'nullable|numeric|min:0',
+            'buffer_zone_m' => 'nullable|integer|min:0',
+            'protection_status' => 'nullable|in:intact,threatened,degraded,restored',
+            'gps_lat' => 'nullable|string|max:32',
+            'gps_lng' => 'nullable|string|max:32',
+            'restoration_plan' => 'nullable|string|max:1000',
+        ]);
+
+        return response()->json(['data' => $p3->storeWetland($data), 'message' => 'Protected wetland registered.']);
+    }
+
+    public function renewPermit(Request $request, int $id, WaterCatchmentPhase3Service $p3)
+    {
+        return response()->json(['data' => $p3->renewPermit($id, $request->user()->name), 'message' => 'Permit renewed for 12 months.']);
+    }
+
+    public function transferPermit(Request $request, int $id, WaterCatchmentPhase3Service $p3)
+    {
+        $data = $request->validate([
+            'new_holder_name' => 'required|string|max:140',
+            'new_holder_phone' => 'nullable|string|max:40',
+            'new_holder_email' => 'nullable|email|max:140',
+            'reason' => 'nullable|string|max:500',
+        ]);
+
+        return response()->json(['data' => $p3->transferPermit($id, $data, $request->user()->name), 'message' => 'Permit transferred & audited.']);
+    }
+
+    public function publicApplyPermit(Request $request, string $slug, WaterCatchmentPhase3Service $p3)
+    {
+        [$tid] = $this->resolveSlug($slug);
+        $data = $request->validate([
+            'applicant_name' => 'required|string|max:140',
+            'applicant_phone' => 'nullable|string|max:40',
+            'applicant_email' => 'nullable|email|max:140',
+            'water_body_id' => 'nullable|integer',
+            'permit_type' => 'nullable|string|max:40',
+            'user_class' => 'nullable|string|max:40',
+            'requested_ml_yr' => 'required|numeric|min:0.1',
+            'purpose' => 'nullable|string|max:1000',
+        ]);
+
+        return response()->json(['data' => $p3->publicSubmitApplication($tid, $data), 'message' => 'Permit application submitted to Tier 1 review!']);
+    }
+
+    public function executiveCsv(WaterCatchmentPhase3Service $p3)
+    {
+        return response($p3->executiveCsv(), 200, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="zinwa-executive-pack.csv"',
         ]);
     }
 }

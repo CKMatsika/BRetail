@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import axios from "axios";
-import { BedDouble, CheckCircle2, ExternalLink, Smartphone, Sparkles, UserPlus, Users, Wallet } from "lucide-react";
+import { BedDouble, BookOpen, Bus, CheckCircle2, Download, ExternalLink, HeartPulse, MessageCircle, Smartphone, Sparkles, UserPlus, Users, Wallet } from "lucide-react";
 
 export type SchoolSisData = {
     kpis: {
@@ -36,15 +36,29 @@ export type SchoolSisData = {
         invoices: any[];
         payments: any[];
     };
+    p3?: {
+        welfare: any[];
+        books: any[];
+        loans: any[];
+        routes: any[];
+        assignments: any[];
+        reminders: any[];
+    };
 };
 
 const usd = (n: number) => `$${Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export default function SchoolSisHub({ initial }: { initial: SchoolSisData }) {
     const [d, setD] = useState<SchoolSisData>(initial);
-    const [tab, setTab] = useState<"students" | "admissions" | "boarding" | "attendance" | "fees">("students");
+    const [tab, setTab] = useState<"students" | "admissions" | "boarding" | "attendance" | "fees" | "welfare" | "library" | "transport">("students");
     const [notice, setNotice] = useState("");
     const [busy, setBusy] = useState(false);
+
+    const [welfareForm, setWelfareForm] = useState({ student_id: "", log_type: "exeat", category: "weekend_exeat", points: "0", summary: "", destination: "", parent_notified: true });
+    const [bookForm, setBookForm] = useState({ isbn: "", title: "", author: "", subject: "", total_copies: "10" });
+    const [loanForm, setLoanForm] = useState({ book_id: "", student_id: "" });
+    const [routeForm, setRouteForm] = useState({ code: "", name: "", driver_name: "", vehicle_reg: "", term_fee_usd: "45", stops_csv: "" });
+    const [assignForm, setAssignForm] = useState({ route_id: "", student_id: "", pickup_stop: "" });
 
     const [feeForm, setFeeForm] = useState({ code: "", name: "", level: "all", term: "Term 1", academic_year: String(new Date().getFullYear()), student_type: "all", tuition_usd: "250", boarding_usd: "0", levy_usd: "45", exam_fee_usd: "0" });
     const [genForm, setGenForm] = useState({ fee_structure_id: "", beam_coverage_pct: "100" });
@@ -117,6 +131,9 @@ export default function SchoolSisHub({ initial }: { initial: SchoolSisData }) {
                 <button type="button" className={`erp-tab${tab === "boarding" ? " is-active" : ""}`} onClick={() => setTab("boarding")}>Boarding &amp; Hostels</button>
                 <button type="button" className={`erp-tab${tab === "attendance" ? " is-active" : ""}`} onClick={() => setTab("attendance")}>Daily Attendance ({d.today})</button>
                 <button type="button" className={`erp-tab${tab === "fees" ? " is-active" : ""}`} onClick={() => setTab("fees")}><Wallet size={14} style={{ marginRight: 4, verticalAlign: -2 }} /> Fees, BEAM &amp; AI Matcher</button>
+                <button type="button" className={`erp-tab${tab === "welfare" ? " is-active" : ""}`} onClick={() => setTab("welfare")}><HeartPulse size={14} style={{ marginRight: 4, verticalAlign: -2 }} /> Exeat &amp; Welfare</button>
+                <button type="button" className={`erp-tab${tab === "library" ? " is-active" : ""}`} onClick={() => setTab("library")}><BookOpen size={14} style={{ marginRight: 4, verticalAlign: -2 }} /> Library</button>
+                <button type="button" className={`erp-tab${tab === "transport" ? " is-active" : ""}`} onClick={() => setTab("transport")}><Bus size={14} style={{ marginRight: 4, verticalAlign: -2 }} /> Transport</button>
             </div>
 
             {d.fees?.parent_app_url && (
@@ -465,7 +482,12 @@ export default function SchoolSisHub({ initial }: { initial: SchoolSisData }) {
                     </section>
 
                     <section className="panel">
-                        <h3>Student Fee Invoices &amp; GL Sync</h3>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 10 }}>
+                            <h3 style={{ margin: 0 }}>Student Fee Invoices &amp; GL Sync</h3>
+                            <a href="/education/reports/mopse-csv" style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "#0d5c46", fontWeight: 700, textDecoration: "none", fontSize: 13 }}>
+                                <Download size={14} /> Download MoPSE Return CSV
+                            </a>
+                        </div>
                         <div className="table-wrap">
                             <table>
                                 <thead><tr><th>Invoice #</th><th>Student</th><th>Term</th><th>Billed</th><th>Grant</th><th>Paid / Net Due</th><th>GL</th><th>Status</th></tr></thead>
@@ -483,6 +505,166 @@ export default function SchoolSisHub({ initial }: { initial: SchoolSisData }) {
                                         </tr>
                                     ))}
                                     {!(d.fees?.invoices || []).length && <tr><td colSpan={8} className="muted">No term fee invoices generated yet.</td></tr>}
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+
+                    {(d.p3?.reminders || []).length > 0 && (
+                        <section className="panel">
+                            <h3 style={{ display: "flex", alignItems: "center", gap: 6 }}><MessageCircle size={16} /> One-Click WhatsApp Fee Reminders</h3>
+                            <div className="table-wrap">
+                                <table>
+                                    <thead><tr><th>Student</th><th>Guardian</th><th>Balance</th><th>Action</th></tr></thead>
+                                    <tbody>
+                                        {(d.p3?.reminders || []).map((rm) => (
+                                            <tr key={rm.invoice_number}>
+                                                <td><strong>{rm.student_name}</strong> ({rm.invoice_number})</td>
+                                                <td>{rm.guardian_name || "—"} {rm.guardian_phone ? `· ${rm.guardian_phone}` : ""}</td>
+                                                <td><strong>{usd(rm.balance_usd)}</strong></td>
+                                                <td>{rm.whatsapp_url ? <a href={rm.whatsapp_url} target="_blank" rel="noreferrer" style={{ color: "#0d5c46", fontWeight: 700 }}>Send WhatsApp Reminder</a> : <span className="muted">No phone</span>}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </section>
+                    )}
+                </div>
+            )}
+
+            {tab === "welfare" && (
+                <div style={{ display: "grid", gap: 16 }}>
+                    <section className="panel">
+                        <h3>Log Boarding Exeat, Discipline or Sickbay Visit</h3>
+                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(155px, 1fr))", gap: 10 }}>
+                            <select value={welfareForm.student_id} onChange={(e) => setWelfareForm({ ...welfareForm, student_id: e.target.value })}>
+                                <option value="">Select Student…</option>
+                                {d.students.map((s) => <option key={s.id} value={s.id}>{s.full_name} ({s.admission_number})</option>)}
+                            </select>
+                            <select value={welfareForm.log_type} onChange={(e) => setWelfareForm({ ...welfareForm, log_type: e.target.value })}>
+                                <option value="exeat">Boarding Exeat Pass</option>
+                                <option value="discipline">Discipline / Merit</option>
+                                <option value="sickbay">Sickbay / Clinic Visit</option>
+                            </select>
+                            <input placeholder="Summary *" value={welfareForm.summary} onChange={(e) => setWelfareForm({ ...welfareForm, summary: e.target.value })} />
+                            <input placeholder="Destination (if exeat)" value={welfareForm.destination} onChange={(e) => setWelfareForm({ ...welfareForm, destination: e.target.value })} />
+                            <input type="number" placeholder="Points (+/-)" value={welfareForm.points} onChange={(e) => setWelfareForm({ ...welfareForm, points: e.target.value })} />
+                            <button type="button" className="primary" disabled={busy || !welfareForm.student_id || !welfareForm.summary} onClick={() => void submit("/education/welfare", welfareForm, () => setWelfareForm({ ...welfareForm, summary: "", destination: "", points: "0" }))}>Save Log</button>
+                        </div>
+                    </section>
+                    <section className="panel">
+                        <h3>Welfare, Exeat &amp; Discipline Register</h3>
+                        <div className="table-wrap">
+                            <table>
+                                <thead><tr><th>Student</th><th>Type</th><th>Summary</th><th>Points</th><th>Status</th><th>Action</th></tr></thead>
+                                <tbody>
+                                    {(d.p3?.welfare || []).map((w) => (
+                                        <tr key={w.id}>
+                                            <td><strong>{w.student_name}</strong><br /><small className="muted">{w.admission_number}</small></td>
+                                            <td><span className="pill">{w.log_type}</span></td>
+                                            <td>{w.summary}{w.destination ? ` → ${w.destination}` : ""}</td>
+                                            <td>{w.points !== 0 ? w.points : "—"}</td>
+                                            <td><span className="pill">{w.status}</span></td>
+                                            <td>{w.status === "open" ? <button type="button" disabled={busy} onClick={() => void submit(`/education/welfare/${w.id}/close`, {})}>{w.log_type === "exeat" ? "Mark Returned" : "Close"}</button> : "—"}</td>
+                                        </tr>
+                                    ))}
+                                    {!(d.p3?.welfare || []).length && <tr><td colSpan={6} className="muted">No welfare logs recorded yet.</td></tr>}
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+                </div>
+            )}
+
+            {tab === "library" && (
+                <div style={{ display: "grid", gap: 16 }}>
+                    <section className="panel">
+                        <h3>Add Book &amp; Issue to Student</h3>
+                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10 }}>
+                            <input placeholder="ISBN" value={bookForm.isbn} onChange={(e) => setBookForm({ ...bookForm, isbn: e.target.value })} />
+                            <input placeholder="Title *" value={bookForm.title} onChange={(e) => setBookForm({ ...bookForm, title: e.target.value })} />
+                            <input placeholder="Author" value={bookForm.author} onChange={(e) => setBookForm({ ...bookForm, author: e.target.value })} />
+                            <input type="number" min={1} placeholder="Copies" value={bookForm.total_copies} onChange={(e) => setBookForm({ ...bookForm, total_copies: e.target.value })} />
+                            <button type="button" className="primary" disabled={busy || !bookForm.title} onClick={() => void submit("/education/library/books", bookForm, () => setBookForm({ isbn: "", title: "", author: "", subject: "", total_copies: "10" }))}>Add Book</button>
+                        </div>
+                        <div style={{ marginTop: 12, display: "flex", gap: 10, flexWrap: "wrap" }}>
+                            <select value={loanForm.book_id} onChange={(e) => setLoanForm({ ...loanForm, book_id: e.target.value })}>
+                                <option value="">Select Book…</option>
+                                {(d.p3?.books || []).filter((b) => b.available_copies > 0).map((b) => <option key={b.id} value={b.id}>{b.title} ({b.available_copies} avail)</option>)}
+                            </select>
+                            <select value={loanForm.student_id} onChange={(e) => setLoanForm({ ...loanForm, student_id: e.target.value })}>
+                                <option value="">Select Student…</option>
+                                {d.students.map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}
+                            </select>
+                            <button type="button" className="primary" disabled={busy || !loanForm.book_id || !loanForm.student_id} onClick={() => void submit("/education/library/issue", loanForm)}>Issue Copy</button>
+                        </div>
+                    </section>
+                    <section className="panel">
+                        <h3>Active &amp; Past Textbook Loans</h3>
+                        <div className="table-wrap">
+                            <table>
+                                <thead><tr><th>Book</th><th>Student</th><th>Issued</th><th>Due</th><th>Fine</th><th>Status</th><th>Action</th></tr></thead>
+                                <tbody>
+                                    {(d.p3?.loans || []).map((l) => (
+                                        <tr key={l.id}>
+                                            <td><strong>{l.book_title}</strong></td>
+                                            <td>{l.student_name}</td>
+                                            <td>{l.issued_on}</td>
+                                            <td>{l.due_on}</td>
+                                            <td>{l.fine_usd > 0 ? usd(l.fine_usd) : "—"}</td>
+                                            <td><span className="pill">{l.status}</span></td>
+                                            <td>{l.status === "issued" ? <button type="button" disabled={busy} onClick={() => void submit(`/education/library/loans/${l.id}/return`, {})}>Mark Returned</button> : "—"}</td>
+                                        </tr>
+                                    ))}
+                                    {!(d.p3?.loans || []).length && <tr><td colSpan={7} className="muted">No library loans issued yet.</td></tr>}
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+                </div>
+            )}
+
+            {tab === "transport" && (
+                <div style={{ display: "grid", gap: 16 }}>
+                    <section className="panel">
+                        <h3>School Bus Routes &amp; Student Assignments</h3>
+                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10 }}>
+                            <input placeholder="Code (e.g. RT-01)" value={routeForm.code} onChange={(e) => setRouteForm({ ...routeForm, code: e.target.value })} />
+                            <input placeholder="Route Name *" value={routeForm.name} onChange={(e) => setRouteForm({ ...routeForm, name: e.target.value })} />
+                            <input placeholder="Driver Name" value={routeForm.driver_name} onChange={(e) => setRouteForm({ ...routeForm, driver_name: e.target.value })} />
+                            <input placeholder="Bus Reg #" value={routeForm.vehicle_reg} onChange={(e) => setRouteForm({ ...routeForm, vehicle_reg: e.target.value })} />
+                            <input type="number" placeholder="Term Fee $" value={routeForm.term_fee_usd} onChange={(e) => setRouteForm({ ...routeForm, term_fee_usd: e.target.value })} />
+                            <button type="button" className="primary" disabled={busy || !routeForm.code || !routeForm.name} onClick={() => void submit("/education/transport/routes", routeForm, () => setRouteForm({ code: "", name: "", driver_name: "", vehicle_reg: "", term_fee_usd: "45", stops_csv: "" }))}>Add Route</button>
+                        </div>
+                        <div style={{ marginTop: 12, display: "flex", gap: 10, flexWrap: "wrap" }}>
+                            <select value={assignForm.route_id} onChange={(e) => setAssignForm({ ...assignForm, route_id: e.target.value })}>
+                                <option value="">Select Bus Route…</option>
+                                {(d.p3?.routes || []).map((r) => <option key={r.id} value={r.id}>{r.code} · {r.name}</option>)}
+                            </select>
+                            <select value={assignForm.student_id} onChange={(e) => setAssignForm({ ...assignForm, student_id: e.target.value })}>
+                                <option value="">Select Student…</option>
+                                {d.students.map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}
+                            </select>
+                            <input placeholder="Pickup Stop" value={assignForm.pickup_stop} onChange={(e) => setAssignForm({ ...assignForm, pickup_stop: e.target.value })} />
+                            <button type="button" className="primary" disabled={busy || !assignForm.route_id || !assignForm.student_id} onClick={() => void submit("/education/transport/assign", assignForm)}>Assign Student</button>
+                        </div>
+                    </section>
+                    <section className="panel">
+                        <h3>Bus Pickup Roster</h3>
+                        <div className="table-wrap">
+                            <table>
+                                <thead><tr><th>Route</th><th>Student</th><th>Adm #</th><th>Pickup Stop</th></tr></thead>
+                                <tbody>
+                                    {(d.p3?.assignments || []).map((a) => (
+                                        <tr key={a.id}>
+                                            <td><strong>{a.route_name}</strong></td>
+                                            <td>{a.student_name}</td>
+                                            <td>{a.admission_number}</td>
+                                            <td>{a.pickup_stop || "—"}</td>
+                                        </tr>
+                                    ))}
+                                    {!(d.p3?.assignments || []).length && <tr><td colSpan={4} className="muted">No students assigned to bus routes yet.</td></tr>}
                                 </tbody>
                             </table>
                         </div>

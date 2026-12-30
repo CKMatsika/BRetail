@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import axios from "axios";
-import { AlertTriangle, CheckCircle2, Droplets, ExternalLink, FileCheck2, Gauge, Globe, MapPin, Radio, Smartphone } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Download, Droplets, ExternalLink, FileCheck2, FlaskConical, Gauge, Globe, MapPin, Radio, Smartphone, Trees } from "lucide-react";
 
 export type WaterCatchmentData = {
     kpis: {
@@ -29,16 +29,26 @@ export type WaterCatchmentData = {
     meter_readings: any[];
     compliance_cases: any[];
     telemetry_logs?: any[];
+    p3?: {
+        quality_samples: any[];
+        quality_breaches: number;
+        wetlands: any[];
+        forecasts: any[];
+        renewals_due: any[];
+    };
 };
 
 const usd = (n: number) => `$${Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export default function WaterCatchmentHub({ initial }: { initial: WaterCatchmentData }) {
     const [d, setD] = useState<WaterCatchmentData>(initial);
-    const [tab, setTab] = useState<"registry" | "boreholes" | "permits" | "billing" | "compliance" | "gis">("permits");
+    const [tab, setTab] = useState<"registry" | "boreholes" | "permits" | "billing" | "compliance" | "gis" | "lab">("permits");
     const [notice, setNotice] = useState("");
     const [busy, setBusy] = useState(false);
     const [selectedPin, setSelectedPin] = useState<any>(null);
+
+    const [labForm, setLabForm] = useState({ water_body_id: "", ph: "7.2", turbidity_ntu: "2.1", tds_mg_l: "340", bod_mg_l: "8", ecoli_cfu: "0", nitrate_mg_l: "12" });
+    const [wetForm, setWetForm] = useState({ code: "", name: "", sub_catchment: "", area_ha: "45", buffer_zone_m: "30", protection_status: "intact" });
 
     const [bodyForm, setBodyForm] = useState({ code: "", name: "", body_type: "dam", division_id: "", sub_catchment: "", capacity_ml: "", live_level_pct: "72", safe_yield_ml_yr: "" });
     const [drillerForm, setDrillerForm] = useState({ license_number: "", company_name: "", phone: "", license_expiry: "" });
@@ -88,6 +98,9 @@ export default function WaterCatchmentHub({ initial }: { initial: WaterCatchment
                             <Globe size={14} /> Public Portal
                         </a>
                     )}
+                    <a href="/water-catchment/reports/executive-csv" style={{ display: "inline-flex", alignItems: "center", gap: 6, textDecoration: "none", padding: "8px 14px", borderRadius: 8, border: "1px solid #cbd5e1", color: "#0f172a", fontWeight: 600 }}>
+                        <Download size={14} /> Executive CSV
+                    </a>
                 </div>
             </section>
 
@@ -122,6 +135,7 @@ export default function WaterCatchmentHub({ initial }: { initial: WaterCatchment
                 <button type="button" className={`erp-tab${tab === "boreholes" ? " is-active" : ""}`} onClick={() => setTab("boreholes")}>Boreholes &amp; Drillers</button>
                 <button type="button" className={`erp-tab${tab === "billing" ? " is-active" : ""}`} onClick={() => setTab("billing")}>Meter Readings &amp; Tariffs</button>
                 <button type="button" className={`erp-tab${tab === "gis" ? " is-active" : ""}`} onClick={() => setTab("gis")}><MapPin size={14} style={{ marginRight: 4, verticalAlign: -2 }} /> GIS Map &amp; IoT Telemetry</button>
+                <button type="button" className={`erp-tab${tab === "lab" ? " is-active" : ""}`} onClick={() => setTab("lab")}><FlaskConical size={14} style={{ marginRight: 4, verticalAlign: -2 }} /> Lab, Wetlands &amp; Forecast</button>
                 <button type="button" className={`erp-tab${tab === "compliance" ? " is-active" : ""}`} onClick={() => setTab("compliance")}>Compliance &amp; Enforcement</button>
             </div>
 
@@ -176,6 +190,15 @@ export default function WaterCatchmentHub({ initial }: { initial: WaterCatchment
                                                             <CheckCircle2 size={13} /> Approve {p.approval_stage.replace("_", " ").toUpperCase()}
                                                         </button>
                                                         <button type="button" disabled={busy} onClick={() => void submit(`/water-catchment/permits/${p.id}/decide`, { decision: "rejected" })}>Reject</button>
+                                                    </>
+                                                )}
+                                                {p.status === "active" && (
+                                                    <>
+                                                        <button type="button" disabled={busy} onClick={() => void submit(`/water-catchment/permits/${p.id}/renew`, {})}>Renew +1yr</button>
+                                                        <button type="button" disabled={busy} onClick={() => {
+                                                            const next = window.prompt(`Transfer permit ${p.permit_number} to new holder name:`);
+                                                            if (next && next.trim()) void submit(`/water-catchment/permits/${p.id}/transfer`, { new_holder_name: next.trim() });
+                                                        }}>Transfer</button>
                                                     </>
                                                 )}
                                                 <a href={`/water-catchment/permits/${p.id}/certificate`} target="_blank" rel="noreferrer" style={{ alignSelf: "center", color: "#0d5c46", fontWeight: 600 }}>QR Certificate</a>
@@ -469,6 +492,103 @@ export default function WaterCatchmentHub({ initial }: { initial: WaterCatchment
                     </div>
                 );
             })()}
+
+            {tab === "lab" && (
+                <div style={{ display: "grid", gap: 16 }}>
+                    <section className="panel">
+                        <h3>Predictive Drought &amp; Storage Forecast (30 / 90 Days)</h3>
+                        <div className="table-wrap">
+                            <table>
+                                <thead><tr><th>Reservoir</th><th>Current %</th><th>Daily Net (ML)</th><th>30-Day Proj.</th><th>90-Day Proj.</th><th>Days to Critical</th><th>Risk</th></tr></thead>
+                                <tbody>
+                                    {(d.p3?.forecasts || []).map((f) => (
+                                        <tr key={f.water_body_id}>
+                                            <td><strong>{f.code} · {f.name}</strong></td>
+                                            <td>{f.current_pct}%</td>
+                                            <td>{f.daily_net_ml}</td>
+                                            <td>{f.projected_30d_pct}%</td>
+                                            <td>{f.projected_90d_pct}%</td>
+                                            <td>{f.days_to_critical ?? "—"}</td>
+                                            <td><span className="pill" style={f.drought_risk === "severe" || f.drought_risk === "high" ? { background: "#fee2e2", color: "#991b1b" } : undefined}>{f.drought_risk}</span></td>
+                                        </tr>
+                                    ))}
+                                    {!(d.p3?.forecasts || []).length && <tr><td colSpan={7} className="muted">Register a dam to generate drought trajectories.</td></tr>}
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+
+                    <section className="panel">
+                        <h3 style={{ display: "flex", alignItems: "center", gap: 6 }}><FlaskConical size={16} /> Water Quality Lab Sampling (EMA / WHO Auto-Grading)</h3>
+                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 10 }}>
+                            <select value={labForm.water_body_id} onChange={(e) => setLabForm({ ...labForm, water_body_id: e.target.value })}>
+                                <option value="">Water Body…</option>
+                                {d.water_bodies.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                            </select>
+                            <input type="number" step="0.1" placeholder="pH (6.5-8.5)" value={labForm.ph} onChange={(e) => setLabForm({ ...labForm, ph: e.target.value })} />
+                            <input type="number" step="0.1" placeholder="Turbidity NTU" value={labForm.turbidity_ntu} onChange={(e) => setLabForm({ ...labForm, turbidity_ntu: e.target.value })} />
+                            <input type="number" placeholder="TDS mg/L" value={labForm.tds_mg_l} onChange={(e) => setLabForm({ ...labForm, tds_mg_l: e.target.value })} />
+                            <input type="number" placeholder="BOD mg/L" value={labForm.bod_mg_l} onChange={(e) => setLabForm({ ...labForm, bod_mg_l: e.target.value })} />
+                            <input type="number" placeholder="E. coli CFU" value={labForm.ecoli_cfu} onChange={(e) => setLabForm({ ...labForm, ecoli_cfu: e.target.value })} />
+                            <button type="button" className="primary" disabled={busy} onClick={() => void submit("/water-catchment/quality-samples", labForm)}>Log Sample</button>
+                        </div>
+                        <div className="table-wrap" style={{ marginTop: 12 }}>
+                            <table>
+                                <thead><tr><th>Sample #</th><th>Source</th><th>pH</th><th>Turbidity</th><th>E. coli</th><th>Status</th><th>Findings</th></tr></thead>
+                                <tbody>
+                                    {(d.p3?.quality_samples || []).map((s) => (
+                                        <tr key={s.id}>
+                                            <td><strong>{s.sample_code}</strong></td>
+                                            <td>{s.water_body_name || s.borehole_code || "—"}</td>
+                                            <td>{s.ph ?? "—"}</td>
+                                            <td>{s.turbidity_ntu ?? "—"}</td>
+                                            <td>{s.ecoli_cfu ?? "—"}</td>
+                                            <td><span className="pill" style={s.compliance_status === "breach" ? { background: "#fee2e2", color: "#991b1b" } : undefined}>{s.compliance_status}</span></td>
+                                            <td><small>{s.breach_notes || "Within EMA/WHO limits"}</small></td>
+                                        </tr>
+                                    ))}
+                                    {!(d.p3?.quality_samples || []).length && <tr><td colSpan={7} className="muted">No lab samples logged yet.</td></tr>}
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+
+                    <section className="panel">
+                        <h3 style={{ display: "flex", alignItems: "center", gap: 6 }}><Trees size={16} /> Protected Wetlands &amp; Riparian Inventory</h3>
+                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(145px, 1fr))", gap: 10 }}>
+                            <input placeholder="Code (e.g. WL-01)" value={wetForm.code} onChange={(e) => setWetForm({ ...wetForm, code: e.target.value })} />
+                            <input placeholder="Wetland Name *" value={wetForm.name} onChange={(e) => setWetForm({ ...wetForm, name: e.target.value })} />
+                            <input placeholder="Sub-Catchment" value={wetForm.sub_catchment} onChange={(e) => setWetForm({ ...wetForm, sub_catchment: e.target.value })} />
+                            <input type="number" placeholder="Area (ha)" value={wetForm.area_ha} onChange={(e) => setWetForm({ ...wetForm, area_ha: e.target.value })} />
+                            <select value={wetForm.protection_status} onChange={(e) => setWetForm({ ...wetForm, protection_status: e.target.value })}>
+                                <option value="intact">Intact</option>
+                                <option value="threatened">Threatened</option>
+                                <option value="degraded">Degraded</option>
+                                <option value="restored">Restored</option>
+                            </select>
+                            <button type="button" className="primary" disabled={busy || !wetForm.code || !wetForm.name} onClick={() => void submit("/water-catchment/wetlands", wetForm, () => setWetForm({ code: "", name: "", sub_catchment: "", area_ha: "45", buffer_zone_m: "30", protection_status: "intact" }))}>Save Wetland</button>
+                        </div>
+                        <div className="table-wrap" style={{ marginTop: 12 }}>
+                            <table>
+                                <thead><tr><th>Code</th><th>Name</th><th>Sub-Catchment</th><th>Area (ha)</th><th>Buffer (m)</th><th>Status</th></tr></thead>
+                                <tbody>
+                                    {(d.p3?.wetlands || []).map((w) => (
+                                        <tr key={w.id}>
+                                            <td><strong>{w.code}</strong></td>
+                                            <td>{w.name}</td>
+                                            <td>{w.sub_catchment || "—"}</td>
+                                            <td>{w.area_ha} ha</td>
+                                            <td>{w.buffer_zone_m} m</td>
+                                            <td><span className="pill">{w.protection_status}</span></td>
+                                        </tr>
+                                    ))}
+                                    {!(d.p3?.wetlands || []).length && <tr><td colSpan={6} className="muted">No protected wetlands registered yet.</td></tr>}
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+                </div>
+            )}
         </div>
     );
 }

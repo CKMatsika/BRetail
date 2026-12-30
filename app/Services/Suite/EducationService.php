@@ -88,6 +88,7 @@ final class EducationService
             'attendance_today' => $attendanceToday,
             'today' => $today,
             'fees' => app(EducationPhase2Service::class)->feesOverview(),
+            'p3' => app(EducationPhase3Service::class)->sisExtras(),
         ];
     }
 
@@ -145,6 +146,7 @@ final class EducationService
             'results' => $results,
             'divisions' => $divisions,
             'timetable' => app(EducationPhase2Service::class)->timetableOverview(),
+            'p3' => app(EducationPhase3Service::class)->academicsExtras(),
         ];
     }
 

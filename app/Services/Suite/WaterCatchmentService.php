@@ -111,6 +111,7 @@ final class WaterCatchmentService
             'meter_readings' => $meterReadings,
             'compliance_cases' => $cases,
             'telemetry_logs' => app(WaterCatchmentPhase2Service::class)->telemetryLogs($tid),
+            'p3' => app(WaterCatchmentPhase3Service::class)->extras($tid),
         ];
     }
 
