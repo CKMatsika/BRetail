@@ -84,6 +84,28 @@ return [
                 'currencies', 'crm', 'documents', 'hr', 'payroll', 'statutories', 'reports',
             ],
         ],
+        'education' => [
+            'label' => 'Educational Institution (School, College & University)',
+            'tagline' => 'Admissions, Students & Guardians, Boarding Hostels, Attendance, Classes, ZIMSEC Curriculum, Exams, Report Cards, Fees & GL, Payroll & Tuckshop POS.',
+            'statutory_sector' => 'education',
+            'attributes' => ['Level / Form', 'Term', 'Subject', 'Uniform / Book'],
+            'recommended_modules' => [
+                'school_sis', 'school_academics', 'sales', 'accounting', 'currencies',
+                'inventory', 'pos', 'purchasing', 'hr', 'payroll', 'assets', 'documents',
+                'statutories', 'reports',
+            ],
+        ],
+        'water_catchment' => [
+            'label' => 'Water Catchment Authority & Utility (ICWRMS / ZINWA)',
+            'tagline' => 'Rivers, dams, gauging & water balance, borehole & driller registry, 3-tier permit approval with QR certificates, metered billing, enforcement & Field Officer PWA.',
+            'statutory_sector' => 'public_utility',
+            'attributes' => ['Sub-Catchment', 'Permit Class', 'Aquifer / Dam', 'Unit (ML)'],
+            'recommended_modules' => [
+                'water_catchment', 'sales', 'accounting', 'currencies', 'purchasing',
+                'assets', 'compliance', 'documents', 'signatures', 'hr', 'payroll',
+                'tenders', 'statutories', 'reports',
+            ],
+        ],
         'construction' => [
             'label' => 'Construction & Civil Engineering',
             'tagline' => 'Surveys, BOQs, Measured Work & IPCs, Site Stores, Gantt Charts, Delays, QA/QC, SHEQ/HIRA & Handovers.',

@@ -49,4 +49,7 @@ return [
     'asset_management' => ['name' => 'Asset Management, Wealth Funds, NAV & IPEC/SECZ Compliance', 'phase' => 23, 'available' => true, 'depends' => ['accounting']],
     'farm_estate' => ['name' => 'Farming & Agricultural Estates (Blocks, Crops, Livestock, Costing & Harvest)', 'phase' => 24, 'available' => true, 'depends' => ['branches', 'inventory', 'accounting']],
     'medical_practice' => ['name' => 'Medical, Dental, Surgery & Mobile Wound Care Practice (EMR & House-Call App)', 'phase' => 24, 'available' => true, 'depends' => ['inventory', 'accounting']],
+    'school_sis' => ['name' => 'School SIS, Admissions, Attendance & Boarding Hostels', 'phase' => 25, 'available' => true, 'depends' => ['branches', 'accounting']],
+    'school_academics' => ['name' => 'School Academics (Classes, ZIMSEC Curriculum, Exams, Results & Report Cards)', 'phase' => 25, 'available' => true, 'depends' => ['school_sis']],
+    'water_catchment' => ['name' => 'ICWRMS Water Catchment Management (Registry, Boreholes, 3-Tier Permits & Billing)', 'phase' => 26, 'available' => true, 'depends' => ['branches', 'accounting']],
 ];

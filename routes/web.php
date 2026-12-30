@@ -654,3 +654,44 @@ Route::middleware(['auth', 'tenant'])->prefix('company/divisions')->controller(\
     Route::get('/transactions', 'transactions');
     Route::post('/reallocate', 'reallocate');
 });
+
+// Education Suite (School / College / University — Native Betterlink One)
+Route::get('/school_sis', [WorkspaceController::class, 'page'])->defaults('section', 'school_sis')->middleware(['auth', 'tenant', 'module:school_sis']);
+Route::get('/school_academics', [WorkspaceController::class, 'page'])->defaults('section', 'school_academics')->middleware(['auth', 'tenant', 'module:school_academics']);
+Route::middleware(['auth', 'tenant'])->prefix('education')->controller(\App\Http\Controllers\EducationController::class)->group(function () {
+    Route::get('/sis/overview', 'sisOverview')->middleware('module:school_sis');
+    Route::get('/academics/overview', 'academicsOverview')->middleware('module:school_academics');
+    Route::post('/students', 'storeStudent')->middleware('module:school_sis');
+    Route::post('/admissions', 'storeAdmission')->middleware('module:school_sis');
+    Route::post('/admissions/{id}/enroll', 'enrollAdmission')->whereNumber('id')->middleware('module:school_sis');
+    Route::post('/hostels', 'storeHostel')->middleware('module:school_sis');
+    Route::post('/attendance', 'markAttendance')->middleware('module:school_sis');
+    Route::post('/classes', 'storeClass')->middleware('module:school_academics');
+    Route::post('/subjects', 'storeSubject')->middleware('module:school_academics');
+    Route::post('/exams', 'storeExam')->middleware('module:school_academics');
+    Route::post('/results', 'storeResult')->middleware('module:school_academics');
+    Route::get('/report-card/{examId}/{studentId}', 'reportCard')->whereNumber('examId')->whereNumber('studentId')->middleware('module:school_academics');
+});
+
+// Integrated Catchment & Water Resources Management System (ICWRMS)
+Route::get('/water_catchment', [WorkspaceController::class, 'page'])->defaults('section', 'water_catchment')->middleware(['auth', 'tenant', 'module:water_catchment']);
+Route::middleware(['auth', 'tenant', 'module:water_catchment'])->prefix('water-catchment')->controller(\App\Http\Controllers\WaterCatchmentController::class)->group(function () {
+    Route::get('/overview', 'overview');
+    Route::post('/bodies', 'storeWaterBody');
+    Route::post('/gauging', 'recordGauging');
+    Route::post('/drillers', 'storeDriller');
+    Route::post('/boreholes', 'storeBorehole');
+    Route::post('/permits', 'storePermit');
+    Route::post('/permits/{id}/decide', 'decidePermit')->whereNumber('id');
+    Route::get('/permits/{id}/certificate', 'permitCertificate')->whereNumber('id');
+    Route::post('/meters', 'recordMeter');
+    Route::post('/compliance', 'storeComplianceCase');
+});
+
+// Public QR Permit Verification & Field Officer Mobile PWA
+Route::get('/water/verify/{token}', [\App\Http\Controllers\WaterCatchmentController::class, 'verifyPermit']);
+Route::prefix('water-app/{slug}')->controller(\App\Http\Controllers\WaterCatchmentController::class)->group(function () {
+    Route::get('/', 'fieldApp');
+    Route::get('/bootstrap', 'fieldBootstrap');
+    Route::post('/meter', 'fieldMeterSubmit')->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class, \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class]);
+});

@@ -63,6 +63,9 @@ const RealEstateHub = lazy(() => import("../components/RealEstateHub"));
 const AssetManagementHub = lazy(() => import("../components/AssetManagementHub"));
 const FarmEstateHub = lazy(() => import("../components/FarmEstateHub"));
 const MedicalPracticeHub = lazy(() => import("../components/MedicalPracticeHub"));
+const SchoolSisHub = lazy(() => import("../components/SchoolSisHub"));
+const SchoolAcademicsHub = lazy(() => import("../components/SchoolAcademicsHub"));
+const WaterCatchmentHub = lazy(() => import("../components/WaterCatchmentHub"));
 import DivisionsManager from "../components/DivisionsManager";
 import { CommandCenterBar } from "../components/CommandCenterBar";
 import { ActionRemindersPortlet } from "../components/ActionRemindersPortlet";
@@ -273,6 +276,9 @@ const nav = [
     { key: "asset_management", label: "Asset Management & Funds", icon: Landmark, permission: "asset_mgmt.view" },
     { key: "farm_estate", label: "Farm & Agricultural Estate", icon: Layers, permission: "inventory.view" },
     { key: "medical_practice", label: "Medical, Dental & Wound Care", icon: Activity, permission: "inventory.view" },
+    { key: "school_sis", label: "School SIS & Boarding", icon: Users, permission: "dashboard.view" },
+    { key: "school_academics", label: "Academics, Exams & Reports", icon: BookOpen, permission: "dashboard.view" },
+    { key: "water_catchment", label: "Water Catchment (ICWRMS)", icon: Compass, permission: "dashboard.view" },
     { key: "manufacturing", label: "Manufacturing", icon: Factory, permission: "manufacturing.view" },
     {
         key: "sales",
@@ -383,6 +389,9 @@ const navigationOrder = [
     "asset_management",
     "farm_estate",
     "medical_practice",
+    "school_sis",
+    "school_academics",
+    "water_catchment",
     "inventory",
     "manufacturing",
     "loyalty",
@@ -1767,6 +1776,15 @@ export default function Workspace(p: Props) {
                     )}
                     {p.section === "medical_practice" && (p as any).medical_practice_data && (
                         <MedicalPracticeHub initial={(p as any).medical_practice_data} />
+                    )}
+                    {p.section === "school_sis" && (p as any).school_sis_data && (
+                        <SchoolSisHub initial={(p as any).school_sis_data} />
+                    )}
+                    {p.section === "school_academics" && (p as any).school_academics_data && (
+                        <SchoolAcademicsHub initial={(p as any).school_academics_data} />
+                    )}
+                    {p.section === "water_catchment" && (p as any).water_catchment_data && (
+                        <WaterCatchmentHub initial={(p as any).water_catchment_data} />
                     )}
                     </Suspense>
                     </ErrorBoundary>

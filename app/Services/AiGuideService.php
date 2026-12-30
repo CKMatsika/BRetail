@@ -230,6 +230,48 @@ final class AiGuideService
                 ],
                 'keywords' => ['medical', 'clinic', 'dental', 'surgery', 'wound', 'house call', 'patient', 'medical aid', 'cimas', 'psmas'],
             ],
+            'school_sis' => [
+                'title' => 'School SIS, Admissions & Boarding',
+                'href' => '/school_sis',
+                'summary' => 'Complete Student Information System: enrol students & guardians, review admissions applications, track boarding hostel beds, and mark daily attendance.',
+                'highlights' => [
+                    'Convert approved applicants to active students in one click from Admissions Pipeline.',
+                    'Track day scholars vs boarders, BEAM/scholarship funding, and hostel bed occupancy.',
+                ],
+                'quick_prompts' => [
+                    'How do I enrol a new student or boarder?',
+                    'Where do I enter exam marks and print report cards?',
+                ],
+                'keywords' => ['school', 'student', 'admission', 'boarding', 'hostel', 'attendance', 'education', 'college', 'beam'],
+            ],
+            'school_academics' => [
+                'title' => 'School Academics, Exams & Report Cards',
+                'href' => '/school_academics',
+                'summary' => 'Manage classes/streams, ZIMSEC/HEXCO/Cambridge subjects, exam sessions, automated A–U grading & points, and printable Student Performance Report PDFs.',
+                'highlights' => [
+                    'Enter marks to auto-calculate ZIMSEC grades & points.',
+                    'Click PDF Report on any graded row to print an official student report card.',
+                ],
+                'quick_prompts' => [
+                    'How do I print a student PDF report card?',
+                ],
+                'keywords' => ['exam', 'marks', 'grade', 'zimsec', 'report card', 'curriculum', 'subject', 'class', 'academics'],
+            ],
+            'water_catchment' => [
+                'title' => 'ICWRMS Water Catchment Management',
+                'href' => '/water_catchment',
+                'summary' => 'Integrated Catchment & Water Resources Management for ZINWA & Catchment Councils: water bodies, water balance, boreholes & drillers, 3-tier permits with QR certificates, metered billing, enforcement, and Field Officer PWA.',
+                'highlights' => [
+                    'Process water use & drilling permits through Tier 1 → Tier 2 → Tier 3 approval and print QR-verifiable certificates.',
+                    'Auto-flag borehole siting below 30m latrine / 50m fuel buffers and over-abstraction meter readings.',
+                    'Open the Field Officer Mobile App link for offline-ready meter readings with GPS stamps.',
+                ],
+                'quick_prompts' => [
+                    'How does the 3-tier water permit approval work?',
+                    'Where do I open the ICWRMS Field Officer App?',
+                ],
+                'keywords' => ['water', 'catchment', 'zinwa', 'icwrms', 'dam', 'river', 'borehole', 'driller', 'permit', 'meter', 'wetland'],
+            ],
         ];
     }
 

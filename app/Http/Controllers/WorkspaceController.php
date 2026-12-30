@@ -139,6 +139,15 @@ class WorkspaceController
         if ($section === 'medical_practice') {
             $data['medical_practice_data'] = app(\App\Services\Suite\MedicalPracticeService::class)->overview();
         }
+        if ($section === 'school_sis') {
+            $data['school_sis_data'] = app(\App\Services\Suite\EducationService::class)->sisOverview();
+        }
+        if ($section === 'school_academics') {
+            $data['school_academics_data'] = app(\App\Services\Suite\EducationService::class)->academicsOverview();
+        }
+        if ($section === 'water_catchment') {
+            $data['water_catchment_data'] = app(\App\Services\Suite\WaterCatchmentService::class)->overview();
+        }
         if ($section === 'asset_management' && $r->user()->canDo('asset_mgmt.view')) {
             $data['asset_mgmt_data'] = app(\App\Services\Suite\AssetManagementService::class)->dashboard($r->user());
         }
