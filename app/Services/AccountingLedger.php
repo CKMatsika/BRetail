@@ -80,15 +80,30 @@ final class AccountingLedger
     public function manual(User $u, array $input): JournalBatch
     {
         AccountingAccess::permit($u, 'accounting.post');
-        $d = Validator::make($input, ['request_id' => 'required|uuid', 'book' => ['required', Rule::in(['training', 'live'])], 'branch_id' => 'required|integer', 'date' => 'required|date_format:Y-m-d', 'reference' => 'required|string|max:160', 'description' => 'required|string|max:2000', 'cashflow' => ['required', Rule::in(['none', 'operating', 'investing', 'financing'])], 'opening' => 'sometimes|boolean', 'lines' => 'required|array|min:2|max:200', 'lines.*.account_id' => 'required|integer', 'lines.*.debit' => ['required', 'string', self::AMOUNT], 'lines.*.credit' => ['required', 'string', self::AMOUNT], 'lines.*.description' => 'nullable|string|max:255'])->validate();
+        $d = Validator::make($input, ['request_id' => 'required|uuid', 'book' => ['required', Rule::in(['training', 'live'])], 'branch_id' => 'required|integer', 'division_id' => 'sometimes|nullable|integer', 'date' => 'required|date_format:Y-m-d', 'reference' => 'required|string|max:160', 'description' => 'required|string|max:2000', 'cashflow' => ['required', Rule::in(['none', 'operating', 'investing', 'financing'])], 'opening' => 'sometimes|boolean', 'lines' => 'required|array|min:2|max:200', 'lines.*.account_id' => 'required|integer', 'lines.*.debit' => ['required', 'string', self::AMOUNT], 'lines.*.credit' => ['required', 'string', self::AMOUNT], 'lines.*.description' => 'nullable|string|max:255'])->validate();
         $controlled = AccountMapping::whereIn('role', ['inventory', 'cash', 'inventory_transit', 'branch_clearing'])->pluck('account_id');
         foreach ($d['lines'] as $l) {
             if ($controlled->contains($l['account_id'])) {
                 throw ValidationException::withMessages(['lines' => 'Inventory and drawer control accounts require their business workflows.']);
             }
         }
+        $hasDivision = array_key_exists('division_id', $d);
+        $divisionId = $hasDivision && $d['division_id'] !== null && $d['division_id'] !== '' ? (int) $d['division_id'] : null;
 
-        return $this->post($u, ['source_type' => ($d['opening'] ?? false) ? 'opening_financial' : 'manual', 'source_id' => $d['request_id'], ...collect($d)->except('request_id', 'opening')->all()], false) ?? throw ValidationException::withMessages(['lines' => 'A journal needs positive balanced entries.']);
+        $batch = $this->post($u, ['source_type' => ($d['opening'] ?? false) ? 'opening_financial' : 'manual', 'source_id' => $d['request_id'], ...collect($d)->except('request_id', 'opening', 'division_id')->all()], false) ?? throw ValidationException::withMessages(['lines' => 'A journal needs positive balanced entries.']);
+
+        if ($hasDivision) {
+            app(DivisionAllocationService::class)->reallocate(
+                $u,
+                'journal_batches',
+                [$batch->id],
+                $divisionId,
+                'Allocated at manual journal entry',
+                false,
+            );
+        }
+
+        return $batch;
     }
 
     public function system(User $u, array $data): ?JournalBatch

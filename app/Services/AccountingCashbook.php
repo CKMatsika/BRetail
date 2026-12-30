@@ -34,6 +34,7 @@ final class AccountingCashbook
             'cashflow' => ['required', Rule::in(['operating', 'investing', 'financing', 'none'])],
             'tax_rate' => ['sometimes', 'nullable', 'numeric', 'between:0,100', 'decimal:0,4'],
             'allow_overdraft' => ['sometimes', 'boolean'],
+            'division_id' => ['sometimes', 'nullable', 'integer'],
         ])->validate();
 
         return DB::transaction(function () use ($u, $d) {
@@ -78,7 +79,7 @@ final class AccountingCashbook
                 ];
             }
 
-            return $l->system($u, [
+            $batch = $l->system($u, [
                 'book' => $d['book'],
                 'branch_id' => $d['branch_id'],
                 'date' => $d['date'],
@@ -89,6 +90,20 @@ final class AccountingCashbook
                 'source_id' => $d['request_id'],
                 'lines' => $lines,
             ]);
+
+            if (array_key_exists('division_id', $d) && $batch) {
+                $targetDiv = $d['division_id'] !== null && $d['division_id'] !== '' ? (int) $d['division_id'] : null;
+                app(DivisionAllocationService::class)->reallocate(
+                    $u,
+                    'journal_batches',
+                    [$batch->id],
+                    $targetDiv,
+                    'Allocated at cashbook capture',
+                    false,
+                );
+            }
+
+            return $batch;
         }, 3);
     }
 
@@ -167,8 +182,12 @@ final class AccountingCashbook
             ->keyBy('source_id');
 
         $taxMapping = AccountMapping::whereIn('role', ['tax_receivable', 'tax_payable'])->pluck('account_id')->all();
+        $tid = app(TenantContext::class)->requireId();
+        $allocator = app(DivisionAllocationService::class);
+        $divisions = $allocator->divisions($tid)->keyBy('id');
+        $batchDivMap = $allocator->resolveForJournalBatches($tid, $batches);
 
-        return $batches->map(function ($batch) use ($branches, $reversals, $taxMapping) {
+        return $batches->map(function ($batch) use ($branches, $reversals, $taxMapping, $divisions, $batchDivMap) {
             $cashLines = [];
             $offsetLines = [];
             $taxLines = [];
@@ -215,6 +234,8 @@ final class AccountingCashbook
             }
 
             $reversal = $reversals->get((string) $batch->id);
+            $divId = $batchDivMap[(int) $batch->id] ?? null;
+            $divObj = $divId !== null ? $divisions->get($divId) : null;
 
             return [
                 'id' => $batch->id,
@@ -222,6 +243,9 @@ final class AccountingCashbook
                 'date' => $batch->date,
                 'branch_id' => $batch->branch_id,
                 'branch_name' => $branches[$batch->branch_id]->name ?? 'Branch',
+                'division_id' => $divId,
+                'division_code' => $divObj?->code,
+                'division_label' => $divObj ? $divObj->code.' · '.$divObj->name : 'Unallocated',
                 'kind' => $kind,
                 'cash_account_id' => $cashAccount?->id,
                 'cash_account_code' => $cashAccount?->code,

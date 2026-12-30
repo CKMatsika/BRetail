@@ -683,6 +683,22 @@ export default function Accounting({
                                     title="Post balanced journal"
                                     fields={[
                                         ...basics,
+                                        ...(d.divisions && d.divisions.length > 0
+                                            ? [
+                                                  {
+                                                      key: "division_id",
+                                                      label: "Division (P&L reporting)",
+                                                      optional: true,
+                                                      options: [
+                                                          { value: "", label: "Unallocated / Corporate HQ" },
+                                                          ...d.divisions.map((dv) => ({
+                                                              value: String(dv.id),
+                                                              label: `${dv.code} · ${dv.name}`,
+                                                          })),
+                                                      ],
+                                                  },
+                                              ]
+                                            : []),
                                         {
                                             key: "opening",
                                             label: "Opening financial balance",
@@ -693,6 +709,12 @@ export default function Accounting({
                                     save={(v, id) =>
                                         post("journals", {
                                             ...v,
+                                            division_id:
+                                                d.divisions && d.divisions.length > 0
+                                                    ? v.division_id
+                                                        ? Number(v.division_id)
+                                                        : null
+                                                    : undefined,
                                             request_id: id,
                                             book,
                                             lines: jlines,
@@ -907,12 +929,19 @@ export default function Accounting({
                             transactions={d.cashbook_transactions ?? []}
                             accounts={d.accounts}
                             branches={d.branches}
+                            divisions={d.divisions}
                             today={d.today}
                             book={book}
                             currency={d.setting?.currency ?? "USD"}
                             canPost={can("post")}
                             canReverse={can("reverse")}
-                            onPost={post}
+                            onPost={async (action, payload) => {
+                                if (action === "cashbook-noop-refresh") {
+                                    await reload();
+                                    return;
+                                }
+                                await post(action, payload);
+                            }}
                         />
                     )}
                     {tab === "purchases" && (

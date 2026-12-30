@@ -2229,12 +2229,16 @@ export default function Trade({
                                 fields={[
                                     { key: "warehouse_id", label: "Warehouse", options: d.warehouses.map((w) => ({ value: String(w.id), label: w.name })), value: d.warehouses[0] ? String(d.warehouses[0].id) : "" },
                                     { key: "supplier_id", label: "Supplier", options: d.suppliers.map((s) => ({ value: String(s.id), label: s.name })), value: party || (d.suppliers[0] ? String(d.suppliers[0].id) : "") },
+                                    ...(d.divisions && d.divisions.length > 0
+                                        ? [{ key: "division_id", label: "Division", optional: true, value: divisionFilter !== "all" && divisionFilter !== "unallocated" ? divisionFilter : "", options: [{ value: "", label: "Unallocated / Corporate HQ" }, ...d.divisions.map((div) => ({ value: String(div.id), label: `${div.code} · ${div.name}` }))] }]
+                                        : []),
                                     { key: "date", label: "Receipt date", type: "date", value: d.today },
                                     { key: "reference", label: "Delivery note / GRV ref", value: "GRV-DIRECT" },
                                 ]}
                                 save={async (v, id) => {
                                     await post("direct-receipts", {
                                         ...v,
+                                        division_id: d.divisions && d.divisions.length > 0 ? (v.division_id ? Number(v.division_id) : null) : undefined,
                                         request_id: id,
                                         items: items.map((x) => ({ variant_id: x.variant_id, quantity: x.quantity, unit_cost: x.unit_cost || "0" })),
                                     });
@@ -2337,6 +2341,9 @@ export default function Trade({
                                         label: "Supplier",
                                         options: suppliers,
                                     },
+                                    ...(d.divisions && d.divisions.length > 0
+                                        ? [{ key: "division_id", label: "Division", optional: true, value: divisionFilter !== "all" && divisionFilter !== "unallocated" ? divisionFilter : "", options: [{ value: "", label: "Unallocated / Corporate HQ" }, ...d.divisions.map((div) => ({ value: String(div.id), label: `${div.code} · ${div.name}` }))] }]
+                                        : []),
                                     ...basic,
                                     {
                                         key: "due_on",
@@ -2353,6 +2360,7 @@ export default function Trade({
                                 save={(v, id) =>
                                     post("direct-bills", {
                                         ...v,
+                                        division_id: d.divisions && d.divisions.length > 0 ? (v.division_id ? Number(v.division_id) : null) : undefined,
                                         request_id: id,
                                         items: items.map((i) => ({
                                             variant_id: i.variant_id ?? null,
@@ -3336,6 +3344,9 @@ export default function Trade({
                                 fields={[
                                     { key: "warehouse_id", label: "Warehouse", options: d.warehouses.map((w) => ({ value: String(w.id), label: w.name })), value: d.warehouses[0] ? String(d.warehouses[0].id) : "" },
                                     { key: "customer_id", label: "Customer", options: d.customers.map((c) => ({ value: String(c.id), label: c.name })), value: party || (d.customers[0] ? String(d.customers[0].id) : "") },
+                                    ...(d.divisions && d.divisions.length > 0
+                                        ? [{ key: "division_id", label: "Division", optional: true, value: divisionFilter !== "all" && divisionFilter !== "unallocated" ? divisionFilter : "", options: [{ value: "", label: "Unallocated / Corporate HQ" }, ...d.divisions.map((div) => ({ value: String(div.id), label: `${div.code} · ${div.name}` }))] }]
+                                        : []),
                                     { key: "date", label: "Invoice date", type: "date", value: d.today },
                                     { key: "reference", label: "Reference / PO #", optional: true, value: "" },
                                     { key: "notes", label: "Notes (optional)", optional: true, value: "" },
@@ -3343,6 +3354,7 @@ export default function Trade({
                                 save={async (v, id) => {
                                     await post("direct-invoices", {
                                         ...v,
+                                        division_id: d.divisions && d.divisions.length > 0 ? (v.division_id ? Number(v.division_id) : null) : undefined,
                                         request_id: id,
                                         items: items.map((x) => ({
                                             variant_id: x.variant_id,

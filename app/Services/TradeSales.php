@@ -150,6 +150,7 @@ final class TradeSales
             'due_on' => 'nullable|date_format:Y-m-d|after_or_equal:date',
             'reference' => 'nullable|string|max:100',
             'notes' => 'nullable|string|max:1000',
+            'division_id' => 'sometimes|nullable|integer',
             'currency' => 'nullable|string|size:3',
             'prices_include_vat' => 'nullable|boolean',
             'items' => 'required|array|min:1|max:500',
@@ -242,6 +243,18 @@ final class TradeSales
                 \App\Models\CrmLead::where('customer_id', $customer->id)
                     ->whereNotIn('stage', ['won', 'lost'])
                     ->update(['stage' => 'won']);
+            }
+
+            if (array_key_exists('division_id', $d)) {
+                $targetDiv = $d['division_id'] !== null && $d['division_id'] !== '' ? (int) $d['division_id'] : null;
+                app(DivisionAllocationService::class)->reallocate(
+                    $u,
+                    'trade_documents',
+                    [$doc->id],
+                    $targetDiv,
+                    'Allocated at direct invoice capture',
+                    false,
+                );
             }
 
             return $doc;

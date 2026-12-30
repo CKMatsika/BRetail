@@ -7,6 +7,9 @@ export type CashbookTransaction = {
     date: string;
     branch_id: number;
     branch_name: string;
+    division_id?: number | null;
+    division_code?: string | null;
+    division_label?: string;
     kind: "receipt" | "payment" | "transfer";
     cash_account_id?: number | null;
     cash_account_code?: string | null;
@@ -38,6 +41,7 @@ type CashbookViewProps = {
     transactions: CashbookTransaction[];
     accounts: Account[];
     branches: { id: number; name: string }[];
+    divisions?: { id: number; code: string; name: string }[];
     today: string;
     book: string;
     currency: string;
@@ -60,6 +64,7 @@ export function CashbookView({
     transactions = [],
     accounts,
     branches,
+    divisions = [],
     today,
     book,
     currency,
@@ -93,6 +98,7 @@ export function CashbookView({
 
     // Filter & search state
     const [filterKind, setFilterKind] = useState<"all" | "payment" | "receipt" | "transfer">("all");
+    const [filterDivision, setFilterDivision] = useState<string>("all");
     const [search, setSearch] = useState("");
     const [showReversed, setShowReversed] = useState(false);
 
@@ -105,6 +111,7 @@ export function CashbookView({
     const [formOpen, setFormOpen] = useState(true);
     const [formKind, setFormKind] = useState<"payment" | "receipt" | "transfer">("payment");
     const [branchId, setBranchId] = useState(String(branches[0]?.id ?? ""));
+    const [divisionId, setDivisionId] = useState<string>("");
     const [date, setDate] = useState(today);
     const [reference, setReference] = useState("");
     const [description, setDescription] = useState("");
@@ -134,6 +141,8 @@ export function CashbookView({
     const filteredTxs = transactions.filter((t) => {
         if (!showReversed && t.is_reversed) return false;
         if (filterKind !== "all" && t.kind !== filterKind) return false;
+        if (filterDivision === "unallocated" && t.division_id != null) return false;
+        if (filterDivision !== "all" && filterDivision !== "unallocated" && String(t.division_id ?? "") !== filterDivision) return false;
         if (search.trim()) {
             const q = search.toLowerCase();
             const matchDesc = t.description?.toLowerCase().includes(q);
@@ -151,6 +160,7 @@ export function CashbookView({
         setEditingTx(tx);
         setFormKind(tx.kind);
         setBranchId(String(tx.branch_id));
+        setDivisionId(tx.division_id ? String(tx.division_id) : "");
         setDate(tx.date);
         setReference(tx.reference ?? "");
         setDescription(tx.description ?? "");
@@ -168,6 +178,7 @@ export function CashbookView({
     const cancelEdit = () => {
         setEditingTx(null);
         setFormKind("payment");
+        setDivisionId("");
         setReference("");
         setDescription("");
         setAmount("");
@@ -186,6 +197,9 @@ export function CashbookView({
             const payload = {
                 book,
                 branch_id: Number(branchId),
+                ...(divisions.length > 0
+                    ? { division_id: divisionId ? Number(divisionId) : null }
+                    : {}),
                 date,
                 kind: formKind,
                 cash_account_id: Number(cashAccountId),
@@ -495,6 +509,25 @@ export function CashbookView({
                                 </select>
                             </label>
 
+                            {/* Division */}
+                            {divisions.length > 0 && (
+                                <label style={{ fontSize: "12px", fontWeight: "600" }}>
+                                    Division (P&amp;L Reporting)
+                                    <select
+                                        value={divisionId}
+                                        onChange={(e) => setDivisionId(e.target.value)}
+                                        style={{ display: "block", width: "100%", marginTop: "4px", padding: "8px", border: "1px solid #0d5c46", borderRadius: "6px" }}
+                                    >
+                                        <option value="">Unallocated / Corporate HQ</option>
+                                        {divisions.map((dv) => (
+                                            <option key={dv.id} value={String(dv.id)}>
+                                                {dv.code} · {dv.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </label>
+                            )}
+
                             {/* Date */}
                             <label style={{ fontSize: "12px", fontWeight: "600" }}>
                                 Posting Date
@@ -750,7 +783,22 @@ export function CashbookView({
                     </button>
                 </div>
 
-                <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
+                <div style={{ display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" }}>
+                    {divisions.length > 0 && (
+                        <select
+                            value={filterDivision}
+                            onChange={(e) => setFilterDivision(e.target.value)}
+                            style={{ padding: "7px 10px", border: "1px solid #cbd5e1", borderRadius: "6px", fontSize: "13px" }}
+                        >
+                            <option value="all">All divisions</option>
+                            <option value="unallocated">Unallocated / HQ</option>
+                            {divisions.map((dv) => (
+                                <option key={dv.id} value={String(dv.id)}>
+                                    {dv.code} · {dv.name}
+                                </option>
+                            ))}
+                        </select>
+                    )}
                     <input
                         type="search"
                         placeholder="Search ref, memo, account, #..."
@@ -829,6 +877,51 @@ export function CashbookView({
                                         <td>
                                             <div style={{ fontWeight: "500" }}>{tx.reference || "—"}</div>
                                             <small style={{ color: "#64748b" }}>{tx.description}</small>
+                                            {divisions.length > 0 && (
+                                                <div style={{ marginTop: 4 }}>
+                                                    <select
+                                                        aria-label={`Division for ${tx.number}`}
+                                                        value={tx.division_id ? String(tx.division_id) : ""}
+                                                        disabled={!canPost || busy}
+                                                        onChange={async (e) => {
+                                                            const nextVal = e.target.value;
+                                                            setError("");
+                                                            setSuccess("");
+                                                            setBusy(true);
+                                                            try {
+                                                                const res = await axios.post("/company/divisions/reallocate", {
+                                                                    source: "journal_batches",
+                                                                    ids: [tx.id],
+                                                                    division_id: nextVal ? Number(nextVal) : null,
+                                                                    reason: "Updated inline from Cashbook",
+                                                                });
+                                                                await onPost("cashbook-noop-refresh", {}).catch(() => undefined);
+                                                                setSuccess(res.data?.message || `Division updated for ${tx.number}.`);
+                                                            } catch (err) {
+                                                                setError(parseAxiosError(err));
+                                                            } finally {
+                                                                setBusy(false);
+                                                            }
+                                                        }}
+                                                        style={{
+                                                            fontSize: "11px",
+                                                            padding: "2px 6px",
+                                                            borderRadius: 999,
+                                                            border: `1px solid ${tx.division_id ? "#a7f3d0" : "#cbd5e1"}`,
+                                                            background: tx.division_id ? "#ecfdf5" : "#f8fafc",
+                                                            color: tx.division_id ? "#065f46" : "#475569",
+                                                            fontWeight: 600,
+                                                        }}
+                                                    >
+                                                        <option value="">HQ / Unallocated</option>
+                                                        {divisions.map((dv) => (
+                                                            <option key={dv.id} value={String(dv.id)}>
+                                                                {dv.code} · {dv.name}
+                                                            </option>
+                                                        ))}
+                                                    </select>
+                                                </div>
+                                            )}
                                         </td>
                                         <td>
                                             {parseFloat(tx.tax || "0") > 0 ? `${currency} ${tx.tax}` : "—"}

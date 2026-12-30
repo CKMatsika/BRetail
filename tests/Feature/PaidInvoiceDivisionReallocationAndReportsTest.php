@@ -225,5 +225,83 @@ class PaidInvoiceDivisionReallocationAndReportsTest extends TestCase
         $jb = $this->actingAs($owner)->getJson('/company/divisions/transactions?source=journal_batches&division_id=all')
             ->assertOk();
         $this->assertGreaterThan(0, count($jb->json('data.rows')));
+
+        // 6. Verify Cashbook direct payment, Manual Journal, and Direct Supplier Bill accept division_id at capture time
+        app(TenantContext::class)->id = $owner->tenant_id;
+        $expenseAccount = ChartAccount::where('type', 'expense')->where('active', true)->firstOrFail();
+        $branch = \App\Models\Branch::firstOrFail();
+
+        $cbBatch = $this->actingAs($owner)->postJson('/accounting/cashbook', [
+            'request_id' => (string) Str::uuid(),
+            'book' => $book,
+            'branch_id' => $branch->id,
+            'division_id' => $log->id,
+            'date' => $today,
+            'kind' => 'payment',
+            'cash_account_id' => $cashAccount->id,
+            'offset_account_id' => $expenseAccount->id,
+            'amount' => '150.00',
+            'reference' => 'CB-FUEL-01',
+            'description' => 'Direct cashbook fuel bill for Logistics',
+            'cashflow' => 'operating',
+        ])->assertOk()->json('data');
+
+        $this->assertEquals($log->id, (int) DB::table('division_allocations')
+            ->where('entity_type', 'journal_batch')
+            ->where('entity_id', $cbBatch['id'])
+            ->value('division_id'));
+
+        app(TenantContext::class)->id = $owner->tenant_id;
+        $supplier = \App\Models\Supplier::create([
+            'tenant_id' => $owner->tenant_id,
+            'code' => 'SUP-DIV-1',
+            'name' => 'Site Hardware Ltd',
+            'terms_days' => 30,
+            'active' => true,
+        ]);
+
+        $directBill = $this->actingAs($owner)->postJson('/trade/direct-bills', [
+            'request_id' => (string) Str::uuid(),
+            'warehouse_id' => $warehouse->id,
+            'supplier_id' => $supplier->id,
+            'division_id' => $con->id,
+            'date' => $today,
+            'due_on' => $today,
+            'reference' => 'BILL-CON-100',
+            'tax_rate' => '0',
+            'items' => [['account_id' => $expenseAccount->id, 'description' => 'Site consumables', 'quantity' => '1', 'unit_cost' => '250.00']],
+        ])->assertOk()->json('data');
+
+        $this->assertEquals($con->id, (int) DB::table('division_allocations')
+            ->where('entity_type', 'trade_document')
+            ->where('entity_id', $directBill['id'])
+            ->value('division_id'));
+
+        // Re-check consolidated vs divisional P&L expenses & net profit
+        $after = $this->actingAs($owner)->getJson("/accounting/reports?book={$book}&from={$from}&to={$today}")
+            ->assertOk()
+            ->json('data');
+
+        $byCodeAfter = collect($after['division_summary'])->keyBy('code');
+        $this->assertEquals(250.0, (float) $byCodeAfter['CON']['expense']);
+        $this->assertEquals(150.0, (float) $byCodeAfter['LOG']['expense']);
+        $this->assertEquals(400.0, (float) $after['consolidated_totals']['expense']);
+        $this->assertEquals(2100.0, (float) $after['consolidated_totals']['profit']); // 2500 income - 400 expense
+
+        // Direct invoice captured straight into LOG
+        $directLogInv = $this->actingAs($owner)->postJson('/trade/direct-invoices', [
+            'request_id' => (string) Str::uuid(),
+            'warehouse_id' => $warehouse->id,
+            'customer_id' => $customer->id,
+            'division_id' => $log->id,
+            'date' => $today,
+            'reference' => 'DIR-LOG-10',
+            'items' => [['variant_id' => $variant->id, 'quantity' => '2', 'unit_price' => '100', 'discount_percent' => '0']],
+        ])->assertOk()->json('data');
+
+        $this->assertEquals($log->id, (int) DB::table('division_allocations')
+            ->where('entity_type', 'trade_document')
+            ->where('entity_id', $directLogInv['id'])
+            ->value('division_id'));
     }
 }

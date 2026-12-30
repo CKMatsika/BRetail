@@ -31,6 +31,7 @@ final class TradePurchasing
             'request_id' => 'required|uuid',
             'warehouse_id' => 'required|integer',
             'supplier_id' => 'required|integer',
+            'division_id' => 'sometimes|nullable|integer',
             'date' => 'required|date_format:Y-m-d',
             'reference' => 'required|string|max:100',
             'items' => 'required|array|min:1|max:500',
@@ -89,6 +90,18 @@ final class TradePurchasing
             $l = app(AccountingLedger::class);
             $accrual = $t->accrual();
             $t->post($u, $doc, [$l->line('inventory', (string) $net), $l->line($accrual->id, '0', (string) $net)]);
+
+            if (array_key_exists('division_id', $d)) {
+                $targetDiv = $d['division_id'] !== null && $d['division_id'] !== '' ? (int) $d['division_id'] : null;
+                app(DivisionAllocationService::class)->reallocate(
+                    $u,
+                    'trade_documents',
+                    [$doc->id],
+                    $targetDiv,
+                    'Allocated at direct GRV capture',
+                    false,
+                );
+            }
 
             return $doc;
         }, 3);
@@ -178,7 +191,7 @@ final class TradePurchasing
 
     public function bill(User $u, int $receiptId, array $input): TradeDocument
     {
-        $d = Validator::make($input, ['request_id' => 'required|uuid', 'date' => 'required|date_format:Y-m-d', 'due_on' => 'required|date_format:Y-m-d|after_or_equal:date', 'reference' => 'required|string|max:100', 'tax_rate' => ['required', 'string', 'numeric', 'between:0,100', 'decimal:0,4'], 'items' => 'required|array|min:1|max:500', 'items.*.variant_id' => 'nullable|integer', 'items.*.account_id' => 'nullable|integer', 'items.*.quantity' => ['required', 'string', 'regex:/^\d{1,9}(\.\d{1,3})?$/']])->validate();
+        $d = Validator::make($input, ['request_id' => 'required|uuid', 'date' => 'required|date_format:Y-m-d', 'due_on' => 'required|date_format:Y-m-d|after_or_equal:date', 'reference' => 'required|string|max:100', 'division_id' => 'sometimes|nullable|integer', 'tax_rate' => ['required', 'string', 'numeric', 'between:0,100', 'decimal:0,4'], 'items' => 'required|array|min:1|max:500', 'items.*.variant_id' => 'nullable|integer', 'items.*.account_id' => 'nullable|integer', 'items.*.quantity' => ['required', 'string', 'regex:/^\d{1,9}(\.\d{1,3})?$/']])->validate();
 
         return DB::transaction(function () use ($u, $receiptId, $d) {
             $t = app(TradeLedger::class);
@@ -254,7 +267,7 @@ final class TradePurchasing
             }
             $total = $net->plus($tax)->toScale(2, RoundingMode::HalfUp);
             $rounding = $total->minus($net)->minus($tax);
-            $doc = $t->document($u, 'bill', [...collect($d)->except('items', 'tax_rate')->all(), 'warehouse_id' => $r->warehouse_id, 'supplier_id' => $r->supplier_id, 'party_name' => $r->party_name, 'parent_id' => $r->id, 'order_id' => $r->order_id, 'currency_snapshot' => $billSnapshot], $items, (string) $net, (string) $tax, (string) $total, $payload);
+            $doc = $t->document($u, 'bill', [...collect($d)->except('items', 'tax_rate', 'division_id')->all(), 'warehouse_id' => $r->warehouse_id, 'supplier_id' => $r->supplier_id, 'party_name' => $r->party_name, 'parent_id' => $r->id, 'order_id' => $r->order_id, 'currency_snapshot' => $billSnapshot], $items, (string) $net, (string) $tax, (string) $total, $payload);
             $l = app(AccountingLedger::class);
             $variance = $net->minus($receiptNet)->toScale(2, RoundingMode::HalfUp);
             $posting = [$l->line($t->accrual()->id, (string) $receiptNet), $l->line('tax_receivable', (string) $tax), $l->line('payable', '0', (string) $total)];
@@ -270,6 +283,18 @@ final class TradePurchasing
             }
             $t->post($u, $doc, $posting);
 
+            if (array_key_exists('division_id', $d)) {
+                $targetDiv = $d['division_id'] !== null && $d['division_id'] !== '' ? (int) $d['division_id'] : null;
+                app(DivisionAllocationService::class)->reallocate(
+                    $u,
+                    'trade_documents',
+                    [$doc->id],
+                    $targetDiv,
+                    'Allocated at direct supplier bill capture',
+                    false,
+                );
+            }
+
             return $doc;
         }, 3);
     }
@@ -280,6 +305,7 @@ final class TradePurchasing
             'request_id' => 'required|uuid',
             'warehouse_id' => 'required|integer',
             'supplier_id' => 'required|integer',
+            'division_id' => 'sometimes|nullable|integer',
             'date' => 'required|date_format:Y-m-d',
             'due_on' => 'required|date_format:Y-m-d|after_or_equal:date',
             'reference' => 'required|string|max:100',
@@ -404,6 +430,18 @@ final class TradePurchasing
             }
 
             $t->post($u, $doc, $posting);
+
+            if (array_key_exists('division_id', $d)) {
+                $targetDiv = $d['division_id'] !== null && $d['division_id'] !== '' ? (int) $d['division_id'] : null;
+                app(DivisionAllocationService::class)->reallocate(
+                    $u,
+                    'trade_documents',
+                    [$doc->id],
+                    $targetDiv,
+                    'Allocated at direct supplier bill capture',
+                    false,
+                );
+            }
 
             return $doc;
         }, 3);
