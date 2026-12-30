@@ -671,6 +671,21 @@ Route::middleware(['auth', 'tenant'])->prefix('education')->controller(\App\Http
     Route::post('/exams', 'storeExam')->middleware('module:school_academics');
     Route::post('/results', 'storeResult')->middleware('module:school_academics');
     Route::get('/report-card/{examId}/{studentId}', 'reportCard')->whereNumber('examId')->whereNumber('studentId')->middleware('module:school_academics');
+    // Phase 2: School Fees, BEAM Grants, AI Statement Matcher & Timetable Generator
+    Route::get('/fees/overview', 'feesOverview')->middleware('module:school_sis');
+    Route::post('/fees/structures', 'storeFeeStructure')->middleware('module:school_sis');
+    Route::post('/fees/generate-invoices', 'generateTermInvoices')->middleware('module:school_sis');
+    Route::post('/fees/payments', 'recordFeePayment')->middleware('module:school_sis');
+    Route::post('/fees/match-statement', 'matchBankStatement')->middleware('module:school_sis');
+    Route::get('/timetable/overview', 'timetableOverview')->middleware('module:school_academics');
+    Route::post('/timetable/generate', 'generateTimetable')->middleware('module:school_academics');
+    Route::post('/timetable/slots', 'storeTimetableSlot')->middleware('module:school_academics');
+});
+
+// Parent / Student Mobile PWA (/school-app/{slug})
+Route::prefix('school-app/{slug}')->controller(\App\Http\Controllers\EducationController::class)->group(function () {
+    Route::get('/', 'parentApp');
+    Route::post('/lookup', 'parentLookup')->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class, \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class]);
 });
 
 // Integrated Catchment & Water Resources Management System (ICWRMS)
@@ -685,13 +700,16 @@ Route::middleware(['auth', 'tenant', 'module:water_catchment'])->prefix('water-c
     Route::post('/permits/{id}/decide', 'decidePermit')->whereNumber('id');
     Route::get('/permits/{id}/certificate', 'permitCertificate')->whereNumber('id');
     Route::post('/meters', 'recordMeter');
+    Route::post('/meters/bill-to-gl', 'billMetersToGl');
     Route::post('/compliance', 'storeComplianceCase');
 });
 
-// Public QR Permit Verification & Field Officer Mobile PWA
+// Public QR Permit Verification, Stakeholder Portal, Field Officer PWA & IoT Telemetry API
 Route::get('/water/verify/{token}', [\App\Http\Controllers\WaterCatchmentController::class, 'verifyPermit']);
+Route::get('/water-portal/{slug}', [\App\Http\Controllers\WaterCatchmentController::class, 'stakeholderPortal']);
 Route::prefix('water-app/{slug}')->controller(\App\Http\Controllers\WaterCatchmentController::class)->group(function () {
     Route::get('/', 'fieldApp');
     Route::get('/bootstrap', 'fieldBootstrap');
     Route::post('/meter', 'fieldMeterSubmit')->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class, \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class]);
+    Route::post('/telemetry', 'ingestTelemetry')->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class, \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class]);
 });

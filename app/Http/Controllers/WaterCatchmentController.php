@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Company;
+use App\Services\Suite\WaterCatchmentPhase2Service;
 use App\Services\Suite\WaterCatchmentService;
 use App\Services\TenantContext;
 use Illuminate\Http\Request;
@@ -246,5 +247,53 @@ class WaterCatchmentController extends Controller
         $reading = $service->recordMeterReading($data, $tid);
 
         return response()->json(['data' => $reading, 'message' => 'Field meter reading synced!']);
+    }
+
+    // ─── PHASE 2: Auto-Invoice to GL, IoT Telemetry & Public Stakeholder Portal ───
+
+    public function billMetersToGl(Request $request, WaterCatchmentPhase2Service $p2)
+    {
+        $data = $request->validate([
+            'reading_ids' => 'nullable|array',
+            'reading_ids.*' => 'integer',
+        ]);
+        $res = $p2->billMetersToGl($request->user(), $data['reading_ids'] ?? null);
+        $msg = $res['invoiced_count'] === 0
+            ? 'No unbilled meter readings found.'
+            : "Billed {$res['invoiced_count']} reading(s) totaling \${$res['total_usd']}"
+                .($res['gl_posted_count'] ? " · {$res['gl_posted_count']} posted to GL." : ' (GL live book disabled — billing refs assigned).');
+
+        return response()->json(['data' => $res, 'message' => $msg]);
+    }
+
+    public function ingestTelemetry(Request $request, string $slug, WaterCatchmentPhase2Service $p2)
+    {
+        [$tid] = $this->resolveSlug($slug);
+        $data = $request->validate([
+            'station_code' => 'required|string|max:40',
+            'water_body_id' => 'nullable|integer',
+            'permit_id' => 'nullable|integer',
+            'level_pct' => 'nullable|numeric|min:0|max:150',
+            'flow_m3_s' => 'nullable|numeric|min:0',
+            'cumulative_ml' => 'nullable|numeric|min:0',
+            'battery_pct' => 'nullable|numeric|min:0|max:100',
+            'signal_dbm' => 'nullable|integer|min:-150|max:0',
+            'recorded_at' => 'nullable|date',
+        ]);
+        $log = $p2->ingestTelemetry($tid, $data);
+
+        return response()->json([
+            'data' => $log,
+            'message' => $log->alert_flag ? "Telemetry logged — ALERT: {$log->alert_reason}" : 'Telemetry packet recorded.',
+        ]);
+    }
+
+    public function stakeholderPortal(string $slug, WaterCatchmentPhase2Service $p2)
+    {
+        [$tid] = $this->resolveSlug($slug);
+
+        return view('water.stakeholder-portal', [
+            'portal' => $p2->publicPortalData($tid),
+        ]);
     }
 }

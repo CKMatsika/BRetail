@@ -100,6 +100,8 @@ final class WaterCatchmentService
                 'over_abstraction_alerts' => $meterReadings->where('over_abstraction', true)->count(),
             ],
             'field_app_url' => url('/water-app/'.$this->slugForTenant($tid)),
+            'portal_url' => url('/water-portal/'.$this->slugForTenant($tid)),
+            'live_gl_enabled' => (bool) DB::table('accounting_settings')->where('tenant_id', $tid)->value('live_enabled'),
             'divisions' => $divisions,
             'water_bodies' => $bodies,
             'gauging' => $gauging,
@@ -108,6 +110,7 @@ final class WaterCatchmentService
             'permits' => $permits,
             'meter_readings' => $meterReadings,
             'compliance_cases' => $cases,
+            'telemetry_logs' => app(WaterCatchmentPhase2Service::class)->telemetryLogs($tid),
         ];
     }
 

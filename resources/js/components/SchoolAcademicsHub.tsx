@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import axios from "axios";
-import { Award, BookOpen, GraduationCap, Printer } from "lucide-react";
+import { Award, BookOpen, CalendarDays, GraduationCap, Printer } from "lucide-react";
 
 export type SchoolAcademicsData = {
     kpis: {
@@ -17,13 +17,16 @@ export type SchoolAcademicsData = {
     students: any[];
     results: any[];
     divisions: { id: number; code: string; name: string }[];
+    timetable?: { slots: any[] };
 };
 
 export default function SchoolAcademicsHub({ initial }: { initial: SchoolAcademicsData }) {
     const [d, setD] = useState<SchoolAcademicsData>(initial);
-    const [tab, setTab] = useState<"classes" | "subjects" | "exams" | "results">("results");
+    const [tab, setTab] = useState<"classes" | "subjects" | "exams" | "results" | "timetable">("results");
     const [notice, setNotice] = useState("");
     const [busy, setBusy] = useState(false);
+
+    const [ttForm, setTtForm] = useState({ class_id: "", academic_year: String(new Date().getFullYear()), term: "Term 1", periods_per_day: "6" });
 
     const [classForm, setClassForm] = useState({ code: "", name: "", level: "o_level", stream: "A", division_id: "", capacity: "40", class_teacher: "" });
     const [subjectForm, setSubjectForm] = useState({ code: "", name: "", level: "o_level", board: "ZIMSEC", department: "Sciences", is_compulsory: false });
@@ -79,6 +82,7 @@ export default function SchoolAcademicsHub({ initial }: { initial: SchoolAcademi
 
             <div className="erp-tabs" style={{ marginBottom: 16 }}>
                 <button type="button" className={`erp-tab${tab === "results" ? " is-active" : ""}`} onClick={() => setTab("results")}>Marks &amp; Report Cards</button>
+                <button type="button" className={`erp-tab${tab === "timetable" ? " is-active" : ""}`} onClick={() => setTab("timetable")}><CalendarDays size={14} style={{ marginRight: 4, verticalAlign: -2 }} /> Timetable Builder</button>
                 <button type="button" className={`erp-tab${tab === "exams" ? " is-active" : ""}`} onClick={() => setTab("exams")}>Examinations</button>
                 <button type="button" className={`erp-tab${tab === "classes" ? " is-active" : ""}`} onClick={() => setTab("classes")}>Classes &amp; Streams</button>
                 <button type="button" className={`erp-tab${tab === "subjects" ? " is-active" : ""}`} onClick={() => setTab("subjects")}>Subjects &amp; Curriculum</button>
@@ -279,6 +283,69 @@ export default function SchoolAcademicsHub({ initial }: { initial: SchoolAcademi
                     </section>
                 </div>
             )}
+
+            {tab === "timetable" && (() => {
+                const days = ["Mon", "Tue", "Wed", "Thu", "Fri"];
+                const slots = d.timetable?.slots || [];
+                const activeClassId = Number(ttForm.class_id || (d.classes[0]?.id ?? 0));
+                const classSlots = slots.filter((s) => Number(s.class_id) === activeClassId);
+                const maxPeriod = Math.max(6, ...classSlots.map((s) => Number(s.period_number || 0)));
+                const cellMap = new Map(classSlots.map((s) => [`${s.day_of_week}-${s.period_number}`, s]));
+
+                return (
+                    <div style={{ display: "grid", gap: 16 }}>
+                        <section className="panel">
+                            <h3>Conflict-Free Auto Timetable Generator</h3>
+                            <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>Balances subjects evenly across Mon–Fri, avoids back-to-back repeats, and prevents teacher clashes across classes.</p>
+                            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 10 }}>
+                                <select value={ttForm.class_id} onChange={(e) => setTtForm({ ...ttForm, class_id: e.target.value })}>
+                                    <option value="">Select Class…</option>
+                                    {d.classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                                </select>
+                                <select value={ttForm.term} onChange={(e) => setTtForm({ ...ttForm, term: e.target.value })}>
+                                    <option value="Term 1">Term 1</option>
+                                    <option value="Term 2">Term 2</option>
+                                    <option value="Term 3">Term 3</option>
+                                </select>
+                                <input type="number" min={4} max={8} placeholder="Periods/Day" value={ttForm.periods_per_day} onChange={(e) => setTtForm({ ...ttForm, periods_per_day: e.target.value })} />
+                                <button type="button" className="primary" disabled={busy || !activeClassId} onClick={() => void submit("/education/timetable/generate", { ...ttForm, class_id: activeClassId })}>Auto-Generate Timetable</button>
+                            </div>
+                        </section>
+
+                        <section className="panel">
+                            <h3>Weekly Timetable Grid {activeClassId ? `· ${d.classes.find((c) => Number(c.id) === activeClassId)?.name || ""}` : ""}</h3>
+                            <div className="table-wrap">
+                                <table>
+                                    <thead>
+                                        <tr><th>Period</th>{days.map((dy) => <th key={dy}>{dy}</th>)}</tr>
+                                    </thead>
+                                    <tbody>
+                                        {Array.from({ length: maxPeriod }, (_, i) => i + 1).map((p) => (
+                                            <tr key={p}>
+                                                <td><strong>P{p}</strong></td>
+                                                {days.map((_, dIdx) => {
+                                                    const slot = cellMap.get(`${dIdx + 1}-${p}`);
+                                                    return (
+                                                        <td key={dIdx}>
+                                                            {slot ? (
+                                                                <div>
+                                                                    <strong>{slot.subject_name}</strong>
+                                                                    <br />
+                                                                    <small className="muted">{slot.teacher_name || "TBA"} · {slot.room || "—"}</small>
+                                                                </div>
+                                                            ) : <span className="muted">—</span>}
+                                                        </td>
+                                                    );
+                                                })}
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </section>
+                    </div>
+                );
+            })()}
         </div>
     );
 }

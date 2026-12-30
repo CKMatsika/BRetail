@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import axios from "axios";
-import { BedDouble, CheckCircle2, UserPlus, Users } from "lucide-react";
+import { BedDouble, CheckCircle2, ExternalLink, Smartphone, Sparkles, UserPlus, Users, Wallet } from "lucide-react";
 
 export type SchoolSisData = {
     kpis: {
@@ -19,13 +19,38 @@ export type SchoolSisData = {
     admissions: any[];
     attendance_today: any[];
     today: string;
+    fees?: {
+        kpis: {
+            structures_count: number;
+            invoices_count: number;
+            total_billed_usd: number;
+            beam_grants_usd: number;
+            collected_usd: number;
+            outstanding_usd: number;
+            gl_posted_count: number;
+            ai_matched_count: number;
+        };
+        live_gl_enabled: boolean;
+        parent_app_url: string;
+        structures: any[];
+        invoices: any[];
+        payments: any[];
+    };
 };
+
+const usd = (n: number) => `$${Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export default function SchoolSisHub({ initial }: { initial: SchoolSisData }) {
     const [d, setD] = useState<SchoolSisData>(initial);
-    const [tab, setTab] = useState<"students" | "admissions" | "boarding" | "attendance">("students");
+    const [tab, setTab] = useState<"students" | "admissions" | "boarding" | "attendance" | "fees">("students");
     const [notice, setNotice] = useState("");
     const [busy, setBusy] = useState(false);
+
+    const [feeForm, setFeeForm] = useState({ code: "", name: "", level: "all", term: "Term 1", academic_year: String(new Date().getFullYear()), student_type: "all", tuition_usd: "250", boarding_usd: "0", levy_usd: "45", exam_fee_usd: "0" });
+    const [genForm, setGenForm] = useState({ fee_structure_id: "", beam_coverage_pct: "100" });
+    const [payForm, setPayForm] = useState({ fee_invoice_id: "", amount_usd: "", method: "bank", reference: "" });
+    const [statementText, setStatementText] = useState("");
+    const [matches, setMatches] = useState<any[]>([]);
 
     const [studentForm, setStudentForm] = useState({
         full_name: "", gender: "female", student_type: "day", class_id: "", guardian_name: "", guardian_phone: "", hostel_id: "", house: "", funding_type: "self",
@@ -91,7 +116,27 @@ export default function SchoolSisHub({ initial }: { initial: SchoolSisData }) {
                 <button type="button" className={`erp-tab${tab === "admissions" ? " is-active" : ""}`} onClick={() => setTab("admissions")}>Admissions Pipeline</button>
                 <button type="button" className={`erp-tab${tab === "boarding" ? " is-active" : ""}`} onClick={() => setTab("boarding")}>Boarding &amp; Hostels</button>
                 <button type="button" className={`erp-tab${tab === "attendance" ? " is-active" : ""}`} onClick={() => setTab("attendance")}>Daily Attendance ({d.today})</button>
+                <button type="button" className={`erp-tab${tab === "fees" ? " is-active" : ""}`} onClick={() => setTab("fees")}><Wallet size={14} style={{ marginRight: 4, verticalAlign: -2 }} /> Fees, BEAM &amp; AI Matcher</button>
             </div>
+
+            {d.fees?.parent_app_url && (
+                <section className="panel" style={{ marginBottom: 16, borderLeft: "4px solid #0d5c46", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+                    <div>
+                        <div style={{ display: "inline-flex", alignItems: "center", gap: 6, fontWeight: 700, color: "#0d5c46", fontSize: 14 }}>
+                            <Smartphone size={16} /> Parent &amp; Student Mobile Portal (PWA)
+                        </div>
+                        <p className="muted" style={{ margin: "4px 0 0", fontSize: 13 }}>
+                            Parents check fee balances, receipts, attendance &amp; exam results using Admission # + phone digits: <code>{d.fees.parent_app_url}</code>
+                        </p>
+                    </div>
+                    <div style={{ display: "flex", gap: 8 }}>
+                        <button type="button" onClick={() => { navigator.clipboard?.writeText(d.fees?.parent_app_url || ""); setNotice("Parent portal link copied!"); }}>Copy Link</button>
+                        <a className="primary" href={d.fees.parent_app_url} target="_blank" rel="noreferrer" style={{ display: "inline-flex", alignItems: "center", gap: 6, textDecoration: "none", padding: "8px 14px", borderRadius: 8 }}>
+                            Open Parent App <ExternalLink size={14} />
+                        </a>
+                    </div>
+                </section>
+            )}
 
             {tab === "students" && (
                 <div style={{ display: "grid", gap: 16 }}>
@@ -297,6 +342,152 @@ export default function SchoolSisHub({ initial }: { initial: SchoolSisData }) {
                         </table>
                     </div>
                 </section>
+            )}
+
+            {tab === "fees" && (
+                <div style={{ display: "grid", gap: 16 }}>
+                    <div className="stat-grid">
+                        <section className="stat-card">
+                            <div><span>Term Billed (USD)</span><Wallet size={16} /></div>
+                            <strong>{usd(d.fees?.kpis.total_billed_usd || 0)}</strong>
+                            <small>{d.fees?.kpis.invoices_count || 0} invoice(s) · {d.fees?.live_gl_enabled ? "Live GL Synced" : "GL live book off"}</small>
+                        </section>
+                        <section className="stat-card">
+                            <div><span>BEAM / Grants Offset</span><Sparkles size={16} /></div>
+                            <strong>{usd(d.fees?.kpis.beam_grants_usd || 0)}</strong>
+                            <small>Automatic concession deductions</small>
+                        </section>
+                        <section className="stat-card">
+                            <div><span>Collected (USD)</span><CheckCircle2 size={16} /></div>
+                            <strong>{usd(d.fees?.kpis.collected_usd || 0)}</strong>
+                            <small>{d.fees?.kpis.ai_matched_count || 0} AI-matched receipt(s)</small>
+                        </section>
+                        <section className="stat-card">
+                            <div><span>Outstanding Balance</span><Users size={16} /></div>
+                            <strong>{usd(d.fees?.kpis.outstanding_usd || 0)}</strong>
+                            <small>{d.fees?.kpis.gl_posted_count || 0} GL batch(es) posted</small>
+                        </section>
+                    </div>
+
+                    <section className="panel">
+                        <h3>Create Termly Fee Structure &amp; Bulk Invoice Students</h3>
+                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(145px, 1fr))", gap: 10 }}>
+                            <input placeholder="Code (e.g. OLV-DAY)" value={feeForm.code} onChange={(e) => setFeeForm({ ...feeForm, code: e.target.value })} />
+                            <input placeholder="Name (e.g. O-Level Day T1)" value={feeForm.name} onChange={(e) => setFeeForm({ ...feeForm, name: e.target.value })} />
+                            <select value={feeForm.level} onChange={(e) => setFeeForm({ ...feeForm, level: e.target.value })}>
+                                <option value="all">All Levels</option>
+                                <option value="primary">Primary</option>
+                                <option value="o_level">O-Level</option>
+                                <option value="a_level">A-Level</option>
+                                <option value="college">College</option>
+                            </select>
+                            <select value={feeForm.student_type} onChange={(e) => setFeeForm({ ...feeForm, student_type: e.target.value })}>
+                                <option value="all">Day &amp; Boarders</option>
+                                <option value="day">Day Only</option>
+                                <option value="boarder">Boarders Only</option>
+                            </select>
+                            <input type="number" placeholder="Tuition $" value={feeForm.tuition_usd} onChange={(e) => setFeeForm({ ...feeForm, tuition_usd: e.target.value })} />
+                            <input type="number" placeholder="Boarding $" value={feeForm.boarding_usd} onChange={(e) => setFeeForm({ ...feeForm, boarding_usd: e.target.value })} />
+                            <input type="number" placeholder="Levy $" value={feeForm.levy_usd} onChange={(e) => setFeeForm({ ...feeForm, levy_usd: e.target.value })} />
+                            <button type="button" className="primary" disabled={busy || !feeForm.code || !feeForm.name} onClick={() => void submit("/education/fees/structures", feeForm, () => setFeeForm({ ...feeForm, code: "", name: "" }))}>Save Structure</button>
+                        </div>
+
+                        <div style={{ marginTop: 14, display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+                            <select style={{ minWidth: 220 }} value={genForm.fee_structure_id} onChange={(e) => setGenForm({ ...genForm, fee_structure_id: e.target.value })}>
+                                <option value="">Select Fee Structure to Bill…</option>
+                                {(d.fees?.structures || []).map((s) => <option key={s.id} value={s.id}>{s.code} · {s.name} ({usd(s.total_usd)})</option>)}
+                            </select>
+                            <input style={{ width: 140 }} type="number" placeholder="BEAM % (100)" value={genForm.beam_coverage_pct} onChange={(e) => setGenForm({ ...genForm, beam_coverage_pct: e.target.value })} />
+                            <button type="button" className="primary" disabled={busy || !genForm.fee_structure_id} onClick={() => void submit("/education/fees/generate-invoices", genForm)}>Generate Term Invoices</button>
+                        </div>
+                    </section>
+
+                    <section className="panel">
+                        <h3>Shona / Fuzzy AI Bank-Statement Matcher</h3>
+                        <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>Paste raw EcoCash, ZIPIT, or bank deposit lines (one per line, ending with amount). Handles Shona spelling variants (dh/d, bh/b, sv/s), inverted surnames, admission numbers &amp; guardian phones.</p>
+                        <textarea rows={3} style={{ width: "100%", padding: 10, borderRadius: 8, border: "1px solid #d7e3ea" }} placeholder={"ZIPIT GUMBO TADIWA FEES 295.00\nECOCASH NDLOVU FARAI STU-2026-0002 150.00"} value={statementText} onChange={(e) => setStatementText(e.target.value)} />
+                        <div style={{ marginTop: 8 }}>
+                            <button type="button" className="primary" disabled={busy || !statementText.trim()} onClick={async () => {
+                                setBusy(true); setNotice("");
+                                try {
+                                    const res = await axios.post("/education/fees/match-statement", { statement: statementText });
+                                    setMatches(res.data?.data || []);
+                                    setNotice(`Analysed ${(res.data?.data || []).length} bank line(s).`);
+                                } finally { setBusy(false); }
+                            }}>Run AI Match</button>
+                        </div>
+                        {matches.length > 0 && (
+                            <div className="table-wrap" style={{ marginTop: 12 }}>
+                                <table>
+                                    <thead><tr><th>Bank Line</th><th>Amount</th><th>Best Match</th><th>Confidence</th><th>Action</th></tr></thead>
+                                    <tbody>
+                                        {matches.map((m, i) => (
+                                            <tr key={i}>
+                                                <td><small>{m.raw_line}</small></td>
+                                                <td><strong>{usd(m.amount_usd)}</strong></td>
+                                                <td>{m.best_match ? <><strong>{m.best_match.student_name}</strong> ({m.best_match.invoice_number})<br /><small className="muted">{(m.best_match.reasons || []).join(" · ")}</small></> : <span className="muted">No strong match</span>}</td>
+                                                <td>{m.best_match ? <span className="pill">{m.best_match.confidence}%</span> : "—"}</td>
+                                                <td>{m.best_match && m.amount_usd > 0 ? (
+                                                    <button type="button" className="primary" disabled={busy} onClick={() => void submit("/education/fees/payments", {
+                                                        fee_invoice_id: m.best_match.fee_invoice_id,
+                                                        amount_usd: m.amount_usd,
+                                                        method: "bank",
+                                                        bank_narrative: m.raw_line,
+                                                        matched_by: "ai_fuzzy",
+                                                        confidence_score: m.best_match.confidence,
+                                                    })}>Confirm &amp; Post</button>
+                                                ) : "—"}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
+                    </section>
+
+                    <section className="panel">
+                        <h3>Record Manual Fee Payment</h3>
+                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 10 }}>
+                            <select value={payForm.fee_invoice_id} onChange={(e) => setPayForm({ ...payForm, fee_invoice_id: e.target.value })}>
+                                <option value="">Select Invoice…</option>
+                                {(d.fees?.invoices || []).filter((i) => i.status !== "paid").map((i) => <option key={i.id} value={i.id}>{i.invoice_number} · {i.student_name} (Due {usd(i.net_due_usd - i.paid_usd)})</option>)}
+                            </select>
+                            <input type="number" step="0.01" placeholder="Amount USD" value={payForm.amount_usd} onChange={(e) => setPayForm({ ...payForm, amount_usd: e.target.value })} />
+                            <select value={payForm.method} onChange={(e) => setPayForm({ ...payForm, method: e.target.value })}>
+                                <option value="bank">Bank / ZIPIT</option>
+                                <option value="ecocash">EcoCash</option>
+                                <option value="cash">Cash</option>
+                                <option value="beam_grant">BEAM Grant</option>
+                            </select>
+                            <input placeholder="Reference" value={payForm.reference} onChange={(e) => setPayForm({ ...payForm, reference: e.target.value })} />
+                            <button type="button" className="primary" disabled={busy || !payForm.fee_invoice_id || !payForm.amount_usd} onClick={() => void submit("/education/fees/payments", payForm, () => setPayForm({ ...payForm, amount_usd: "", reference: "" }))}>Post Receipt</button>
+                        </div>
+                    </section>
+
+                    <section className="panel">
+                        <h3>Student Fee Invoices &amp; GL Sync</h3>
+                        <div className="table-wrap">
+                            <table>
+                                <thead><tr><th>Invoice #</th><th>Student</th><th>Term</th><th>Billed</th><th>Grant</th><th>Paid / Net Due</th><th>GL</th><th>Status</th></tr></thead>
+                                <tbody>
+                                    {(d.fees?.invoices || []).map((inv) => (
+                                        <tr key={inv.id}>
+                                            <td><strong>{inv.invoice_number}</strong></td>
+                                            <td>{inv.student_name}<br /><small className="muted">{inv.admission_number}</small></td>
+                                            <td>{inv.term} {inv.academic_year}</td>
+                                            <td>{usd(inv.total_billed_usd)}</td>
+                                            <td>{inv.funding_grant_usd > 0 ? `${usd(inv.funding_grant_usd)} (${String(inv.funding_source).toUpperCase()})` : "—"}</td>
+                                            <td><strong>{usd(inv.paid_usd)}</strong> / {usd(inv.net_due_usd)}</td>
+                                            <td>{inv.journal_batch_id ? <span className="pill">JB-{inv.journal_batch_id}</span> : <span className="muted">Pending GL</span>}</td>
+                                            <td><span className="pill">{inv.status}</span></td>
+                                        </tr>
+                                    ))}
+                                    {!(d.fees?.invoices || []).length && <tr><td colSpan={8} className="muted">No term fee invoices generated yet.</td></tr>}
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+                </div>
             )}
         </div>
     );

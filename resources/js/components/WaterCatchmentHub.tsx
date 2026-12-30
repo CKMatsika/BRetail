@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import axios from "axios";
-import { AlertTriangle, CheckCircle2, Droplets, ExternalLink, FileCheck2, Gauge, Smartphone } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Droplets, ExternalLink, FileCheck2, Gauge, Globe, MapPin, Radio, Smartphone } from "lucide-react";
 
 export type WaterCatchmentData = {
     kpis: {
@@ -18,6 +18,8 @@ export type WaterCatchmentData = {
         over_abstraction_alerts: number;
     };
     field_app_url: string;
+    portal_url?: string;
+    live_gl_enabled?: boolean;
     divisions: { id: number; code: string; name: string }[];
     water_bodies: any[];
     gauging: any[];
@@ -26,15 +28,17 @@ export type WaterCatchmentData = {
     permits: any[];
     meter_readings: any[];
     compliance_cases: any[];
+    telemetry_logs?: any[];
 };
 
 const usd = (n: number) => `$${Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export default function WaterCatchmentHub({ initial }: { initial: WaterCatchmentData }) {
     const [d, setD] = useState<WaterCatchmentData>(initial);
-    const [tab, setTab] = useState<"registry" | "boreholes" | "permits" | "billing" | "compliance">("permits");
+    const [tab, setTab] = useState<"registry" | "boreholes" | "permits" | "billing" | "compliance" | "gis">("permits");
     const [notice, setNotice] = useState("");
     const [busy, setBusy] = useState(false);
+    const [selectedPin, setSelectedPin] = useState<any>(null);
 
     const [bodyForm, setBodyForm] = useState({ code: "", name: "", body_type: "dam", division_id: "", sub_catchment: "", capacity_ml: "", live_level_pct: "72", safe_yield_ml_yr: "" });
     const [drillerForm, setDrillerForm] = useState({ license_number: "", company_name: "", phone: "", license_expiry: "" });
@@ -74,11 +78,16 @@ export default function WaterCatchmentHub({ initial }: { initial: WaterCatchment
                         Offline-capable meter readings &amp; GPS inspection app for catchment field officers: <code>{d.field_app_url}</code>
                     </p>
                 </div>
-                <div style={{ display: "flex", gap: 8 }}>
-                    <button type="button" onClick={() => { navigator.clipboard?.writeText(d.field_app_url); setNotice("Field App link copied!"); }}>Copy Link</button>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    <button type="button" onClick={() => { navigator.clipboard?.writeText(d.field_app_url); setNotice("Field App link copied!"); }}>Copy App Link</button>
                     <a className="primary" href={d.field_app_url} target="_blank" rel="noreferrer" style={{ display: "inline-flex", alignItems: "center", gap: 6, textDecoration: "none", padding: "8px 14px", borderRadius: 8 }}>
                         Open Field App <ExternalLink size={14} />
                     </a>
+                    {d.portal_url && (
+                        <a href={d.portal_url} target="_blank" rel="noreferrer" style={{ display: "inline-flex", alignItems: "center", gap: 6, textDecoration: "none", padding: "8px 14px", borderRadius: 8, border: "1px solid #0d5c46", color: "#0d5c46", fontWeight: 600 }}>
+                            <Globe size={14} /> Public Portal
+                        </a>
+                    )}
                 </div>
             </section>
 
@@ -112,6 +121,7 @@ export default function WaterCatchmentHub({ initial }: { initial: WaterCatchment
                 <button type="button" className={`erp-tab${tab === "registry" ? " is-active" : ""}`} onClick={() => setTab("registry")}>Water Bodies &amp; Balance</button>
                 <button type="button" className={`erp-tab${tab === "boreholes" ? " is-active" : ""}`} onClick={() => setTab("boreholes")}>Boreholes &amp; Drillers</button>
                 <button type="button" className={`erp-tab${tab === "billing" ? " is-active" : ""}`} onClick={() => setTab("billing")}>Meter Readings &amp; Tariffs</button>
+                <button type="button" className={`erp-tab${tab === "gis" ? " is-active" : ""}`} onClick={() => setTab("gis")}><MapPin size={14} style={{ marginRight: 4, verticalAlign: -2 }} /> GIS Map &amp; IoT Telemetry</button>
                 <button type="button" className={`erp-tab${tab === "compliance" ? " is-active" : ""}`} onClick={() => setTab("compliance")}>Compliance &amp; Enforcement</button>
             </div>
 
@@ -298,10 +308,15 @@ export default function WaterCatchmentHub({ initial }: { initial: WaterCatchment
                         </div>
                     </section>
                     <section className="panel">
-                        <h3>Meter Readings &amp; Billable Abstraction</h3>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 10 }}>
+                            <h3 style={{ margin: 0 }}>Meter Readings &amp; Billable Abstraction</h3>
+                            <button type="button" className="primary" disabled={busy || d.kpis.unbilled_revenue_usd <= 0} onClick={() => void submit("/water-catchment/meters/bill-to-gl", {})}>
+                                Bill Unbilled to AR / GL ({usd(d.kpis.unbilled_revenue_usd)})
+                            </button>
+                        </div>
                         <div className="table-wrap">
                             <table>
-                                <thead><tr><th>Date</th><th>Permit</th><th>Holder</th><th>Consumed (ML)</th><th>Amount (USD)</th><th>Over-Use</th><th>Source</th></tr></thead>
+                                <thead><tr><th>Date</th><th>Permit</th><th>Holder</th><th>Consumed (ML)</th><th>Amount (USD)</th><th>Over-Use</th><th>Billing / GL</th><th>Source</th></tr></thead>
                                 <tbody>
                                     {d.meter_readings.map((m) => (
                                         <tr key={m.id}>
@@ -311,10 +326,11 @@ export default function WaterCatchmentHub({ initial }: { initial: WaterCatchment
                                             <td>{m.consumed_ml} ML</td>
                                             <td><strong>{usd(m.amount_usd)}</strong></td>
                                             <td>{m.over_abstraction ? <span className="pill" style={{ background: "#fee2e2", color: "#991b1b" }}>OVER LIMIT</span> : "OK"}</td>
+                                            <td>{m.invoice_ref ? <span className="pill">{m.invoice_ref}{m.journal_batch_id ? ` · JB-${m.journal_batch_id}` : ""}</span> : <span className="muted">unbilled</span>}</td>
                                             <td>{m.source}</td>
                                         </tr>
                                     ))}
-                                    {!d.meter_readings.length && <tr><td colSpan={7} className="muted">No meter readings recorded yet.</td></tr>}
+                                    {!d.meter_readings.length && <tr><td colSpan={8} className="muted">No meter readings recorded yet.</td></tr>}
                                 </tbody>
                             </table>
                         </div>
@@ -369,6 +385,90 @@ export default function WaterCatchmentHub({ initial }: { initial: WaterCatchment
                     </section>
                 </div>
             )}
+
+            {tab === "gis" && (() => {
+                const pins = [
+                    ...d.water_bodies.filter((b) => b.gps_lat && b.gps_lng).map((b) => ({
+                        id: `wb-${b.id}`, kind: "body", label: `${b.code} · ${b.name}`,
+                        lat: parseFloat(b.gps_lat), lng: parseFloat(b.gps_lng),
+                        detail: `${b.body_type.toUpperCase()} · ${b.live_level_pct}% level (${b.status})`,
+                        color: b.status === "critical" ? "#dc2626" : b.status === "low" ? "#d97706" : "#0284c7",
+                    })),
+                    ...d.boreholes.filter((bh) => bh.gps_lat && bh.gps_lng).map((bh) => ({
+                        id: `bh-${bh.id}`, kind: "borehole", label: `${bh.borehole_code} · ${bh.owner_name}`,
+                        lat: parseFloat(bh.gps_lat), lng: parseFloat(bh.gps_lng),
+                        detail: `Yield ${bh.yield_l_per_sec} L/s · Siting: ${bh.siting_clearance}`,
+                        color: bh.siting_clearance === "flagged" ? "#dc2626" : "#0d5c46",
+                    })),
+                ].filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng));
+
+                const minLat = pins.length ? Math.min(...pins.map((p) => p.lat)) - 0.1 : -18.2;
+                const maxLat = pins.length ? Math.max(...pins.map((p) => p.lat)) + 0.1 : -17.6;
+                const minLng = pins.length ? Math.min(...pins.map((p) => p.lng)) - 0.1 : 30.6;
+                const maxLng = pins.length ? Math.max(...pins.map((p) => p.lng)) + 0.1 : 31.3;
+                const project = (lat: number, lng: number) => ({
+                    x: 40 + ((lng - minLng) / Math.max(0.01, maxLng - minLng)) * 680,
+                    y: 260 - ((lat - minLat) / Math.max(0.01, maxLat - minLat)) * 220,
+                });
+
+                return (
+                    <div style={{ display: "grid", gap: 16 }}>
+                        <section className="panel">
+                            <h3 style={{ display: "flex", alignItems: "center", gap: 6 }}><MapPin size={16} /> Catchment GIS Coordinate Map</h3>
+                            <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>Click any station marker to inspect status. Blue = reservoirs/rivers · Green = cleared boreholes · Red = critical / flagged siting.</p>
+                            <div style={{ background: "#eef5f8", borderRadius: 12, border: "1px solid #d4e3ea", padding: 10, overflowX: "auto" }}>
+                                <svg viewBox="0 0 760 300" style={{ width: "100%", height: "auto", maxHeight: 320 }}>
+                                    {[60, 120, 180, 240].map((y) => <line key={y} x1="20" x2="740" y1={y} y2={y} stroke="#dbe8ee" strokeDasharray="4 4" />)}
+                                    {[120, 260, 400, 540, 680].map((x) => <line key={x} x1={x} x2={x} y1="20" y2="280" stroke="#dbe8ee" strokeDasharray="4 4" />)}
+                                    {pins.map((p) => {
+                                        const pt = project(p.lat, p.lng);
+                                        return (
+                                            <g key={p.id} style={{ cursor: "pointer" }} onClick={() => setSelectedPin(p)}>
+                                                <circle cx={pt.x} cy={pt.y} r={p.kind === "body" ? 11 : 7} fill={p.color} stroke="#fff" strokeWidth={2.5} />
+                                                <text x={pt.x + 14} y={pt.y + 4} fontSize={11} fontWeight={600} fill="#102a38">{p.label}</text>
+                                            </g>
+                                        );
+                                    })}
+                                    {pins.length === 0 && (
+                                        <text x="380" y="150" textAnchor="middle" fill="#58707d" fontSize={13}>Add GPS coordinates to water bodies or boreholes to plot them on the catchment map.</text>
+                                    )}
+                                </svg>
+                            </div>
+                            {selectedPin && (
+                                <div className="banner-info" style={{ marginTop: 10 }}>
+                                    <strong>{selectedPin.label}</strong> — {selectedPin.detail} ({selectedPin.lat}, {selectedPin.lng})
+                                </div>
+                            )}
+                        </section>
+
+                        <section className="panel">
+                            <h3 style={{ display: "flex", alignItems: "center", gap: 6 }}><Radio size={16} /> IoT / SCADA Telemetry Feed</h3>
+                            <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>
+                                Smart meters &amp; dam-level sensors push JSON packets to <code>POST {d.field_app_url}/telemetry</code>. Live dam levels update automatically &amp; low-storage/battery alerts flag here.
+                            </p>
+                            <div className="table-wrap">
+                                <table>
+                                    <thead><tr><th>Time</th><th>Station</th><th>Water Body</th><th>Level %</th><th>Flow (m³/s)</th><th>Battery</th><th>Alert</th></tr></thead>
+                                    <tbody>
+                                        {(d.telemetry_logs || []).map((t) => (
+                                            <tr key={t.id}>
+                                                <td><small>{t.recorded_at}</small></td>
+                                                <td><strong>{t.station_code}</strong></td>
+                                                <td>{t.water_body_name || "—"}</td>
+                                                <td>{t.level_pct !== null ? `${t.level_pct}%` : "—"}</td>
+                                                <td>{t.flow_m3_s !== null ? t.flow_m3_s : "—"}</td>
+                                                <td>{t.battery_pct !== null ? `${t.battery_pct}%` : "—"}</td>
+                                                <td>{t.alert_flag ? <span className="pill" style={{ background: "#fee2e2", color: "#991b1b" }}>{t.alert_reason}</span> : <span className="pill">OK</span>}</td>
+                                            </tr>
+                                        ))}
+                                        {!(d.telemetry_logs || []).length && <tr><td colSpan={7} className="muted">No telemetry packets ingested yet.</td></tr>}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </section>
+                    </div>
+                );
+            })()}
         </div>
     );
 }
