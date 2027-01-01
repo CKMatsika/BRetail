@@ -952,6 +952,15 @@ PROMPT;
         $rows = [];
 
         // 1. Trade Documents (Invoices, Credit Notes, Supplier Bills, Debit Notes)
+        $reversedCodBillIds = \Illuminate\Support\Facades\Schema::hasTable('cashbook_trade_links')
+            ? DB::table('cashbook_trade_links')
+                ->where('tenant_id', $tenantId)
+                ->whereNotNull('reversed_at')
+                ->pluck('bill_document_id')
+                ->map(fn ($v) => (int) $v)
+                ->all()
+            : [];
+
         $docs = TradeDocument::where('tenant_id', $tenantId)
             ->where('book', 'live')
             ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
@@ -959,6 +968,9 @@ PROMPT;
             ->get();
 
         foreach ($docs as $d) {
+            if (in_array((int) $d->id, $reversedCodBillIds, true)) {
+                continue; // Exclude reversed COD cashbook bills so Input VAT stays accurate
+            }
             $kind = strtolower((string) $d->kind);
             $isOutput = in_array($kind, ['invoice', 'sales_invoice', 'credit_note', 'sales_credit_note'], true);
             $isInput = in_array($kind, ['bill', 'supplier_bill', 'purchase_invoice', 'debit_note', 'purchase_debit_note'], true);
@@ -1028,6 +1040,69 @@ PROMPT;
                 'total' => round((float) $p->total, 2),
                 'included' => true,
             ];
+        }
+
+        // 4. VAT-bearing Direct Cashbook Entries (non-supplier receipts/payments with tax lines, excluding reversed)
+        $taxRoleAccounts = \App\Models\AccountMapping::where('tenant_id', $tenantId)
+            ->whereIn('role', ['tax_receivable', 'tax_payable'])
+            ->pluck('role', 'account_id')
+            ->all();
+
+        if (! empty($taxRoleAccounts)) {
+            $cbBatches = \App\Models\JournalBatch::where('tenant_id', $tenantId)
+                ->where('book', 'live')
+                ->where('source_type', 'cashbook')
+                ->where('status', 'posted')
+                ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
+                ->with('lines.account')
+                ->get();
+
+            $reversedCbIds = \App\Models\JournalBatch::where('tenant_id', $tenantId)
+                ->where('book', 'live')
+                ->where('source_type', 'reversal')
+                ->whereIn('source_id', $cbBatches->pluck('id')->map(fn ($id) => (string) $id))
+                ->pluck('source_id')
+                ->flip();
+
+            foreach ($cbBatches as $cb) {
+                if ($reversedCbIds->has((string) $cb->id)) {
+                    continue;
+                }
+                $taxAmt = 0.0;
+                $side = null;
+                $netAmt = 0.0;
+                $totalAmt = 0.0;
+                foreach ($cb->lines as $ln) {
+                    $role = $taxRoleAccounts[$ln->account_id] ?? null;
+                    if ($role === 'tax_receivable' && (float) $ln->debit > 0) {
+                        $side = 'input';
+                        $taxAmt += (float) $ln->debit;
+                    } elseif ($role === 'tax_payable' && (float) $ln->credit > 0) {
+                        $side = 'output';
+                        $taxAmt += (float) $ln->credit;
+                    } elseif ($ln->account?->is_cash) {
+                        $totalAmt += (float) ((float) $ln->debit > 0 ? $ln->debit : $ln->credit);
+                    } else {
+                        $netAmt += (float) ((float) $ln->debit > 0 ? $ln->debit : $ln->credit);
+                    }
+                }
+                if ($side !== null && $taxAmt > 0.009) {
+                    $rows[] = [
+                        'key' => 'cb_'.$cb->id,
+                        'source' => 'cashbook',
+                        'side' => $side,
+                        'date' => $cb->date instanceof \DateTimeInterface ? $cb->date->format('Y-m-d') : (string) $cb->date,
+                        'number' => $cb->number,
+                        'reference' => $cb->reference,
+                        'party_name' => 'Direct Cashbook ('.$cb->description.')',
+                        'kind' => $side === 'output' ? 'cashbook_receipt' : 'cashbook_payment',
+                        'net' => round($netAmt, 2),
+                        'tax' => round($taxAmt, 2),
+                        'total' => round($totalAmt > 0 ? $totalAmt : $netAmt + $taxAmt, 2),
+                        'included' => true,
+                    ];
+                }
+            }
         }
 
         return $rows;

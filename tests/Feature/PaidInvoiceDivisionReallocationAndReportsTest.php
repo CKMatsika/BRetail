@@ -50,10 +50,11 @@ class PaidInvoiceDivisionReallocationAndReportsTest extends TestCase
             );
         }
 
+        $year = substr(AccountingLedger::today(), 0, 4);
         app(AccountingSetup::class)->initialize($owner, [
-            'name' => 'FY2026',
-            'starts_on' => '2026-01-01',
-            'ends_on' => '2026-12-31',
+            'name' => 'FY'.$year,
+            'starts_on' => $year.'-01-01',
+            'ends_on' => $year.'-12-31',
         ]);
 
         $warehouse = Warehouse::firstOrFail();

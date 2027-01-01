@@ -17,6 +17,14 @@ export type CashbookTransaction = {
     offset_account_id?: number | null;
     offset_account_code?: string | null;
     offset_account_name?: string | null;
+    supplier_id?: number | null;
+    supplier_name?: string | null;
+    is_cod_bill?: boolean;
+    bill_document_id?: number | null;
+    bill_number?: string | null;
+    payment_document_id?: number | null;
+    payment_number?: string | null;
+    tax_mode?: "inclusive" | "exclusive";
     amount: string;
     tax: string;
     reference: string;
@@ -42,6 +50,9 @@ type CashbookViewProps = {
     accounts: Account[];
     branches: { id: number; name: string }[];
     divisions?: { id: number; code: string; name: string }[];
+    suppliers?: { id: number; code: string; name: string; terms_days?: number }[];
+    defaultVatRate?: number;
+    vatRegistered?: boolean;
     today: string;
     book: string;
     currency: string;
@@ -65,6 +76,9 @@ export function CashbookView({
     accounts,
     branches,
     divisions = [],
+    suppliers = [],
+    defaultVatRate = 15,
+    vatRegistered = false,
     today,
     book,
     currency,
@@ -99,8 +113,19 @@ export function CashbookView({
     // Filter & search state
     const [filterKind, setFilterKind] = useState<"all" | "payment" | "receipt" | "transfer">("all");
     const [filterDivision, setFilterDivision] = useState<string>("all");
+    const [viewMode, setViewMode] = useState<"register" | "taccount">("register");
     const [search, setSearch] = useState("");
     const [showReversed, setShowReversed] = useState(false);
+
+    // Supplier COD & Tax Management state
+    const [supplierList, setSupplierList] = useState(suppliers);
+    const [supplierId, setSupplierId] = useState<string>("");
+    const [showQuickSupplier, setShowQuickSupplier] = useState(false);
+    const [qsName, setQsName] = useState("");
+    const [qsPhone, setQsPhone] = useState("");
+    const [qsEmail, setQsEmail] = useState("");
+    const [taxMode, setTaxMode] = useState<"inclusive" | "exclusive">("inclusive");
+    const [allowOverdraft, setAllowOverdraft] = useState(false);
 
     // Form states
     const [editingTx, setEditingTx] = useState<CashbookTransaction | null>(null);
@@ -167,8 +192,10 @@ export function CashbookView({
         setCashflow(tx.cashflow ?? "operating");
         setCashAccountId(String(tx.cash_account_id ?? cashAccounts[0]?.id ?? ""));
         setOffsetAccountId(String(tx.offset_account_id ?? nonCashAccounts[0]?.id ?? ""));
+        setSupplierId(tx.supplier_id ? String(tx.supplier_id) : "");
+        setTaxMode(tx.tax_mode === "exclusive" ? "exclusive" : "inclusive");
         setAmount(tx.amount);
-        setTaxRate(parseFloat(tx.tax) > 0 ? "15" : "");
+        setTaxRate(parseFloat(tx.tax) > 0 ? String(defaultVatRate) : "");
         setFormOpen(true);
         setError("");
         setSuccess("");
@@ -179,6 +206,9 @@ export function CashbookView({
         setEditingTx(null);
         setFormKind("payment");
         setDivisionId("");
+        setSupplierId("");
+        setTaxMode("inclusive");
+        setAllowOverdraft(false);
         setReference("");
         setDescription("");
         setAmount("");
@@ -209,6 +239,9 @@ export function CashbookView({
                 description: description.trim() || `Cashbook ${formKind}`,
                 cashflow: formKind === "transfer" ? "none" : cashflow,
                 tax_rate: taxRate ? taxRate : undefined,
+                tax_mode: formKind === "transfer" ? "inclusive" : taxMode,
+                ...(formKind === "payment" && supplierId ? { supplier_id: Number(supplierId) } : {}),
+                ...(allowOverdraft ? { allow_overdraft: true } : {}),
                 request_id: crypto.randomUUID(),
             };
 
@@ -218,11 +251,16 @@ export function CashbookView({
                 cancelEdit();
             } else {
                 await onPost("cashbook", payload);
-                setSuccess("Cashbook entry successfully posted.");
+                setSuccess(
+                    formKind === "payment" && supplierId
+                        ? "COD Supplier Bill & auto-payment posted! Synced with Creditors Statement & Tax Management."
+                        : "Cashbook entry successfully posted."
+                );
                 setReference("");
                 setDescription("");
                 setAmount("");
                 setTaxRate("");
+                setSupplierId("");
             }
         } catch (err) {
             setError(parseAxiosError(err));
@@ -252,19 +290,91 @@ export function CashbookView({
         }
     };
 
-    // Live tax preview
+    // Live tax & DR/CR journal preview
     const parsedAmount = parseFloat(amount || "0");
     const parsedTaxRate = parseFloat(taxRate || "0");
-    let taxPreview = null;
-    if (parsedAmount > 0 && parsedTaxRate > 0 && formKind !== "transfer") {
-        const net = parsedAmount / (1 + parsedTaxRate / 100);
-        const tax = parsedAmount - net;
-        taxPreview = {
-            net: net.toFixed(2),
-            tax: tax.toFixed(2),
-            total: parsedAmount.toFixed(2),
-        };
+    let taxPreview: { net: string; tax: string; total: string } | null = null;
+    if (parsedAmount > 0 && formKind !== "transfer") {
+        if (parsedTaxRate > 0) {
+            const netNum =
+                taxMode === "exclusive"
+                    ? parsedAmount
+                    : parsedAmount / (1 + parsedTaxRate / 100);
+            const taxNum =
+                taxMode === "exclusive"
+                    ? parsedAmount * (parsedTaxRate / 100)
+                    : parsedAmount - netNum;
+            const totalNum = taxMode === "exclusive" ? netNum + taxNum : parsedAmount;
+            taxPreview = {
+                net: netNum.toFixed(2),
+                tax: taxNum.toFixed(2),
+                total: totalNum.toFixed(2),
+            };
+        } else {
+            taxPreview = {
+                net: parsedAmount.toFixed(2),
+                tax: "0.00",
+                total: parsedAmount.toFixed(2),
+            };
+        }
     }
+
+    const selectedCashAcc = cashAccounts.find((a) => String(a.id) === cashAccountId);
+    const selectedOffsetAcc = nonCashAccounts.find((a) => String(a.id) === offsetAccountId);
+    const selectedSupplier = supplierList.find((s) => String(s.id) === supplierId);
+
+    // Chronological running balance for the traditional DR/CR Register
+    const chronSorted = [...filteredTxs].sort(
+        (a, b) => a.date.localeCompare(b.date) || a.id - b.id
+    );
+    const runningBalMap = new Map<number, number>();
+    let runningBal = 0;
+    let totalFilteredDr = 0;
+    let totalFilteredCr = 0;
+    for (const row of chronSorted) {
+        if (!row.is_reversed) {
+            const amt = parseFloat(row.amount || "0");
+            if (row.kind === "receipt") {
+                runningBal += amt;
+                totalFilteredDr += amt;
+            } else if (row.kind === "payment") {
+                runningBal -= amt;
+                totalFilteredCr += amt;
+            }
+        }
+        runningBalMap.set(row.id, runningBal);
+    }
+
+    const handleQuickAddSupplier = async () => {
+        if (!qsName.trim()) return;
+        setBusy(true);
+        setError("");
+        try {
+            const res = await axios.post("/accounting/quick-supplier", {
+                name: qsName.trim(),
+                phone: qsPhone.trim() || undefined,
+                email: qsEmail.trim() || undefined,
+                terms_days: 0,
+            });
+            const created = res.data?.data;
+            if (created?.id) {
+                setSupplierList((prev) =>
+                    [...prev, { id: created.id, code: created.code, name: created.name, terms_days: created.terms_days }]
+                        .sort((a, b) => a.name.localeCompare(b.name))
+                );
+                setSupplierId(String(created.id));
+                setShowQuickSupplier(false);
+                setQsName("");
+                setQsPhone("");
+                setQsEmail("");
+                setSuccess(`Supplier "${created.name}" created and selected for COD bill.`);
+            }
+        } catch (err) {
+            setError(parseAxiosError(err));
+        } finally {
+            setBusy(false);
+        }
+    };
 
     return (
         <div className="cashbook-manager">
@@ -632,9 +742,47 @@ export function CashbookView({
                                 </select>
                             </label>
 
+                            {/* Supplier / Creditor (COD Bill + Auto-Payment) */}
+                            {formKind === "payment" && (
+                                <div style={{ fontSize: "12px", fontWeight: "600" }}>
+                                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                                        <span>Supplier / Creditor (COD Bill)</span>
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowQuickSupplier((v) => !v)}
+                                            style={{ fontSize: "11px", color: "#0d5c46", background: "none", border: "none", padding: 0, fontWeight: 700, cursor: "pointer" }}
+                                        >
+                                            {showQuickSupplier ? "Close" : "+ Quick Add"}
+                                        </button>
+                                    </div>
+                                    <select
+                                        value={supplierId}
+                                        onChange={(e) => setSupplierId(e.target.value)}
+                                        style={{ display: "block", width: "100%", marginTop: "4px", padding: "8px", border: `1px solid ${supplierId ? "#0d5c46" : "#cbd5e1"}`, borderRadius: "6px", background: supplierId ? "#f0fdf4" : "#fff" }}
+                                    >
+                                        <option value="">None (Direct Cash Expense)</option>
+                                        {supplierList.map((s) => (
+                                            <option key={s.id} value={String(s.id)}>
+                                                {s.name} ({s.code})
+                                            </option>
+                                        ))}
+                                    </select>
+                                    {showQuickSupplier && (
+                                        <div style={{ marginTop: 8, padding: 10, background: "#f8fafc", border: "1px solid #cbd5e1", borderRadius: 8, display: "grid", gap: 6 }}>
+                                            <input placeholder="Supplier Name *" value={qsName} onChange={(e) => setQsName(e.target.value)} style={{ padding: "6px 8px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 12 }} />
+                                            <input placeholder="Phone (optional)" value={qsPhone} onChange={(e) => setQsPhone(e.target.value)} style={{ padding: "6px 8px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 12 }} />
+                                            <input placeholder="Email (optional)" value={qsEmail} onChange={(e) => setQsEmail(e.target.value)} style={{ padding: "6px 8px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 12 }} />
+                                            <button type="button" disabled={busy || !qsName.trim()} onClick={handleQuickAddSupplier} style={{ background: "#0d5c46", color: "#fff", border: "none", padding: "6px 10px", borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: "pointer" }}>
+                                                Save &amp; Select Supplier
+                                            </button>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+
                             {/* Amount */}
                             <label style={{ fontSize: "12px", fontWeight: "600" }}>
-                                Amount ({currency}) *
+                                Amount ({currency}) {formKind !== "transfer" ? (taxMode === "inclusive" ? "(Incl. VAT)" : "(Excl. VAT)") : ""} *
                                 <input
                                     type="text"
                                     placeholder="0.00"
@@ -645,21 +793,40 @@ export function CashbookView({
                                 />
                             </label>
 
-                            {/* Tax Rate % */}
+                            {/* Tax Rate % & Mode Toggle */}
                             {formKind !== "transfer" && (
-                                <label style={{ fontSize: "12px", fontWeight: "600" }}>
-                                    VAT / Tax % (optional)
-                                    <input
-                                        type="number"
-                                        placeholder="e.g. 15 to split input VAT"
-                                        value={taxRate}
-                                        onChange={(e) => setTaxRate(e.target.value)}
-                                        style={{ display: "block", width: "100%", marginTop: "4px", padding: "8px", border: "1px solid #cbd5e1", borderRadius: "6px" }}
-                                        step="0.01"
-                                        min="0"
-                                        max="100"
-                                    />
-                                </label>
+                                <div style={{ fontSize: "12px", fontWeight: "600" }}>
+                                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
+                                        <span>VAT / Tax %</span>
+                                        <button
+                                            type="button"
+                                            onClick={() => setTaxRate(String(defaultVatRate))}
+                                            style={{ fontSize: "10px", color: "#0d5c46", background: "#ecfdf5", border: "1px solid #a7f3d0", borderRadius: 99, padding: "1px 7px", fontWeight: 700, cursor: "pointer" }}
+                                        >
+                                            ZIMRA {defaultVatRate}%
+                                        </button>
+                                    </div>
+                                    <div style={{ display: "flex", gap: 6, marginTop: 4 }}>
+                                        <input
+                                            type="number"
+                                            placeholder={vatRegistered ? String(defaultVatRate) : "0"}
+                                            value={taxRate}
+                                            onChange={(e) => setTaxRate(e.target.value)}
+                                            style={{ width: "48%", padding: "8px", border: "1px solid #cbd5e1", borderRadius: "6px" }}
+                                            step="0.01"
+                                            min="0"
+                                            max="100"
+                                        />
+                                        <select
+                                            value={taxMode}
+                                            onChange={(e) => setTaxMode(e.target.value === "exclusive" ? "exclusive" : "inclusive")}
+                                            style={{ width: "52%", padding: "8px", border: "1px solid #cbd5e1", borderRadius: "6px", fontSize: 12 }}
+                                        >
+                                            <option value="inclusive">Tax Inclusive</option>
+                                            <option value="exclusive">Tax Exclusive</option>
+                                        </select>
+                                    </div>
+                                </div>
                             )}
 
                             {/* Reference */}
@@ -693,6 +860,13 @@ export function CashbookView({
                             )}
                         </div>
 
+                        {formKind !== "receipt" && (
+                            <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: "#475569", marginBottom: 12, cursor: "pointer" }}>
+                                <input type="checkbox" checked={allowOverdraft} onChange={(e) => setAllowOverdraft(e.target.checked)} />
+                                Allow backdated / overdraft cash balance check bypass (non-COD direct entries)
+                            </label>
+                        )}
+
                         {/* Description */}
                         <label style={{ fontSize: "12px", fontWeight: "600", display: "block", marginBottom: "16px" }}>
                             Description / Memo *
@@ -706,10 +880,34 @@ export function CashbookView({
                             />
                         </label>
 
-                        {/* Tax Breakdown Preview */}
+                        {/* Live Double-Entry DR / CR & Tax Management Preview */}
                         {taxPreview && (
-                            <div style={{ padding: "10px 14px", background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: "8px", fontSize: "12px", color: "#166534", marginBottom: "16px" }}>
-                                📊 <strong>VAT Breakdown:</strong> Net {formKind === "payment" ? "Expense" : "Income"}: {currency} {taxPreview.net} | {parsedTaxRate}% VAT {formKind === "payment" ? "Receivable" : "Payable"}: {currency} {taxPreview.tax} | Total Cash: {currency} {taxPreview.total}
+                            <div style={{ padding: "10px 14px", background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: "8px", fontSize: "12px", color: "#14532d", marginBottom: "16px", lineHeight: 1.6 }}>
+                                <strong>Live DR / CR Preview ({taxMode === "inclusive" ? "Tax Inclusive" : "Tax Exclusive"}):</strong>{" "}
+                                {formKind === "payment" ? (
+                                    <>
+                                        <span style={{ fontWeight: 700 }}>DR</span> [{selectedOffsetAcc?.code ?? "EXP"}] {selectedOffsetAcc?.name ?? "Expense"}: <strong>{currency} {taxPreview.net}</strong>
+                                        {parseFloat(taxPreview.tax) > 0 && (
+                                            <> · <span style={{ fontWeight: 700 }}>DR</span> Input VAT ({parsedTaxRate}% → ZIMRA Tax Mgmt): <strong>{currency} {taxPreview.tax}</strong></>
+                                        )}
+                                        {" · "}
+                                        <span style={{ fontWeight: 700 }}>CR</span> [{selectedCashAcc?.code ?? "CASH"}] {selectedCashAcc?.name ?? "Cash/Bank"}: <strong>{currency} {taxPreview.total}</strong>
+                                        {selectedSupplier && (
+                                            <div style={{ marginTop: 4, color: "#065f46" }}>
+                                                ✓ <strong>COD Supplier Mode:</strong> Posts Supplier Bill + Auto-Payment for <strong>{selectedSupplier.name}</strong> (DR Expense + VAT → CR Creditors → DR Creditors → CR Bank). Appears on Creditor Statement &amp; VAT Returns!
+                                            </div>
+                                        )}
+                                    </>
+                                ) : (
+                                    <>
+                                        <span style={{ fontWeight: 700 }}>DR</span> [{selectedCashAcc?.code ?? "CASH"}] {selectedCashAcc?.name ?? "Cash/Bank"}: <strong>{currency} {taxPreview.total}</strong>
+                                        {" · "}
+                                        <span style={{ fontWeight: 700 }}>CR</span> [{selectedOffsetAcc?.code ?? "INC"}] {selectedOffsetAcc?.name ?? "Income"}: <strong>{currency} {taxPreview.net}</strong>
+                                        {parseFloat(taxPreview.tax) > 0 && (
+                                            <> · <span style={{ fontWeight: 700 }}>CR</span> Output VAT ({parsedTaxRate}% → ZIMRA Tax Mgmt): <strong>{currency} {taxPreview.tax}</strong></>
+                                        )}
+                                    </>
+                                )}
                             </div>
                         )}
 
@@ -784,6 +982,10 @@ export function CashbookView({
                 </div>
 
                 <div style={{ display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" }}>
+                    <div style={{ display: "inline-flex", border: "1px solid #cbd5e1", borderRadius: 8, overflow: "hidden", background: "#fff" }}>
+                        <button type="button" onClick={() => setViewMode("register")} style={{ padding: "6px 12px", fontSize: 12, fontWeight: 700, border: 0, cursor: "pointer", background: viewMode === "register" ? "#0d5c46" : "#fff", color: viewMode === "register" ? "#fff" : "#475569" }}>DR / CR Register</button>
+                        <button type="button" onClick={() => setViewMode("taccount")} style={{ padding: "6px 12px", fontSize: 12, fontWeight: 700, border: 0, cursor: "pointer", background: viewMode === "taccount" ? "#0d5c46" : "#fff", color: viewMode === "taccount" ? "#fff" : "#475569" }}>T-Account Split</button>
+                    </div>
                     {divisions.length > 0 && (
                         <select
                             value={filterDivision}
@@ -829,20 +1031,72 @@ export function CashbookView({
                 </div>
             </div>
 
-            {/* Transactions Table */}
+            {/* Traditional DR / CR Register OR Classic T-Account Split View */}
+            {viewMode === "taccount" ? (
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(420px, 1fr))", gap: 16 }}>
+                    <div className="cb-table-card" style={{ borderTop: "4px solid #059669" }}>
+                        <div style={{ padding: "12px 14px", background: "#ecfdf5", fontWeight: 700, color: "#065f46", display: "flex", justifyContent: "space-between" }}>
+                            <span>DR · Receipts (Money In)</span>
+                            <span>{currency} {totalFilteredDr.toFixed(2)}</span>
+                        </div>
+                        <div style={{ overflowX: "auto" }}>
+                            <table className="cb-table">
+                                <thead><tr><th>Date</th><th>Ref</th><th>Account / Memo</th><th style={{ textAlign: "right" }}>DR ({currency})</th></tr></thead>
+                                <tbody>
+                                    {filteredTxs.filter((t) => t.kind === "receipt").map((tx) => (
+                                        <tr key={tx.id} className={tx.is_reversed ? "row-reversed" : ""}>
+                                            <td>{tx.date}</td>
+                                            <td><strong>{tx.reference || tx.number}</strong></td>
+                                            <td>{tx.offset_account_name ?? "—"}<br /><small style={{ color: "#64748b" }}>{tx.description}</small></td>
+                                            <td style={{ textAlign: "right", fontWeight: 700, color: "#059669" }}>{tx.amount}</td>
+                                        </tr>
+                                    ))}
+                                    {filteredTxs.filter((t) => t.kind === "receipt").length === 0 && (
+                                        <tr><td colSpan={4} style={{ textAlign: "center", padding: 20, color: "#64748b" }}>No receipts in this view.</td></tr>
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div className="cb-table-card" style={{ borderTop: "4px solid #dc2626" }}>
+                        <div style={{ padding: "12px 14px", background: "#fef2f2", fontWeight: 700, color: "#991b1b", display: "flex", justifyContent: "space-between" }}>
+                            <span>CR · Payments (Money Out)</span>
+                            <span>{currency} {totalFilteredCr.toFixed(2)}</span>
+                        </div>
+                        <div style={{ overflowX: "auto" }}>
+                            <table className="cb-table">
+                                <thead><tr><th>Date</th><th>Supplier / Ref</th><th>Account / Memo</th><th style={{ textAlign: "right" }}>CR ({currency})</th></tr></thead>
+                                <tbody>
+                                    {filteredTxs.filter((t) => t.kind === "payment").map((tx) => (
+                                        <tr key={tx.id} className={tx.is_reversed ? "row-reversed" : ""}>
+                                            <td>{tx.date}</td>
+                                            <td><strong>{tx.supplier_name || tx.reference || tx.number}</strong>{tx.is_cod_bill && <><br /><span className="cb-badge active">COD {tx.bill_number}</span></>}</td>
+                                            <td>{tx.offset_account_name ?? "—"}<br /><small style={{ color: "#64748b" }}>{tx.description}</small></td>
+                                            <td style={{ textAlign: "right", fontWeight: 700, color: "#dc2626" }}>{tx.amount}</td>
+                                        </tr>
+                                    ))}
+                                    {filteredTxs.filter((t) => t.kind === "payment").length === 0 && (
+                                        <tr><td colSpan={4} style={{ textAlign: "center", padding: 20, color: "#64748b" }}>No payments in this view.</td></tr>
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            ) : (
             <div className="cb-table-card">
                 <div style={{ overflowX: "auto" }}>
                     <table className="cb-table">
                         <thead>
                             <tr>
                                 <th>Date</th>
-                                <th>Number</th>
-                                <th>Type</th>
-                                <th>Cash / Bank Account</th>
-                                <th>Ledger Account</th>
-                                <th>Reference & Description</th>
-                                <th>Tax</th>
-                                <th style={{ textAlign: "right" }}>Amount ({currency})</th>
+                                <th>Doc #</th>
+                                <th>Supplier / Party &amp; Ref</th>
+                                <th>Cash &amp; Ledger Account</th>
+                                <th>VAT</th>
+                                <th style={{ textAlign: "right", color: "#065f46" }}>DR / In ({currency})</th>
+                                <th style={{ textAlign: "right", color: "#991b1b" }}>CR / Out ({currency})</th>
+                                <th style={{ textAlign: "right" }}>Balance ({currency})</th>
                                 <th>Status</th>
                                 <th style={{ textAlign: "center" }}>Actions</th>
                             </tr>
@@ -855,29 +1109,26 @@ export function CashbookView({
                                     </td>
                                 </tr>
                             ) : (
-                                filteredTxs.map((tx) => (
-                                    <tr key={tx.id} className={tx.is_reversed ? "row-reversed" : ""}>
-                                        <td>{tx.date}</td>
-                                        <td style={{ fontWeight: "600" }}>{tx.number}</td>
-                                        <td>
-                                            <span className={`cb-badge ${tx.kind}`}>
-                                                {tx.kind === "payment" && "↑ Payment"}
-                                                {tx.kind === "receipt" && "↓ Receipt"}
-                                                {tx.kind === "transfer" && "⇄ Transfer"}
-                                            </span>
+                                filteredTxs.map((tx) => {
+                                    const bal = runningBalMap.get(tx.id) ?? 0;
+                                    return (
+                                    <tr key={`${tx.is_cod_bill ? "cod" : "cb"}-${tx.id}`} className={tx.is_reversed ? "row-reversed" : ""}>
+                                        <td style={{ whiteSpace: "nowrap" }}>{tx.date}</td>
+                                        <td style={{ fontWeight: "600", whiteSpace: "nowrap" }}>
+                                            {tx.number}
+                                            {tx.is_cod_bill && (
+                                                <div style={{ marginTop: 3 }}>
+                                                    <a href="/purchasing" className="cb-badge active" style={{ textDecoration: "none", fontSize: 10 }} title="Linked Supplier Bill & COD Payment">
+                                                        COD · {tx.bill_number}
+                                                    </a>
+                                                </div>
+                                            )}
                                         </td>
                                         <td>
-                                            {tx.cash_account_code ? `[${tx.cash_account_code}] ` : ""}
-                                            {tx.cash_account_name ?? "—"}
-                                        </td>
-                                        <td>
-                                            {tx.offset_account_code ? `[${tx.offset_account_code}] ` : ""}
-                                            {tx.offset_account_name ?? "—"}
-                                        </td>
-                                        <td>
+                                            {tx.supplier_name && <div style={{ fontWeight: 700, color: "#0d5c46" }}>{tx.supplier_name}</div>}
                                             <div style={{ fontWeight: "500" }}>{tx.reference || "—"}</div>
                                             <small style={{ color: "#64748b" }}>{tx.description}</small>
-                                            {divisions.length > 0 && (
+                                            {divisions.length > 0 && !tx.is_cod_bill && (
                                                 <div style={{ marginTop: 4 }}>
                                                     <select
                                                         aria-label={`Division for ${tx.number}`}
@@ -922,24 +1173,25 @@ export function CashbookView({
                                                     </select>
                                                 </div>
                                             )}
+                                            {tx.is_cod_bill && tx.division_label && (
+                                                <div style={{ marginTop: 3 }}><span className="cb-badge" style={{ background: "#ecfdf5", color: "#065f46", fontSize: 10 }}>{tx.division_label}</span></div>
+                                            )}
                                         </td>
                                         <td>
+                                            <div style={{ fontSize: 12 }}><strong>{tx.cash_account_code ? `[${tx.cash_account_code}] ` : ""}{tx.cash_account_name ?? "—"}</strong></div>
+                                            <small style={{ color: "#64748b" }}>{tx.offset_account_code ? `[${tx.offset_account_code}] ` : ""}{tx.offset_account_name ?? "—"}</small>
+                                        </td>
+                                        <td style={{ whiteSpace: "nowrap" }}>
                                             {parseFloat(tx.tax || "0") > 0 ? `${currency} ${tx.tax}` : "—"}
                                         </td>
-                                        <td style={{ textAlign: "right", fontWeight: "700" }}>
-                                            <span
-                                                style={{
-                                                    color:
-                                                        tx.kind === "payment"
-                                                            ? "#dc2626"
-                                                            : tx.kind === "receipt"
-                                                            ? "#059669"
-                                                            : "#2563eb",
-                                                }}
-                                            >
-                                                {tx.kind === "payment" ? "-" : tx.kind === "receipt" ? "+" : ""}
-                                                {currency} {tx.amount}
-                                            </span>
+                                        <td style={{ textAlign: "right", fontWeight: "700", color: "#059669", whiteSpace: "nowrap" }}>
+                                            {tx.kind === "receipt" ? tx.amount : "—"}
+                                        </td>
+                                        <td style={{ textAlign: "right", fontWeight: "700", color: "#dc2626", whiteSpace: "nowrap" }}>
+                                            {tx.kind === "payment" ? tx.amount : tx.kind === "transfer" ? `⇄ ${tx.amount}` : "—"}
+                                        </td>
+                                        <td style={{ textAlign: "right", fontWeight: "700", color: bal >= 0 ? "#0f172a" : "#dc2626", whiteSpace: "nowrap" }}>
+                                            {bal.toFixed(2)}
                                         </td>
                                         <td>
                                             {tx.is_reversed ? (
@@ -960,7 +1212,7 @@ export function CashbookView({
                                                             title="Edit and correct this transaction (reverses original and posts correction)"
                                                             onClick={() => startEdit(tx)}
                                                         >
-                                                            ✏️ Edit / Correct
+                                                            ✏️ Edit
                                                         </button>
                                                     )}
                                                     {canReverse && (
@@ -984,12 +1236,23 @@ export function CashbookView({
                                             )}
                                         </td>
                                     </tr>
-                                ))
+                                );
+                                })
                             )}
                         </tbody>
+                        <tfoot>
+                            <tr style={{ background: "#f8fafc", fontWeight: 700, borderTop: "2px solid #cbd5e1" }}>
+                                <td colSpan={5} style={{ textAlign: "right" }}>Totals (Active entries in view):</td>
+                                <td style={{ textAlign: "right", color: "#059669" }}>{currency} {totalFilteredDr.toFixed(2)}</td>
+                                <td style={{ textAlign: "right", color: "#dc2626" }}>{currency} {totalFilteredCr.toFixed(2)}</td>
+                                <td style={{ textAlign: "right", color: (totalFilteredDr - totalFilteredCr) >= 0 ? "#059669" : "#dc2626" }}>{currency} {(totalFilteredDr - totalFilteredCr).toFixed(2)}</td>
+                                <td colSpan={2}></td>
+                            </tr>
+                        </tfoot>
                     </table>
                 </div>
             </div>
+            )}
         </div>
     );
 }

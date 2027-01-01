@@ -85,6 +85,9 @@ export type AccountingData = {
     }[];
     cashbook_transactions?: CashbookTransaction[];
     divisions?: { id: number; code: string; name: string }[];
+    suppliers?: { id: number; code: string; name: string; terms_days?: number }[];
+    default_vat_rate?: number;
+    vat_registered?: boolean;
 };
 type Values = Record<string, string | boolean>;
 type Field = {
@@ -930,6 +933,9 @@ export default function Accounting({
                             accounts={d.accounts}
                             branches={d.branches}
                             divisions={d.divisions}
+                            suppliers={d.suppliers ?? []}
+                            defaultVatRate={d.default_vat_rate ?? 15}
+                            vatRegistered={d.vat_registered ?? false}
                             today={d.today}
                             book={book}
                             currency={d.setting?.currency ?? "USD"}
