@@ -112,6 +112,7 @@ export function CashbookView({
 
     // Filter & search state
     const [filterKind, setFilterKind] = useState<"all" | "payment" | "receipt" | "transfer">("all");
+    const [filterBankId, setFilterBankId] = useState<string>("all");
     const [filterDivision, setFilterDivision] = useState<string>("all");
     const [viewMode, setViewMode] = useState<"register" | "taccount">("register");
     const [search, setSearch] = useState("");
@@ -165,6 +166,7 @@ export function CashbookView({
     // Filter transactions
     const filteredTxs = transactions.filter((t) => {
         if (!showReversed && t.is_reversed) return false;
+        if (filterBankId !== "all" && String(t.cash_account_id ?? "") !== filterBankId && !(t.kind === "transfer" && String(t.offset_account_id ?? "") === filterBankId)) return false;
         if (filterKind !== "all" && t.kind !== filterKind) return false;
         if (filterDivision === "unallocated" && t.division_id != null) return false;
         if (filterDivision !== "all" && filterDivision !== "unallocated" && String(t.division_id ?? "") !== filterDivision) return false;
@@ -376,90 +378,164 @@ export function CashbookView({
         }
     };
 
+    // Per-account net cash balances for Xero-style Bank Account tabs
+    const bankBalMap = new Map<number, number>();
+    for (const acc of cashAccounts) bankBalMap.set(acc.id, 0);
+    for (const t of activeTxs) {
+        const amt = parseFloat(t.amount || "0");
+        if (t.cash_account_id && bankBalMap.has(t.cash_account_id)) {
+            const delta = t.kind === "receipt" ? amt : -amt;
+            bankBalMap.set(t.cash_account_id, (bankBalMap.get(t.cash_account_id) ?? 0) + delta);
+        }
+        if (t.kind === "transfer" && t.offset_account_id && bankBalMap.has(t.offset_account_id)) {
+            bankBalMap.set(t.offset_account_id, (bankBalMap.get(t.offset_account_id) ?? 0) + amt);
+        }
+    }
+
     return (
         <div className="cashbook-manager">
             <style>{`
-                .cashbook-manager { margin: 16px 0; }
-                .cb-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 20px; }
-                .cb-kpi-card { background: var(--surface, #fff); border: 1px solid #dce4df; border-radius: 10px; padding: 16px 18px; box-shadow: 0 1px 3px rgba(0,0,0,0.03); }
+                .cashbook-manager { margin: 12px 0; }
+                .cb-bank-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; align-items: center; }
+                .cb-bank-tab { padding: 8px 14px; border-radius: 10px; border: 1px solid #cbd5e1; background: #fff; cursor: pointer; display: flex; align-items: center; gap: 10px; transition: all 0.15s; font-size: 13px; color: #334155; }
+                .cb-bank-tab:hover { border-color: #0d5c46; background: #f8fafc; }
+                .cb-bank-tab.active { border-color: #0d5c46; background: #0d5c46; color: #fff; box-shadow: 0 2px 6px rgba(13,92,70,0.18); }
+                .cb-bank-tab .bal { font-weight: 700; font-size: 12px; padding: 2px 8px; border-radius: 99px; background: #f1f5f9; color: #0f172a; }
+                .cb-bank-tab.active .bal { background: rgba(255,255,255,0.2); color: #fff; }
+
+                .cb-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 12px; }
+                .cb-kpi-card { background: var(--surface, #fff); border: 1px solid #dce4df; border-radius: 10px; padding: 11px 14px; }
                 .cb-kpi-card.receipts { border-left: 4px solid #10b981; }
                 .cb-kpi-card.payments { border-left: 4px solid #ef4444; }
                 .cb-kpi-card.net { border-left: 4px solid #3b82f6; }
                 .cb-kpi-card.count { border-left: 4px solid #8b5cf6; }
-                .cb-kpi-label { font-size: 12px; text-transform: uppercase; color: #64748b; font-weight: 600; letter-spacing: 0.5px; }
-                .cb-kpi-val { font-size: 22px; font-weight: 700; margin-top: 6px; }
+                .cb-kpi-label { font-size: 10px; text-transform: uppercase; color: #64748b; font-weight: 700; letter-spacing: 0.4px; }
+                .cb-kpi-val { font-size: 18px; font-weight: 700; margin-top: 3px; }
                 .cb-kpi-val.pos { color: #059669; }
                 .cb-kpi-val.neg { color: #dc2626; }
                 .cb-kpi-val.neut { color: #2563eb; }
 
-                .cb-toolbar { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; margin: 20px 0 14px; }
+                .cb-voucher { background: #fff; border: 1px solid #cbd5e1; border-top: 4px solid #0d5c46; border-radius: 10px; margin-bottom: 14px; box-shadow: 0 2px 8px rgba(15,23,42,0.05); overflow: hidden; }
+                .cb-voucher.editing { border-color: #d97706; border-top-color: #d97706; background: #fffdf7; }
+                .cb-voucher-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; padding: 10px 14px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; }
+                .cb-mode-seg { display: inline-flex; border: 1px solid #cbd5e1; border-radius: 7px; overflow: hidden; background: #fff; }
+                .cb-mode-seg button { border: 0; padding: 6px 12px; font-size: 12px; font-weight: 700; cursor: pointer; background: #fff; color: #475569; transition: all 0.12s; }
+                .cb-mode-seg button.act-payment { background: #dc2626; color: #fff; }
+                .cb-mode-seg button.act-receipt { background: #059669; color: #fff; }
+                .cb-mode-seg button.act-transfer { background: #2563eb; color: #fff; }
+                .cb-head-ctrl { padding: 5px 8px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px; background: #fff; color: #0f172a; }
+
+                .cb-grid-table { width: 100%; border-collapse: collapse; table-layout: fixed; min-width: 980px; }
+                .cb-grid-table th { background: #f1f5f9; color: #334155; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px; padding: 7px 8px; border-bottom: 1px solid #cbd5e1; border-right: 1px solid #e2e8f0; text-align: left; }
+                .cb-grid-table th.th-dr { background: #ecfdf5; color: #065f46; text-align: right; }
+                .cb-grid-table th.th-cr { background: #fef2f2; color: #991b1b; text-align: right; }
+                .cb-grid-table td { padding: 6px; border-right: 1px solid #e2e8f0; vertical-align: middle; background: #fff; }
+                .cb-grid-table td input, .cb-grid-table td select { width: 100%; padding: 7px 8px; border: 1px solid #cbd5e1; border-radius: 5px; font-size: 12px; background: #fff; }
+                .cb-grid-table td input.in-dr { text-align: right; font-weight: 700; color: #059669; background: #f7fefb; }
+                .cb-grid-table td input.in-cr { text-align: right; font-weight: 700; color: #dc2626; background: #fffafa; }
+                .cb-grid-table td input:focus, .cb-grid-table td select:focus { outline: none; border-color: #0d5c46; box-shadow: 0 0 0 2px rgba(13,92,70,0.12); }
+
+                .cb-voucher-foot { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; padding: 8px 14px; background: #f8fafc; border-top: 1px solid #e2e8f0; font-size: 12px; }
+
+                .cb-toolbar { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; margin: 12px 0 10px; }
                 .cb-pills { display: flex; gap: 6px; flex-wrap: wrap; }
-                .cb-pill { padding: 7px 14px; border-radius: 20px; font-size: 13px; font-weight: 600; cursor: pointer; border: 1px solid #cbd5e1; background: #fff; color: #475569; transition: all 0.15s; }
-                .cb-pill:hover { background: #f8fafc; }
+                .cb-pill { padding: 5px 11px; border-radius: 99px; font-size: 12px; font-weight: 600; cursor: pointer; border: 1px solid #cbd5e1; background: #fff; color: #475569; }
                 .cb-pill.selected { background: #1e293b; color: #fff; border-color: #1e293b; }
                 .cb-pill.payment.selected { background: #dc2626; border-color: #dc2626; color: #fff; }
                 .cb-pill.receipt.selected { background: #059669; border-color: #059669; color: #fff; }
                 .cb-pill.transfer.selected { background: #2563eb; border-color: #2563eb; color: #fff; }
 
-                .cb-form-card { background: #ffffff; border: 1px solid #dce4df; border-radius: 12px; padding: 22px; margin-bottom: 24px; box-shadow: 0 2px 6px rgba(0,0,0,0.04); }
-                .cb-form-card.editing { border: 2px solid #f59e0b; background: #fffdfa; }
-
-                .cb-segmented-kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 16px 0 20px; }
-                .cb-kind-btn { padding: 14px; border: 2px solid #e2e8f0; border-radius: 10px; background: #fff; text-align: left; cursor: pointer; transition: all 0.2s; }
-                .cb-kind-btn:hover { border-color: #cbd5e1; background: #f8fafc; }
-                .cb-kind-btn.selected-payment { border-color: #ef4444; background: #fef2f2; }
-                .cb-kind-btn.selected-receipt { border-color: #10b981; background: #ecfdf5; }
-                .cb-kind-btn.selected-transfer { border-color: #3b82f6; background: #eff6ff; }
-                .cb-kind-title { font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
-                .cb-kind-desc { font-size: 12px; color: #64748b; margin-top: 4px; line-height: 1.4; }
-
-                .cb-badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 12px; font-size: 12px; font-weight: 600; }
+                .cb-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 600; }
                 .cb-badge.payment { background: #fee2e2; color: #991b1b; }
                 .cb-badge.receipt { background: #d1fae5; color: #065f46; }
                 .cb-badge.transfer { background: #dbeafe; color: #1e40af; }
                 .cb-badge.reversed { background: #f1f5f9; color: #64748b; text-decoration: line-through; }
                 .cb-badge.active { background: #ecfdf5; color: #047857; }
 
-                .cb-table-card { background: #fff; border: 1px solid #dce4df; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.03); }
-                .cb-table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
-                .cb-table th { background: #f8fafc; color: #475569; font-weight: 600; padding: 12px 14px; border-bottom: 1px solid #e2e8f0; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; }
-                .cb-table td { padding: 12px 14px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
-                .cb-table tr:hover td { background: #fbfcfe; }
-                .cb-table tr.row-reversed td { opacity: 0.65; background: #fafafa; }
+                .cb-table-card { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 4px rgba(15,23,42,0.04); }
+                .cb-table { width: 100%; border-collapse: collapse; font-size: 12.5px; text-align: left; }
+                .cb-table th { background: #f1f5f9; color: #334155; font-weight: 700; padding: 9px 10px; border-bottom: 2px solid #cbd5e1; border-right: 1px solid #e2e8f0; font-size: 11px; text-transform: uppercase; letter-spacing: 0.3px; }
+                .cb-table td { padding: 8px 10px; border-bottom: 1px solid #e2e8f0; border-right: 1px solid #f1f5f9; vertical-align: middle; }
+                .cb-table tbody tr:nth-child(even) td { background: #fafcfd; }
+                .cb-table tbody tr:hover td { background: #f0fdf4; }
+                .cb-table tr.row-reversed td { opacity: 0.6; background: #f8fafc; }
 
-                .cb-action-btn { padding: 5px 10px; font-size: 12px; font-weight: 600; border-radius: 6px; border: 1px solid #cbd5e1; background: #fff; cursor: pointer; transition: all 0.15s; }
-                .cb-action-btn:hover { background: #f1f5f9; }
+                .cb-action-btn { padding: 4px 8px; font-size: 11px; font-weight: 600; border-radius: 5px; border: 1px solid #cbd5e1; background: #fff; cursor: pointer; }
                 .cb-action-btn.edit { color: #b45309; border-color: #fde68a; background: #fffbeb; }
-                .cb-action-btn.edit:hover { background: #fef3c7; }
                 .cb-action-btn.reverse { color: #dc2626; border-color: #fecaca; background: #fef2f2; }
-                .cb-action-btn.reverse:hover { background: #fee2e2; }
 
-                .cb-reversal-modal { background: #fef2f2; border: 2px solid #ef4444; border-radius: 10px; padding: 18px; margin: 16px 0; }
+                .cb-reversal-modal { background: #fef2f2; border: 2px solid #ef4444; border-radius: 10px; padding: 14px; margin: 12px 0; }
+                .cb-modal-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,0.45); z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 16px; }
+                .cb-modal-box { background: #fff; border-radius: 12px; padding: 20px; width: 100%; max-width: 420px; box-shadow: 0 20px 50px rgba(15,23,42,0.25); }
             `}</style>
 
-            {/* KPI Summary Cards */}
+            {/* Quick Add Supplier Floating Modal (never shifts ledger grid!) */}
+            {showQuickSupplier && (
+                <div className="cb-modal-backdrop" onClick={() => setShowQuickSupplier(false)}>
+                    <div className="cb-modal-box" onClick={(e) => e.stopPropagation()}>
+                        <h3 style={{ margin: "0 0 6px", fontSize: 16, color: "#0d5c46" }}>+ Quick Add Supplier / Creditor</h3>
+                        <p style={{ margin: "0 0 12px", fontSize: 12, color: "#64748b" }}>Create a supplier once and immediately link this Cashbook payment as a COD Supplier Bill.</p>
+                        <div style={{ display: "grid", gap: 10 }}>
+                            <input placeholder="Supplier Name *" autoFocus value={qsName} onChange={(e) => setQsName(e.target.value)} style={{ padding: "9px 10px", borderRadius: 7, border: "1px solid #cbd5e1", fontSize: 13 }} />
+                            <input placeholder="Phone (optional)" value={qsPhone} onChange={(e) => setQsPhone(e.target.value)} style={{ padding: "9px 10px", borderRadius: 7, border: "1px solid #cbd5e1", fontSize: 13 }} />
+                            <input placeholder="Email (optional)" value={qsEmail} onChange={(e) => setQsEmail(e.target.value)} style={{ padding: "9px 10px", borderRadius: 7, border: "1px solid #cbd5e1", fontSize: 13 }} />
+                            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 4 }}>
+                                <button type="button" onClick={() => setShowQuickSupplier(false)} style={{ padding: "8px 14px", borderRadius: 7, border: "1px solid #cbd5e1", background: "#fff", cursor: "pointer" }}>Cancel</button>
+                                <button type="button" disabled={busy || !qsName.trim()} onClick={handleQuickAddSupplier} style={{ padding: "8px 16px", borderRadius: 7, border: "none", background: "#0d5c46", color: "#fff", fontWeight: 700, cursor: "pointer" }}>Save &amp; Select</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Xero-Style Bank / Cash Account Selector Tabs */}
+            <div className="cb-bank-tabs">
+                <button
+                    type="button"
+                    className={`cb-bank-tab ${filterBankId === "all" ? "active" : ""}`}
+                    onClick={() => setFilterBankId("all")}
+                >
+                    <span><strong>All Cashbooks</strong></span>
+                    <span className="bal">{currency} {netCashflow.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                </button>
+                {cashAccounts.map((acc) => {
+                    const ab = bankBalMap.get(acc.id) ?? 0;
+                    return (
+                        <button
+                            key={acc.id}
+                            type="button"
+                            className={`cb-bank-tab ${filterBankId === String(acc.id) ? "active" : ""}`}
+                            onClick={() => {
+                                setFilterBankId(String(acc.id));
+                                setCashAccountId(String(acc.id));
+                            }}
+                        >
+                            <span>[{acc.code}] {acc.name}</span>
+                            <span className="bal">{currency} {ab.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                        </button>
+                    );
+                })}
+            </div>
+
+            {/* Compact KPI Strip */}
             <div className="cb-kpis">
                 <div className="cb-kpi-card receipts">
-                    <div className="cb-kpi-label">Total Receipts (Money In)</div>
+                    <div className="cb-kpi-label">Total DR · Receipts</div>
                     <div className="cb-kpi-val pos">+{currency} {totalReceipts.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
-                    <small style={{ color: "#64748b" }}>{activeTxs.filter(t => t.kind === "receipt").length} active receipt entries</small>
                 </div>
                 <div className="cb-kpi-card payments">
-                    <div className="cb-kpi-label">Total Payments (Money Out)</div>
+                    <div className="cb-kpi-label">Total CR · Payments</div>
                     <div className="cb-kpi-val neg">-{currency} {totalPayments.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
-                    <small style={{ color: "#64748b" }}>{activeTxs.filter(t => t.kind === "payment").length} active payment entries</small>
                 </div>
                 <div className="cb-kpi-card net">
-                    <div className="cb-kpi-label">Net Cash Flow</div>
+                    <div className="cb-kpi-label">Net Cash Movement</div>
                     <div className={`cb-kpi-val ${netCashflow >= 0 ? "pos" : "neg"}`}>
                         {netCashflow >= 0 ? "+" : "-"}{currency} {Math.abs(netCashflow).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </div>
-                    <small style={{ color: "#64748b" }}>Active ledger movements</small>
                 </div>
                 <div className="cb-kpi-card count">
-                    <div className="cb-kpi-label">Transactions Total</div>
-                    <div className="cb-kpi-val neut">{transactions.length}</div>
-                    <small style={{ color: "#64748b" }}>{transactions.filter(t => t.is_reversed).length} reversed / corrected</small>
+                    <div className="cb-kpi-label">Ledger Entries</div>
+                    <div className="cb-kpi-val neut">{activeTxs.length} active <small style={{ fontSize: 11, color: "#64748b", fontWeight: 500 }}>({transactions.filter((t) => t.is_reversed).length} rev.)</small></div>
                 </div>
             </div>
 
@@ -527,425 +603,204 @@ export function CashbookView({
                 </div>
             )}
 
-            {/* Entry / Correction Form */}
+            {/* Compact Sage Pastel / Xero Spreadsheet Voucher Strip */}
             {canPost && formOpen && (
-                <div className={`cb-form-card ${editingTx ? "editing" : ""}`}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
-                        <div>
-                            <h3 style={{ margin: 0, fontSize: "18px", display: "flex", alignItems: "center", gap: "8px" }}>
-                                {editingTx ? `✏️ Correct Cashbook Entry #${editingTx.number}` : "➕ Record Cashbook Transaction"}
-                            </h3>
-                            <p style={{ margin: "4px 0 0", fontSize: "12px", color: "#64748b" }}>
-                                {editingTx
-                                    ? "Edit mistake (e.g. flip Receipt to Payment, change accounts or amounts). Saving will atomically reverse the erroneous journal and post the corrected entry."
-                                    : "Record money entering, leaving, or transferring between your accounts."}
-                            </p>
+                <form onSubmit={handleFormSubmit} className={`cb-voucher ${editingTx ? "editing" : ""}`}>
+                    <div className="cb-voucher-head">
+                        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                            <span style={{ fontWeight: 800, fontSize: 13, color: editingTx ? "#b45309" : "#0d5c46" }}>
+                                {editingTx ? `✏️ Editing #${editingTx.number}` : "Quick Cashbook Voucher"}
+                            </span>
+                            <div className="cb-mode-seg">
+                                <button type="button" className={formKind === "payment" ? "act-payment" : ""} onClick={() => setFormKind("payment")}>Payment (CR)</button>
+                                <button type="button" className={formKind === "receipt" ? "act-receipt" : ""} onClick={() => setFormKind("receipt")}>Receipt (DR)</button>
+                                <button type="button" className={formKind === "transfer" ? "act-transfer" : ""} onClick={() => setFormKind("transfer")}>Transfer</button>
+                            </div>
+                            <select aria-label="Cash or Bank Account" className="cb-head-ctrl" value={cashAccountId} onChange={(e) => setCashAccountId(e.target.value)} required>
+                                {cashAccounts.map((a) => (
+                                    <option key={a.id} value={String(a.id)}>
+                                        {formKind === "receipt" ? "Into: " : "From: "}[{a.code}] {a.name}
+                                    </option>
+                                ))}
+                            </select>
+                            <input aria-label="Posting Date" className="cb-head-ctrl" type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+                            <select aria-label="Branch" className="cb-head-ctrl" value={branchId} onChange={(e) => setBranchId(e.target.value)} required>
+                                {branches.map((b) => <option key={b.id} value={String(b.id)}>{b.name}</option>)}
+                            </select>
+                            {divisions.length > 0 && (
+                                <select aria-label="Division" className="cb-head-ctrl" style={{ borderColor: "#0d5c46" }} value={divisionId} onChange={(e) => setDivisionId(e.target.value)}>
+                                    <option value="">HQ / Unallocated</option>
+                                    {divisions.map((dv) => <option key={dv.id} value={String(dv.id)}>{dv.code} · {dv.name}</option>)}
+                                </select>
+                            )}
+                            {formKind !== "transfer" && (
+                                <select aria-label="Cashflow Classification" className="cb-head-ctrl" value={cashflow} onChange={(e) => setCashflow(e.target.value)}>
+                                    <option value="operating">Operating</option>
+                                    <option value="investing">Investing</option>
+                                    <option value="financing">Financing</option>
+                                </select>
+                            )}
                         </div>
-                        {editingTx ? (
-                            <button
-                                type="button"
-                                onClick={cancelEdit}
-                                style={{ background: "#f1f5f9", border: "1px solid #cbd5e1", padding: "6px 12px", borderRadius: "6px", fontSize: "12px", cursor: "pointer", fontWeight: "600" }}
-                            >
-                                ✕ Cancel Edit
-                            </button>
-                        ) : (
-                            <button
-                                type="button"
-                                onClick={() => setFormOpen(false)}
-                                style={{ background: "transparent", border: "none", color: "#64748b", fontSize: "13px", cursor: "pointer" }}
-                            >
-                                Hide Form ▲
-                            </button>
-                        )}
+                        <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                            {formKind === "payment" && (
+                                <button type="button" onClick={() => setShowQuickSupplier(true)} style={{ padding: "5px 10px", fontSize: 11, fontWeight: 700, borderRadius: 6, border: "1px solid #0d5c46", background: "#ecfdf5", color: "#0d5c46", cursor: "pointer" }}>
+                                    + New Supplier
+                                </button>
+                            )}
+                            {editingTx ? (
+                                <button type="button" onClick={cancelEdit} style={{ padding: "5px 10px", fontSize: 11, fontWeight: 600, borderRadius: 6, border: "1px solid #cbd5e1", background: "#fff", cursor: "pointer" }}>Cancel</button>
+                            ) : (
+                                <button type="button" onClick={() => setFormOpen(false)} style={{ padding: "4px 8px", fontSize: 11, border: "none", background: "transparent", color: "#64748b", cursor: "pointer" }}>Hide ▲</button>
+                            )}
+                        </div>
                     </div>
 
-                    <form onSubmit={handleFormSubmit}>
-                        {/* Transaction Type Segmented Buttons */}
-                        <div className="cb-segmented-kinds">
-                            <div
-                                className={`cb-kind-btn ${formKind === "payment" ? "selected-payment" : ""}`}
-                                onClick={() => setFormKind("payment")}
-                            >
-                                <div className="cb-kind-title" style={{ color: formKind === "payment" ? "#dc2626" : "inherit" }}>
-                                    🔴 Payment (Money Out)
-                                </div>
-                                <div className="cb-kind-desc">
-                                    Funds leaving your account: <strong>Cost of Sales</strong>, supplier expenses, purchases, wages, utility bills, or withdrawals.
-                                </div>
-                            </div>
-
-                            <div
-                                className={`cb-kind-btn ${formKind === "receipt" ? "selected-receipt" : ""}`}
-                                onClick={() => setFormKind("receipt")}
-                            >
-                                <div className="cb-kind-title" style={{ color: formKind === "receipt" ? "#059669" : "inherit" }}>
-                                    🟢 Receipt (Money In)
-                                </div>
-                                <div className="cb-kind-desc">
-                                    Funds entering your account: Customer payments, sales revenues, owner capital injections, or refunds.
-                                </div>
-                            </div>
-
-                            <div
-                                className={`cb-kind-btn ${formKind === "transfer" ? "selected-transfer" : ""}`}
-                                onClick={() => setFormKind("transfer")}
-                            >
-                                <div className="cb-kind-title" style={{ color: formKind === "transfer" ? "#2563eb" : "inherit" }}>
-                                    🔵 Transfer (Between Accounts)
-                                </div>
-                                <div className="cb-kind-desc">
-                                    Moving money between your own accounts: Bank deposits, transfers from drawer to safe, or bank to bank.
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Fields Grid */}
-                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "16px", marginBottom: "16px" }}>
-                            {/* Branch */}
-                            <label style={{ fontSize: "12px", fontWeight: "600" }}>
-                                Branch
-                                <select
-                                    value={branchId}
-                                    onChange={(e) => setBranchId(e.target.value)}
-                                    style={{ display: "block", width: "100%", marginTop: "4px", padding: "8px", border: "1px solid #cbd5e1", borderRadius: "6px" }}
-                                    required
-                                >
-                                    {branches.map((b) => (
-                                        <option key={b.id} value={String(b.id)}>
-                                            {b.name}
-                                        </option>
-                                    ))}
-                                </select>
-                            </label>
-
-                            {/* Division */}
-                            {divisions.length > 0 && (
-                                <label style={{ fontSize: "12px", fontWeight: "600" }}>
-                                    Division (P&amp;L Reporting)
-                                    <select
-                                        value={divisionId}
-                                        onChange={(e) => setDivisionId(e.target.value)}
-                                        style={{ display: "block", width: "100%", marginTop: "4px", padding: "8px", border: "1px solid #0d5c46", borderRadius: "6px" }}
-                                    >
-                                        <option value="">Unallocated / Corporate HQ</option>
-                                        {divisions.map((dv) => (
-                                            <option key={dv.id} value={String(dv.id)}>
-                                                {dv.code} · {dv.name}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </label>
-                            )}
-
-                            {/* Date */}
-                            <label style={{ fontSize: "12px", fontWeight: "600" }}>
-                                Posting Date
-                                <input
-                                    type="date"
-                                    value={date}
-                                    onChange={(e) => setDate(e.target.value)}
-                                    style={{ display: "block", width: "100%", marginTop: "4px", padding: "8px", border: "1px solid #cbd5e1", borderRadius: "6px" }}
-                                    required
-                                />
-                            </label>
-
-                            {/* Cash Account */}
-                            <label style={{ fontSize: "12px", fontWeight: "600" }}>
-                                {formKind === "payment"
-                                    ? "Paid From (Cash / Bank Account) *"
-                                    : formKind === "receipt"
-                                    ? "Received Into (Cash / Bank Account) *"
-                                    : "From Account (Source Cash / Bank) *"}
-                                <select
-                                    value={cashAccountId}
-                                    onChange={(e) => setCashAccountId(e.target.value)}
-                                    style={{ display: "block", width: "100%", marginTop: "4px", padding: "8px", border: "1px solid #cbd5e1", borderRadius: "6px" }}
-                                    required
-                                >
-                                    {cashAccounts.map((a) => (
-                                        <option key={a.id} value={String(a.id)}>
-                                            [{a.code}] {a.name}
-                                        </option>
-                                    ))}
-                                </select>
-                            </label>
-
-                            {/* Counterpart Ledger Account */}
-                            <label style={{ fontSize: "12px", fontWeight: "600" }}>
-                                {formKind === "payment"
-                                    ? "Allocate To Ledger Account (Cost of Sales, Expense, etc.) *"
-                                    : formKind === "receipt"
-                                    ? "Allocate To Ledger Account (Revenue, Income, etc.) *"
-                                    : "To Account (Destination Cash / Bank) *"}
-                                <select
-                                    value={offsetAccountId}
-                                    onChange={(e) => setOffsetAccountId(e.target.value)}
-                                    style={{ display: "block", width: "100%", marginTop: "4px", padding: "8px", border: "1px solid #cbd5e1", borderRadius: "6px" }}
-                                    required
-                                >
-                                    {formKind === "transfer" ? (
-                                        cashAccounts
-                                            .filter((a) => String(a.id) !== cashAccountId)
-                                            .map((a) => (
-                                                <option key={a.id} value={String(a.id)}>
-                                                    [{a.code}] {a.name}
-                                                </option>
-                                            ))
-                                    ) : (
-                                        <>
-                                            {formKind === "payment" && (
-                                                <optgroup label="── Cost of Sales & Direct Expenses ──">
-                                                    {cogsAndExpenses.map((a) => (
-                                                        <option key={a.id} value={String(a.id)}>
-                                                            [{a.code}] {a.name} ({a.type})
-                                                        </option>
-                                                    ))}
-                                                </optgroup>
+                    {/* Spreadsheet-style DR / CR Entry Row */}
+                    <div style={{ overflowX: "auto" }}>
+                        <table className="cb-grid-table">
+                            <thead>
+                                <tr>
+                                    <th style={{ width: 170 }}>{formKind === "payment" ? "Supplier (COD Bill)" : "Party / Source"}</th>
+                                    <th style={{ width: 110 }}>Ref / Slip # *</th>
+                                    <th style={{ width: 195 }}>{formKind === "transfer" ? "Destination Cash/Bank *" : "Ledger Account *"}</th>
+                                    <th>Description / Memo *</th>
+                                    {formKind !== "transfer" && <th style={{ width: 155 }}>VAT % · Mode</th>}
+                                    <th className="th-dr" style={{ width: 105 }}>DR (In)</th>
+                                    <th className="th-cr" style={{ width: 105 }}>CR (Out)</th>
+                                    <th style={{ width: 88, textAlign: "center", borderRight: 0 }}>Post</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>
+                                        {formKind === "payment" ? (
+                                            <select value={supplierId} onChange={(e) => setSupplierId(e.target.value)} style={{ borderColor: supplierId ? "#0d5c46" : undefined, background: supplierId ? "#f0fdf4" : undefined }}>
+                                                <option value="">Direct (No Supplier)</option>
+                                                {supplierList.map((s) => <option key={s.id} value={String(s.id)}>{s.name}</option>)}
+                                            </select>
+                                        ) : (
+                                            <span style={{ fontSize: 11, color: "#64748b", paddingLeft: 4 }}>{formKind === "receipt" ? "Cash Receipt" : "Internal Transfer"}</span>
+                                        )}
+                                    </td>
+                                    <td>
+                                        <input type="text" placeholder="INV-1049" value={reference} onChange={(e) => setReference(e.target.value)} required />
+                                    </td>
+                                    <td>
+                                        <select value={offsetAccountId} onChange={(e) => setOffsetAccountId(e.target.value)} required>
+                                            {formKind === "transfer" ? (
+                                                cashAccounts.filter((a) => String(a.id) !== cashAccountId).map((a) => (
+                                                    <option key={a.id} value={String(a.id)}>[{a.code}] {a.name}</option>
+                                                ))
+                                            ) : (
+                                                <>
+                                                    {formKind === "payment" && (
+                                                        <optgroup label="Cost of Sales & Expenses">
+                                                            {cogsAndExpenses.map((a) => <option key={a.id} value={String(a.id)}>[{a.code}] {a.name}</option>)}
+                                                        </optgroup>
+                                                    )}
+                                                    {formKind === "receipt" && (
+                                                        <optgroup label="Revenue & Income">
+                                                            {revenueAccounts.map((a) => <option key={a.id} value={String(a.id)}>[{a.code}] {a.name}</option>)}
+                                                        </optgroup>
+                                                    )}
+                                                    <optgroup label="All Other Accounts">
+                                                        {(formKind === "payment" ? [...revenueAccounts, ...otherAccounts] : [...cogsAndExpenses, ...otherAccounts]).map((a) => (
+                                                            <option key={a.id} value={String(a.id)}>[{a.code}] {a.name}</option>
+                                                        ))}
+                                                    </optgroup>
+                                                </>
                                             )}
-                                            {formKind === "receipt" && (
-                                                <optgroup label="── Revenue & Income Accounts ──">
-                                                    {revenueAccounts.map((a) => (
-                                                        <option key={a.id} value={String(a.id)}>
-                                                            [{a.code}] {a.name} ({a.type})
-                                                        </option>
-                                                    ))}
-                                                </optgroup>
-                                            )}
-                                            {formKind === "payment" && (
-                                                <optgroup label="── Revenue Accounts ──">
-                                                    {revenueAccounts.map((a) => (
-                                                        <option key={a.id} value={String(a.id)}>
-                                                            [{a.code}] {a.name} ({a.type})
-                                                        </option>
-                                                    ))}
-                                                </optgroup>
-                                            )}
-                                            {formKind === "receipt" && (
-                                                <optgroup label="── Expense & Cost Accounts ──">
-                                                    {cogsAndExpenses.map((a) => (
-                                                        <option key={a.id} value={String(a.id)}>
-                                                            [{a.code}] {a.name} ({a.type})
-                                                        </option>
-                                                    ))}
-                                                </optgroup>
-                                            )}
-                                            <optgroup label="── Other Ledger Accounts (Assets, Liabilities, Equity) ──">
-                                                {otherAccounts.map((a) => (
-                                                    <option key={a.id} value={String(a.id)}>
-                                                        [{a.code}] {a.name} ({a.type})
-                                                    </option>
-                                                ))}
-                                            </optgroup>
-                                        </>
-                                    )}
-                                </select>
-                            </label>
-
-                            {/* Supplier / Creditor (COD Bill + Auto-Payment) */}
-                            {formKind === "payment" && (
-                                <div style={{ fontSize: "12px", fontWeight: "600" }}>
-                                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                                        <span>Supplier / Creditor (COD Bill)</span>
-                                        <button
-                                            type="button"
-                                            onClick={() => setShowQuickSupplier((v) => !v)}
-                                            style={{ fontSize: "11px", color: "#0d5c46", background: "none", border: "none", padding: 0, fontWeight: 700, cursor: "pointer" }}
-                                        >
-                                            {showQuickSupplier ? "Close" : "+ Quick Add"}
-                                        </button>
-                                    </div>
-                                    <select
-                                        value={supplierId}
-                                        onChange={(e) => setSupplierId(e.target.value)}
-                                        style={{ display: "block", width: "100%", marginTop: "4px", padding: "8px", border: `1px solid ${supplierId ? "#0d5c46" : "#cbd5e1"}`, borderRadius: "6px", background: supplierId ? "#f0fdf4" : "#fff" }}
-                                    >
-                                        <option value="">None (Direct Cash Expense)</option>
-                                        {supplierList.map((s) => (
-                                            <option key={s.id} value={String(s.id)}>
-                                                {s.name} ({s.code})
-                                            </option>
-                                        ))}
-                                    </select>
-                                    {showQuickSupplier && (
-                                        <div style={{ marginTop: 8, padding: 10, background: "#f8fafc", border: "1px solid #cbd5e1", borderRadius: 8, display: "grid", gap: 6 }}>
-                                            <input placeholder="Supplier Name *" value={qsName} onChange={(e) => setQsName(e.target.value)} style={{ padding: "6px 8px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 12 }} />
-                                            <input placeholder="Phone (optional)" value={qsPhone} onChange={(e) => setQsPhone(e.target.value)} style={{ padding: "6px 8px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 12 }} />
-                                            <input placeholder="Email (optional)" value={qsEmail} onChange={(e) => setQsEmail(e.target.value)} style={{ padding: "6px 8px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 12 }} />
-                                            <button type="button" disabled={busy || !qsName.trim()} onClick={handleQuickAddSupplier} style={{ background: "#0d5c46", color: "#fff", border: "none", padding: "6px 10px", borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: "pointer" }}>
-                                                Save &amp; Select Supplier
-                                            </button>
-                                        </div>
-                                    )}
-                                </div>
-                            )}
-
-                            {/* Amount */}
-                            <label style={{ fontSize: "12px", fontWeight: "600" }}>
-                                Amount ({currency}) {formKind !== "transfer" ? (taxMode === "inclusive" ? "(Incl. VAT)" : "(Excl. VAT)") : ""} *
-                                <input
-                                    type="text"
-                                    placeholder="0.00"
-                                    value={amount}
-                                    onChange={(e) => setAmount(e.target.value)}
-                                    style={{ display: "block", width: "100%", marginTop: "4px", padding: "8px", border: "1px solid #cbd5e1", borderRadius: "6px" }}
-                                    required
-                                />
-                            </label>
-
-                            {/* Tax Rate % & Mode Toggle */}
-                            {formKind !== "transfer" && (
-                                <div style={{ fontSize: "12px", fontWeight: "600" }}>
-                                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
-                                        <span>VAT / Tax %</span>
-                                        <button
-                                            type="button"
-                                            onClick={() => setTaxRate(String(defaultVatRate))}
-                                            style={{ fontSize: "10px", color: "#0d5c46", background: "#ecfdf5", border: "1px solid #a7f3d0", borderRadius: 99, padding: "1px 7px", fontWeight: 700, cursor: "pointer" }}
-                                        >
-                                            ZIMRA {defaultVatRate}%
-                                        </button>
-                                    </div>
-                                    <div style={{ display: "flex", gap: 6, marginTop: 4 }}>
-                                        <input
-                                            type="number"
-                                            placeholder={vatRegistered ? String(defaultVatRate) : "0"}
-                                            value={taxRate}
-                                            onChange={(e) => setTaxRate(e.target.value)}
-                                            style={{ width: "48%", padding: "8px", border: "1px solid #cbd5e1", borderRadius: "6px" }}
-                                            step="0.01"
-                                            min="0"
-                                            max="100"
-                                        />
-                                        <select
-                                            value={taxMode}
-                                            onChange={(e) => setTaxMode(e.target.value === "exclusive" ? "exclusive" : "inclusive")}
-                                            style={{ width: "52%", padding: "8px", border: "1px solid #cbd5e1", borderRadius: "6px", fontSize: 12 }}
-                                        >
-                                            <option value="inclusive">Tax Inclusive</option>
-                                            <option value="exclusive">Tax Exclusive</option>
                                         </select>
-                                    </div>
-                                </div>
-                            )}
-
-                            {/* Reference */}
-                            <label style={{ fontSize: "12px", fontWeight: "600" }}>
-                                Reference / Slip # *
-                                <input
-                                    type="text"
-                                    placeholder="e.g. INV-1049, Slip #828"
-                                    value={reference}
-                                    onChange={(e) => setReference(e.target.value)}
-                                    style={{ display: "block", width: "100%", marginTop: "4px", padding: "8px", border: "1px solid #cbd5e1", borderRadius: "6px" }}
-                                    required
-                                />
-                            </label>
-
-                            {/* Cash Flow */}
-                            {formKind !== "transfer" && (
-                                <label style={{ fontSize: "12px", fontWeight: "600" }}>
-                                    Cash Flow Classification
-                                    <select
-                                        value={cashflow}
-                                        onChange={(e) => setCashflow(e.target.value)}
-                                        style={{ display: "block", width: "100%", marginTop: "4px", padding: "8px", border: "1px solid #cbd5e1", borderRadius: "6px" }}
-                                    >
-                                        <option value="operating">Operating (Trading, expenses, inventory)</option>
-                                        <option value="investing">Investing (Equipment, assets)</option>
-                                        <option value="financing">Financing (Loans, owner equity)</option>
-                                        <option value="none">None</option>
-                                    </select>
-                                </label>
-                            )}
-                        </div>
-
-                        {formKind !== "receipt" && (
-                            <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: "#475569", marginBottom: 12, cursor: "pointer" }}>
-                                <input type="checkbox" checked={allowOverdraft} onChange={(e) => setAllowOverdraft(e.target.checked)} />
-                                Allow backdated / overdraft cash balance check bypass (non-COD direct entries)
-                            </label>
-                        )}
-
-                        {/* Description */}
-                        <label style={{ fontSize: "12px", fontWeight: "600", display: "block", marginBottom: "16px" }}>
-                            Description / Memo *
-                            <input
-                                type="text"
-                                placeholder="e.g. Direct purchase of steel materials from supplier"
-                                value={description}
-                                onChange={(e) => setDescription(e.target.value)}
-                                style={{ display: "block", width: "100%", marginTop: "4px", padding: "8px", border: "1px solid #cbd5e1", borderRadius: "6px" }}
-                                required
-                            />
-                        </label>
-
-                        {/* Live Double-Entry DR / CR & Tax Management Preview */}
-                        {taxPreview && (
-                            <div style={{ padding: "10px 14px", background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: "8px", fontSize: "12px", color: "#14532d", marginBottom: "16px", lineHeight: 1.6 }}>
-                                <strong>Live DR / CR Preview ({taxMode === "inclusive" ? "Tax Inclusive" : "Tax Exclusive"}):</strong>{" "}
-                                {formKind === "payment" ? (
-                                    <>
-                                        <span style={{ fontWeight: 700 }}>DR</span> [{selectedOffsetAcc?.code ?? "EXP"}] {selectedOffsetAcc?.name ?? "Expense"}: <strong>{currency} {taxPreview.net}</strong>
-                                        {parseFloat(taxPreview.tax) > 0 && (
-                                            <> · <span style={{ fontWeight: 700 }}>DR</span> Input VAT ({parsedTaxRate}% → ZIMRA Tax Mgmt): <strong>{currency} {taxPreview.tax}</strong></>
-                                        )}
-                                        {" · "}
-                                        <span style={{ fontWeight: 700 }}>CR</span> [{selectedCashAcc?.code ?? "CASH"}] {selectedCashAcc?.name ?? "Cash/Bank"}: <strong>{currency} {taxPreview.total}</strong>
-                                        {selectedSupplier && (
-                                            <div style={{ marginTop: 4, color: "#065f46" }}>
-                                                ✓ <strong>COD Supplier Mode:</strong> Posts Supplier Bill + Auto-Payment for <strong>{selectedSupplier.name}</strong> (DR Expense + VAT → CR Creditors → DR Creditors → CR Bank). Appears on Creditor Statement &amp; VAT Returns!
+                                    </td>
+                                    <td>
+                                        <input type="text" placeholder="e.g. Steel plates, fuel, sales deposit…" value={description} onChange={(e) => setDescription(e.target.value)} required />
+                                    </td>
+                                    {formKind !== "transfer" && (
+                                        <td>
+                                            <div style={{ display: "flex", gap: 3, alignItems: "center" }}>
+                                                <input type="number" step="0.01" min="0" max="100" placeholder={vatRegistered ? String(defaultVatRate) : "0"} value={taxRate} onChange={(e) => setTaxRate(e.target.value)} style={{ width: "44%" }} />
+                                                <select value={taxMode} onChange={(e) => setTaxMode(e.target.value === "exclusive" ? "exclusive" : "inclusive")} style={{ width: "56%", padding: "7px 4px", fontSize: 11 }}>
+                                                    <option value="inclusive">Incl.</option>
+                                                    <option value="exclusive">Excl.</option>
+                                                </select>
                                             </div>
-                                        )}
+                                        </td>
+                                    )}
+                                    <td>
+                                        <input
+                                            type="text"
+                                            className="in-dr"
+                                            placeholder="0.00"
+                                            value={formKind === "receipt" ? amount : ""}
+                                            onChange={(e) => {
+                                                setFormKind("receipt");
+                                                setAmount(e.target.value);
+                                            }}
+                                        />
+                                    </td>
+                                    <td>
+                                        <input
+                                            type="text"
+                                            className="in-cr"
+                                            placeholder="0.00"
+                                            value={formKind !== "receipt" ? amount : ""}
+                                            onChange={(e) => {
+                                                if (formKind === "receipt") setFormKind("payment");
+                                                setAmount(e.target.value);
+                                            }}
+                                        />
+                                    </td>
+                                    <td style={{ textAlign: "center", borderRight: 0 }}>
+                                        <button
+                                            type="submit"
+                                            disabled={busy}
+                                            style={{ width: "100%", background: editingTx ? "#d97706" : "#0d5c46", color: "#fff", border: "none", padding: "8px 10px", borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: "pointer" }}
+                                        >
+                                            {busy ? "…" : editingTx ? "Save" : "Post ↵"}
+                                        </button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    {/* Compact 1-Line Live Double-Entry Preview + ZIMRA Chip */}
+                    <div className="cb-voucher-foot">
+                        <div style={{ color: "#14532d", display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+                            {taxPreview ? (
+                                formKind === "payment" ? (
+                                    <>
+                                        <span><strong>DR</strong> [{selectedOffsetAcc?.code ?? "EXP"}] {currency} {taxPreview.net}</span>
+                                        {parseFloat(taxPreview.tax) > 0 && <span><strong>DR</strong> Input VAT ({parsedTaxRate}%): {currency} {taxPreview.tax}</span>}
+                                        <span><strong>CR</strong> [{selectedCashAcc?.code ?? "CASH"}] {currency} {taxPreview.total}</span>
+                                        {selectedSupplier && <span className="cb-badge active">✓ COD Bill → {selectedSupplier.name} (Creditor &amp; ZIMRA Synced)</span>}
                                     </>
                                 ) : (
                                     <>
-                                        <span style={{ fontWeight: 700 }}>DR</span> [{selectedCashAcc?.code ?? "CASH"}] {selectedCashAcc?.name ?? "Cash/Bank"}: <strong>{currency} {taxPreview.total}</strong>
-                                        {" · "}
-                                        <span style={{ fontWeight: 700 }}>CR</span> [{selectedOffsetAcc?.code ?? "INC"}] {selectedOffsetAcc?.name ?? "Income"}: <strong>{currency} {taxPreview.net}</strong>
-                                        {parseFloat(taxPreview.tax) > 0 && (
-                                            <> · <span style={{ fontWeight: 700 }}>CR</span> Output VAT ({parsedTaxRate}% → ZIMRA Tax Mgmt): <strong>{currency} {taxPreview.tax}</strong></>
-                                        )}
+                                        <span><strong>DR</strong> [{selectedCashAcc?.code ?? "CASH"}] {currency} {taxPreview.total}</span>
+                                        <span><strong>CR</strong> [{selectedOffsetAcc?.code ?? "INC"}] {currency} {taxPreview.net}</span>
+                                        {parseFloat(taxPreview.tax) > 0 && <span><strong>CR</strong> Output VAT ({parsedTaxRate}%): {currency} {taxPreview.tax}</span>}
                                     </>
-                                )}
-                            </div>
-                        )}
-
-                        {/* Action Buttons */}
-                        <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
-                            <button
-                                type="submit"
-                                disabled={busy}
-                                style={{
-                                    background: editingTx ? "#d97706" : "#236744",
-                                    color: "#fff",
-                                    border: "none",
-                                    padding: "10px 20px",
-                                    borderRadius: "6px",
-                                    fontSize: "14px",
-                                    fontWeight: "600",
-                                    cursor: "pointer",
-                                    boxShadow: "0 1px 2px rgba(0,0,0,0.05)",
-                                }}
-                            >
-                                {busy
-                                    ? "Processing..."
-                                    : editingTx
-                                    ? `Save Correction for #${editingTx.number}`
-                                    : "Post Cashbook Entry"}
-                            </button>
-                            {editingTx && (
-                                <button
-                                    type="button"
-                                    onClick={cancelEdit}
-                                    style={{ background: "#fff", border: "1px solid #cbd5e1", padding: "10px 16px", borderRadius: "6px", fontSize: "14px", cursor: "pointer" }}
-                                >
-                                    Cancel
-                                </button>
+                                )
+                            ) : (
+                                <span style={{ color: "#64748b" }}>Tip: Type into <strong>DR (In)</strong> for a Receipt or <strong>CR (Out)</strong> for a Payment. Live double-entry lines appear here.</span>
                             )}
                         </div>
-                    </form>
-                </div>
+                        <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                            {formKind !== "transfer" && (
+                                <button type="button" onClick={() => setTaxRate(String(defaultVatRate))} style={{ fontSize: 11, color: "#0d5c46", background: "#ecfdf5", border: "1px solid #a7f3d0", borderRadius: 99, padding: "2px 9px", fontWeight: 700, cursor: "pointer" }}>
+                                    Apply ZIMRA {defaultVatRate}%
+                                </button>
+                            )}
+                            {formKind !== "receipt" && (
+                                <label style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 11, color: "#475569", cursor: "pointer" }}>
+                                    <input type="checkbox" checked={allowOverdraft} onChange={(e) => setAllowOverdraft(e.target.checked)} />
+                                    Bypass balance check
+                                </label>
+                            )}
+                        </div>
+                    </div>
+                </form>
             )}
 
             {/* Transactions Toolbar & Filters */}
