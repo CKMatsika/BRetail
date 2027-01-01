@@ -64,8 +64,14 @@ final class AccountingCashbook
 
             // Let the ledger resolve retries before applying a balance check again.
             $existing = PostingLink::where(['book' => $d['book'], 'source_type' => 'cashbook', 'source_id' => $d['request_id']])->exists();
-            if (! $existing && empty($d['allow_overdraft']) && $d['kind'] !== 'receipt' && BigDecimal::of($l->balance($cash->id, $d['book'], $d['branch_id'], $d['date']))->isLessThan($gross)) {
-                throw ValidationException::withMessages(['amount' => 'Insufficient recorded cash on the posting date.']);
+            if (! $existing && empty($d['allow_overdraft']) && $d['kind'] !== 'receipt') {
+                $balOnDate = BigDecimal::of($l->balance($cash->id, $d['book'], $d['branch_id'], $d['date']));
+                if ($balOnDate->isLessThan($gross)) {
+                    $balToday = BigDecimal::of($l->balance($cash->id, $d['book'], $d['branch_id']));
+                    throw ValidationException::withMessages([
+                        'amount' => 'Insufficient recorded cash on '.$d['date'].' (Balance on that date: '.$balOnDate->toScale(2).'; Cumulative GL balance rolled over today: '.$balToday->toScale(2).'). If capturing a backdated entry out of chronological order, tick "Bypass balance check".',
+                    ]);
+                }
             }
             $receipt = $d['kind'] === 'receipt';
 
@@ -184,6 +190,7 @@ final class AccountingCashbook
                 'amount' => (string) BigDecimal::of($bill->total)->toScale(2, RoundingMode::HalfUp),
                 'account_id' => (int) $d['cash_account_id'],
                 'reference' => 'COD-'.$d['reference'],
+                ...(! empty($d['allow_overdraft']) ? ['allow_overdraft' => true] : []),
             ]);
 
             // Ensure payment document + its journal share the same division

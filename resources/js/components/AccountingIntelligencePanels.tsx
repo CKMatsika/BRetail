@@ -23,9 +23,11 @@ const fmt = (n: number) => `$${Number(n || 0).toLocaleString(undefined, { minimu
 export function AccountingIntelligencePanels({
     mode,
     accounts,
+    onNavigate,
 }: {
     mode: "overview" | "executive_pl" | "budgets" | "bank_rules" | "ai_audit";
     accounts: AccountOption[];
+    onNavigate?: (tab: string) => void;
 }) {
     const [data, setData] = useState<any>(null);
     const [selectedDivision, setSelectedDivision] = useState<string>("");
@@ -176,25 +178,57 @@ export function AccountingIntelligencePanels({
                     )}
 
                     <div className="stat-grid">
-                        <section className="stat-card">
+                        <section
+                            className="stat-card"
+                            role="button"
+                            tabIndex={0}
+                            style={{ cursor: "pointer", transition: "transform 0.12s, box-shadow 0.12s" }}
+                            onClick={() => onNavigate?.("cashbook")}
+                            onKeyDown={(e) => e.key === "Enter" && onNavigate?.("cashbook")}
+                            title="Open Cashbook & Bank Balances"
+                        >
                             <div><span>Total Cash &amp; Bank</span><Landmark size={18} /></div>
                             <strong>{fmt(data.kpis.total_cash_usd)}</strong>
-                            <small>Runway: {data.ratios.cash_runway_months} months</small>
+                            <small>Runway: {data.ratios.cash_runway_months} months · <span style={{ color: "#0d5c46", fontWeight: 700 }}>Open Cashbook →</span></small>
                         </section>
-                        <section className="stat-card">
+                        <section
+                            className="stat-card"
+                            role="button"
+                            tabIndex={0}
+                            style={{ cursor: "pointer", transition: "transform 0.12s, box-shadow 0.12s" }}
+                            onClick={() => onNavigate?.("reports")}
+                            onKeyDown={(e) => e.key === "Enter" && onNavigate?.("reports")}
+                            title="Open Profit & Loss & Financial Reports"
+                        >
                             <div><span>Net Profit YTD ({data.fiscal_year})</span><TrendingUp size={18} /></div>
                             <strong style={{ color: data.kpis.net_profit_ytd_usd >= 0 ? "#065f46" : "#b91c1c" }}>{fmt(data.kpis.net_profit_ytd_usd)}</strong>
-                            <small>Gross: {data.ratios.gross_margin_pct}% · Net: {data.ratios.net_margin_pct}%</small>
+                            <small>Gross: {data.ratios.gross_margin_pct}% · Net: {data.ratios.net_margin_pct}% · <span style={{ color: "#0d5c46", fontWeight: 700 }}>View P&amp;L →</span></small>
                         </section>
-                        <section className="stat-card">
+                        <section
+                            className="stat-card"
+                            role="button"
+                            tabIndex={0}
+                            style={{ cursor: "pointer", transition: "transform 0.12s, box-shadow 0.12s" }}
+                            onClick={() => { window.location.href = "/sales?tab=invoices&status=outstanding"; }}
+                            onKeyDown={(e) => { if (e.key === "Enter") window.location.href = "/sales?tab=invoices&status=outstanding"; }}
+                            title="Open Unpaid Customer Invoices (Debtors)"
+                        >
                             <div><span>Invoices Owed to You (AR)</span><ArrowDownLeft size={18} /></div>
                             <strong>{fmt(data.kpis.ar_owed_usd)}</strong>
-                            <small>Debtor Days: {data.ratios.debtor_days}d</small>
+                            <small>Debtor Days: {data.ratios.debtor_days}d · <span style={{ color: "#0d5c46", fontWeight: 700 }}>View Debtors →</span></small>
                         </section>
-                        <section className="stat-card">
+                        <section
+                            className="stat-card"
+                            role="button"
+                            tabIndex={0}
+                            style={{ cursor: "pointer", transition: "transform 0.12s, box-shadow 0.12s" }}
+                            onClick={() => { window.location.href = "/purchasing?tab=bills&status=outstanding"; }}
+                            onKeyDown={(e) => { if (e.key === "Enter") window.location.href = "/purchasing?tab=bills&status=outstanding"; }}
+                            title="Open Unpaid Supplier Bills (Creditors)"
+                        >
                             <div><span>Bills You Owe (AP)</span><ArrowUpRight size={18} /></div>
                             <strong>{fmt(data.kpis.ap_owed_usd)}</strong>
-                            <small>Creditor Days: {data.ratios.creditor_days}d · CR: {data.ratios.current_ratio}x</small>
+                            <small>Creditor Days: {data.ratios.creditor_days}d · CR: {data.ratios.current_ratio}x · <span style={{ color: "#0d5c46", fontWeight: 700 }}>View Creditors →</span></small>
                         </section>
                     </div>
 

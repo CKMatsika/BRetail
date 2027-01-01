@@ -88,6 +88,7 @@ export type AccountingData = {
     suppliers?: { id: number; code: string; name: string; terms_days?: number }[];
     default_vat_rate?: number;
     vat_registered?: boolean;
+    cash_account_balances?: Record<string, number>;
 };
 type Values = Record<string, string | boolean>;
 type Field = {
@@ -456,7 +457,11 @@ export default function Accounting({
                             ))}
                     </div>
                     {tab === "overview" && (
-                        <AccountingIntelligencePanels mode="overview" accounts={d.accounts} />
+                        <AccountingIntelligencePanels
+                            mode="overview"
+                            accounts={d.accounts}
+                            onNavigate={(target) => setTab(target)}
+                        />
                     )}
                     {tab === "executive_pl" && (
                         <AccountingIntelligencePanels mode="executive_pl" accounts={d.accounts} />
@@ -936,6 +941,7 @@ export default function Accounting({
                             suppliers={d.suppliers ?? []}
                             defaultVatRate={d.default_vat_rate ?? 15}
                             vatRegistered={d.vat_registered ?? false}
+                            cashAccountBalances={d.cash_account_balances ?? {}}
                             today={d.today}
                             book={book}
                             currency={d.setting?.currency ?? "USD"}
@@ -1319,30 +1325,41 @@ export default function Accounting({
                             )}
                             <section className="finance-card">
                                 <h3>Accounting periods</h3>
+                                <p className="muted" style={{ fontSize: 12, marginTop: 0 }}>
+                                    Periods are <strong>never auto-locked</strong> at year-end. Keep 2026 open while capturing backdated entries or reconciling accounts — lock or unlock any period anytime below.
+                                </p>
                                 {d.periods.map((p) => (
-                                    <p key={p.id}>
-                                        {p.name} · {p.starts_on} — {p.ends_on} ·{" "}
-                                        {p.locked ? (
-                                            "Locked"
-                                        ) : (
-                                            <>
-                                                {"Open "}
-                                                {can("periods") && (
-                                                    <button
-                                                        onClick={() =>
-                                                            void safe(() =>
-                                                                post(
-                                                                    "lock/" +
-                                                                        p.id,
-                                                                    {},
-                                                                ),
-                                                            )
-                                                        }
-                                                    >
-                                                        Lock {p.name}
-                                                    </button>
-                                                )}
-                                            </>
+                                    <p key={p.id} style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                                        <span>
+                                            <strong>{p.name}</strong> · {p.starts_on} — {p.ends_on} ·{" "}
+                                            <span style={{ color: p.locked ? "#b91c1c" : "#065f46", fontWeight: 700 }}>
+                                                {p.locked ? "Locked" : "Open"}
+                                            </span>
+                                        </span>
+                                        {can("periods") && (
+                                            p.locked ? (
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        void safe(() =>
+                                                            post("unlock/" + p.id, {}),
+                                                        )
+                                                    }
+                                                >
+                                                    Unlock / Reopen {p.name}
+                                                </button>
+                                            ) : (
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        void safe(() =>
+                                                            post("lock/" + p.id, {}),
+                                                        )
+                                                    }
+                                                >
+                                                    Lock {p.name}
+                                                </button>
+                                            )
                                         )}
                                     </p>
                                 ))}

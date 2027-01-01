@@ -251,7 +251,7 @@ final class TradeLedger
             if (! in_array($target->kind, ['bill', 'invoice', 'opening_payable', 'opening_receivable'], true)) {
                 self::fail('Choose a supplier bill or customer invoice.');
             }InventoryAccess::warehouse($u, $target->warehouse_id);
-            $d = Validator::make($input, ['request_id' => 'required|uuid', 'date' => 'required|date_format:Y-m-d', 'amount' => ['required', 'string', PosMath::MONEY], 'account_id' => 'required|integer', 'reference' => 'required|string|max:100'])->validate();
+            $d = Validator::make($input, ['request_id' => 'required|uuid', 'date' => 'required|date_format:Y-m-d', 'amount' => ['required', 'string', PosMath::MONEY], 'account_id' => 'required|integer', 'reference' => 'required|string|max:100', 'allow_overdraft' => 'sometimes|boolean'])->validate();
             $payload = [...$d, 'target_id' => $id];
             if ($old = $this->existing($d['request_id'], $payload)) {
                 return $old;
@@ -277,8 +277,9 @@ final class TradeLedger
             if (! $a->active || ! $a->is_cash || $a->id === $l->account('cash')->id) {
                 self::fail('Choose an active bank, mobile or safe account.');
             }$w = Warehouse::findOrFail($target->warehouse_id);
-            if ($purchase && BigDecimal::of($l->balance($a->id, $target->book, $w->branch_id, $d['date']))->isLessThan($amount)) {
-                self::fail('Insufficient recorded funds.');
+            if ($purchase && empty($d['allow_overdraft']) && BigDecimal::of($l->balance($a->id, $target->book, $w->branch_id, $d['date']))->isLessThan($amount)) {
+                $balOnDate = BigDecimal::of($l->balance($a->id, $target->book, $w->branch_id, $d['date']))->toScale(2);
+                self::fail('Insufficient recorded funds on '.$d['date'].' (Balance on that date: '.$balOnDate.'). Tick "Bypass balance check" when backfilling historical entries out of order.');
             }
             $doc = $this->document($u, $purchase ? 'supplier_payment' : 'customer_receipt', [...collect($d)->except('amount', 'account_id')->all(), 'warehouse_id' => $target->warehouse_id, 'supplier_id' => $target->supplier_id, 'customer_id' => $target->customer_id, 'parent_id' => $target->id, 'party_name' => $target->party_name], [], (string) $amount, '0', (string) $amount, $payload);
             TradeAllocation::create(['document_id' => $doc->id, 'target_id' => $target->id, 'amount' => (string) $applied]);

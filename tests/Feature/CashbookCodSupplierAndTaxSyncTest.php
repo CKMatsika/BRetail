@@ -220,5 +220,20 @@ class CashbookCodSupplierAndTaxSyncTest extends TestCase
         $debits = round((float) JournalLine::sum('debit'), 2);
         $credits = round((float) JournalLine::sum('credit'), 2);
         $this->assertEquals($debits, $credits);
+
+        // 7. Verify true cumulative GL cash_account_balances is returned for Cashbook Bank Tabs
+        $acctAfter = $this->actingAs($owner)->getJson('/accounting/data?book=live')->assertOk()->json('data');
+        $this->assertArrayHasKey((string) $bank->id, $acctAfter['cash_account_balances']);
+        // 1000 deposit - 115 COD#1 - 115 COD#2 - 46 direct + 115 reversal COD#2 = 839.00
+        $this->assertEquals(839.00, (float) $acctAfter['cash_account_balances'][(string) $bank->id]);
+
+        // 8. Verify Period Lock & Unlock (owner controls locking/reopening anytime!)
+        app(TenantContext::class)->id = $owner->tenant_id;
+        $period = \App\Models\AccountingPeriod::firstOrFail();
+        $this->assertFalse($period->locked);
+        $this->actingAs($owner)->postJson('/accounting/lock/'.$period->id, [])->assertOk();
+        $this->assertTrue((bool) DB::table('accounting_periods')->where('id', $period->id)->value('locked'));
+        $this->actingAs($owner)->postJson('/accounting/unlock/'.$period->id, [])->assertOk();
+        $this->assertFalse((bool) DB::table('accounting_periods')->where('id', $period->id)->value('locked'));
     }
 }

@@ -53,6 +53,7 @@ type CashbookViewProps = {
     suppliers?: { id: number; code: string; name: string; terms_days?: number }[];
     defaultVatRate?: number;
     vatRegistered?: boolean;
+    cashAccountBalances?: Record<string, number>;
     today: string;
     book: string;
     currency: string;
@@ -79,6 +80,7 @@ export function CashbookView({
     suppliers = [],
     defaultVatRate = 15,
     vatRegistered = false,
+    cashAccountBalances = {},
     today,
     book,
     currency,
@@ -378,19 +380,27 @@ export function CashbookView({
         }
     };
 
-    // Per-account net cash balances for Xero-style Bank Account tabs
+    // Per-account live GL balances (rolled over across ALL years — never truncated by limit(200)!)
+    const hasGlBalances = Object.keys(cashAccountBalances).length > 0;
     const bankBalMap = new Map<number, number>();
-    for (const acc of cashAccounts) bankBalMap.set(acc.id, 0);
-    for (const t of activeTxs) {
-        const amt = parseFloat(t.amount || "0");
-        if (t.cash_account_id && bankBalMap.has(t.cash_account_id)) {
-            const delta = t.kind === "receipt" ? amt : -amt;
-            bankBalMap.set(t.cash_account_id, (bankBalMap.get(t.cash_account_id) ?? 0) + delta);
-        }
-        if (t.kind === "transfer" && t.offset_account_id && bankBalMap.has(t.offset_account_id)) {
-            bankBalMap.set(t.offset_account_id, (bankBalMap.get(t.offset_account_id) ?? 0) + amt);
+    for (const acc of cashAccounts) {
+        bankBalMap.set(acc.id, hasGlBalances ? Number(cashAccountBalances[String(acc.id)] ?? 0) : 0);
+    }
+    if (!hasGlBalances) {
+        for (const t of activeTxs) {
+            const amt = parseFloat(t.amount || "0");
+            if (t.cash_account_id && bankBalMap.has(t.cash_account_id)) {
+                const delta = t.kind === "receipt" ? amt : -amt;
+                bankBalMap.set(t.cash_account_id, (bankBalMap.get(t.cash_account_id) ?? 0) + delta);
+            }
+            if (t.kind === "transfer" && t.offset_account_id && bankBalMap.has(t.offset_account_id)) {
+                bankBalMap.set(t.offset_account_id, (bankBalMap.get(t.offset_account_id) ?? 0) + amt);
+            }
         }
     }
+    const allCashTotal = hasGlBalances
+        ? Array.from(bankBalMap.values()).reduce((s, v) => s + v, 0)
+        : netCashflow;
 
     return (
         <div className="cashbook-manager">
@@ -496,7 +506,7 @@ export function CashbookView({
                     onClick={() => setFilterBankId("all")}
                 >
                     <span><strong>All Cashbooks</strong></span>
-                    <span className="bal">{currency} {netCashflow.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                    <span className="bal">{currency} {allCashTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                 </button>
                 {cashAccounts.map((acc) => {
                     const ab = bankBalMap.get(acc.id) ?? 0;

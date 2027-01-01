@@ -157,6 +157,22 @@ final class AccountingSetup
         });
     }
 
+    public function unlockPeriod(User $u, AccountingPeriod $period): AccountingPeriod
+    {
+        AccountingAccess::permit($u, 'accounting.periods');
+
+        return DB::transaction(function () use ($u, $period) {
+            AccountingAccess::lock($u, 'accounting.periods');
+            $period->refresh();
+            if ($period->locked) {
+                $period->update(['locked' => false, 'locked_at' => null, 'locked_by' => null]);
+                Audit::record('accounting.period_unlocked', (string) $period->id);
+            }
+
+            return $period;
+        });
+    }
+
     public function account(User $u, array $input, ?ChartAccount $account = null): ChartAccount
     {
         AccountingAccess::permit($u, 'accounting.configure');
